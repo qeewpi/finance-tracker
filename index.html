@@ -7,12 +7,8 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta
-      name="apple-mobile-web-app-status-bar-style"
-      content="black-translucent"
-    />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Expenses</title>
-    <!-- Optional: replace with your own hosted icon PNG/SVG URL -->
     <link rel="apple-touch-icon" href="icon-180.png" />
     <style>
       html,
@@ -27,15 +23,13 @@
 
       .frame-crop {
         position: fixed;
-        top: 0;
+        top: env(safe-area-inset-top, 0px);
         left: 0;
         width: 100%;
-        height: 100%;
+        height: calc(100% - env(safe-area-inset-top, 0px));
         overflow: hidden;
       }
 
-      /* Shifts the top banner (~36-40px) above the visible viewport;
-         tweak -38px or -42px if a sliver still shows on your screen. */
       .frame-crop iframe {
         position: absolute;
         top: -40px;
@@ -55,5 +49,11 @@
         referrerpolicy="no-referrer-when-downgrade"
       ></iframe>
     </div>
+    <script>
+      if (window.location.search) {
+        const frame = document.getElementById("appFrame");
+        frame.src += window.location.search;
+      }
+    </script>
   </body>
 </html>
