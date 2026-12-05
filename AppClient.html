@@ -230,9 +230,9 @@
 
       prefetchHome() {
         setTimeout(() => {
-          if (!AppCache.get("page_html_home")) {
+          if (!AppCache.get("page_html_home_v3")) {
             RPC.run("getPageHtml", "home")
-              .then((html) => AppCache.set("page_html_home", html))
+              .then((html) => AppCache.set("page_html_home_v3", html))
               .catch(() => {});
           }
         }, 120);
@@ -508,7 +508,7 @@
             isEditing ? "updateExpenseEntry" : "addExpenseEntry",
             payload,
           );
-          AppCache.remove("home_data_v1");
+          AppCache.remove("home_data_v2");
           this.updateLocalBootstrapCache(payload);
           if (isEditing) {
             AppCache.remove("editing_transaction_v1");
@@ -563,7 +563,7 @@
         UI.setLoading(true, "Deleting...");
         try {
           await RPC.run("deleteExpenseEntry", this.state.editingRow);
-          AppCache.remove("home_data_v1");
+          AppCache.remove("home_data_v2");
           AppCache.remove("editing_transaction_v1");
           UI.toast(`Deleted "${desc}"`);
           await this.goHome();
@@ -575,7 +575,7 @@
 
       async goHome() {
         AppCache.remove("editing_transaction_v1");
-        const cachedHtml = AppCache.get("page_html_home");
+        const cachedHtml = AppCache.get("page_html_home_v3");
         if (cachedHtml) {
           document.open();
           document.write(cachedHtml);
@@ -585,7 +585,7 @@
         UI.setLoading(true, "Loading expenses...");
         try {
           const html = await RPC.run("getPageHtml", "home");
-          AppCache.set("page_html_home", html);
+          AppCache.set("page_html_home_v3", html);
           document.open();
           document.write(html);
           document.close();

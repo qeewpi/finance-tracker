@@ -6,7 +6,7 @@ const FIRST_DATA_ROW = 9;
 const CACHE_TTL_HTML = 300;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v1";
+const CACHE_KEY_HOME = "home_data_v2";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v1";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -51,7 +51,7 @@ function include(filename) {
 
 function getEvaluatedHtml_(file) {
   const cache = CacheService.getScriptCache();
-  const cacheKey = "page_html_v2_" + file;
+  const cacheKey = "page_html_v3_" + file;
   const cachedHtml = cache.get(cacheKey);
   if (cachedHtml) return cachedHtml;
 
