@@ -694,6 +694,27 @@
         },
       };
 
+      const HomeCache = {
+        get(key) {
+          try {
+            const raw = sessionStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+          } catch (_) {
+            return null;
+          }
+        },
+        set(key, val) {
+          try {
+            sessionStorage.setItem(key, JSON.stringify(val));
+          } catch (_) {}
+        },
+        remove(key) {
+          try {
+            sessionStorage.removeItem(key);
+          } catch (_) {}
+        },
+      };
+
       const HomeApp = {
         state: {
           data: { monthLabel: "", kpis: {}, balances: [], transactions: [] },
@@ -702,24 +723,54 @@
           view: "home",
           allTransactions: null,
           allTransactionsPromise: null,
+          prefetchedFormHtml: null,
+          prefetchStarted: false,
         },
 
-        async load() {
+        applyDashboardData(res) {
+          this.state.data = res;
+          this.state.allTransactions = res.transactions || [];
+          this.renderSummary();
+          this.renderTransactions();
+        },
+
+        prefetchNewEntry() {
+          if (this.state.prefetchStarted) return;
+          this.state.prefetchStarted = true;
+          setTimeout(() => {
+            if (!this.state.prefetchedFormHtml && !HomeCache.get("page_html_form")) {
+              HomeRPC.run("getPageHtml", "form")
+                .then((html) => {
+                  this.state.prefetchedFormHtml = html;
+                  HomeCache.set("page_html_form", html);
+                })
+                .catch(() => {});
+            }
+            if (!HomeCache.get("bootstrap_data_v1")) {
+              HomeRPC.run("getAppBootstrapData", false)
+                .then((data) => HomeCache.set("bootstrap_data_v1", data))
+                .catch(() => {});
+            }
+          }, 120);
+        },
+
+        async load(forceRefresh = false) {
+          if (!forceRefresh) {
+            const cached = HomeCache.get("home_data_v1");
+            if (cached && cached.data && cached.data.kpis && Date.now() - (cached.ts || 0) < 60000) {
+              this.applyDashboardData(cached.data);
+              HomeUI.setLoading(false);
+              this.prefetchNewEntry();
+              return;
+            }
+          }
+
           HomeUI.setLoading(true, "Loading expenses...");
           try {
-            const results = await Promise.all([
-              HomeRPC.run("getHomeDashboardData"),
-              HomeRPC.run("getRecentTransactions", 5),
-              ...(this.state.view === "all" || this.state.selectedFilters.length
-                ? [HomeRPC.run("getAllTransactions")]
-                : []),
-            ]);
-            const [res, recent, allTransactions] = results;
-            this.state.data = res;
-            this.state.data.transactions = recent;
-            if (allTransactions) this.state.allTransactions = allTransactions;
-            this.renderSummary();
-            this.renderTransactions();
+            const res = await HomeRPC.run("getHomeDashboardData", forceRefresh);
+            HomeCache.set("home_data_v1", { ts: Date.now(), data: res });
+            this.applyDashboardData(res);
+            this.prefetchNewEntry();
           } catch (err) {
             HomeUI.toast("Error: " + err.message, true);
           } finally {
@@ -940,7 +991,8 @@
             await HomeRPC.run("markTransactionPaid", row);
             HomeUI.toast("Marked as Paid");
             this.state.allTransactions = null;
-            await this.load();
+            HomeCache.remove("home_data_v1");
+            await this.load(true);
           } catch (err) {
             HomeUI.toast(err.message || "Failed to update", true);
             HomeUI.setLoading(false);
@@ -950,7 +1002,8 @@
         bindEvents() {
           HomeUI.el("refreshBtn").addEventListener("click", () => {
             this.state.allTransactions = null;
-            this.load();
+            HomeCache.remove("home_data_v1");
+            this.load(true);
           });
           HomeUI.el("backToHomeBtn").addEventListener("click", () => this.showDashboard());
           HomeUI.el("seeAllActivityBtn").addEventListener("click", () => this.openActivity("All"));
@@ -975,6 +1028,7 @@
               const result = await HomeRPC.run("setIncludeSavings", nextValue);
               this.state.data.kpis.includeSavings = result.includeSavings;
               this.state.data.kpis.projectedMonthEnd = result.projectedMonthEnd;
+              HomeCache.set("home_data_v1", { ts: Date.now(), data: this.state.data });
               const sign = result.projectedMonthEnd < 0 ? "-" : "";
               HomeUI.el("kpiProjected").textContent =
                 `${sign}₱${HomeUI.formatPeso(result.projectedMonthEnd)}`;
@@ -1012,9 +1066,17 @@
           }, { passive: false });
 
           HomeUI.el("newEntryLink").addEventListener("click", async () => {
+            const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form");
+            if (cachedHtml) {
+              document.open();
+              document.write(cachedHtml);
+              document.close();
+              return;
+            }
             HomeUI.setLoading(true, "Opening form...");
             try {
               const html = await HomeRPC.run("getPageHtml", "form");
+              HomeCache.set("page_html_form", html);
               document.open();
               document.write(html);
               document.close();

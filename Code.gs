@@ -4,6 +4,10 @@ const SHEET_CATALOG = "Catalog Lookup";
 const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const CACHE_TTL_HTML = 300;
+const CACHE_TTL_BOOTSTRAP = 300;
+const CACHE_TTL_HOME = 60;
+const CACHE_KEY_HOME = "home_data_v1";
+const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v1";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -14,6 +18,7 @@ const MONTH_SHORT = [
 ];
 
 let cachedWorkbook_ = null;
+let cachedTz_ = null;
 
 function getWorkbook_() {
   if (!cachedWorkbook_) {
@@ -24,15 +29,41 @@ function getWorkbook_() {
   return cachedWorkbook_;
 }
 
+function getTimeZone_() {
+  if (!cachedTz_) {
+    cachedTz_ = Session.getScriptTimeZone() || "Asia/Manila";
+  }
+  return cachedTz_;
+}
+
+function invalidateDataCaches_() {
+  try {
+    CacheService.getScriptCache().removeAll([
+      CACHE_KEY_HOME,
+      CACHE_KEY_BOOTSTRAP,
+    ]);
+  } catch (_) {}
+}
+
 function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
+function getEvaluatedHtml_(file) {
+  const cache = CacheService.getScriptCache();
+  const cacheKey = "page_html_v2_" + file;
+  const cachedHtml = cache.get(cacheKey);
+  if (cachedHtml) return cachedHtml;
+
+  const html = HtmlService.createTemplateFromFile(file).evaluate().getContent();
+  try {
+    cache.put(cacheKey, html, CACHE_TTL_HTML);
+  } catch (_) {}
+  return html;
+}
+
 function renderPage(templateName, title) {
-  const tpl = HtmlService.createTemplateFromFile(templateName);
-  tpl.appUrl = ScriptApp.getService().getUrl();
-  return tpl
-    .evaluate()
+  return HtmlService.createHtmlOutput(getEvaluatedHtml_(templateName))
     .setTitle(title)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag(
@@ -83,19 +114,7 @@ function doGet(e) {
 
 function getPageHtml(pageName) {
   const allowed = { home: "Home", form: "ExpenseForm" };
-  const file = allowed[pageName] || "Home";
-  const cache = CacheService.getScriptCache();
-  const cacheKey = "page_html_v1_" + file;
-  const cachedHtml = cache.get(cacheKey);
-  if (cachedHtml) return cachedHtml;
-
-  const tpl = HtmlService.createTemplateFromFile(file);
-  tpl.appUrl = "";
-  const html = tpl.evaluate().getContent();
-  try {
-    cache.put(cacheKey, html, CACHE_TTL_HTML);
-  } catch (_) {}
-  return html;
+  return getEvaluatedHtml_(allowed[pageName] || "Home");
 }
 
 function createBatchDateFormatter_(tz) {
@@ -129,9 +148,7 @@ function readExpenseSheet_() {
   return sheet;
 }
 
-function buildTransactionsList_(sheet, fmt) {
-  const lastRow = Math.max(sheet.getLastRow(), FIRST_DATA_ROW);
-  const rows = sheet.getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 11).getValues();
+function parseTransactionsFromRows_(rows, startRow, fmt) {
   const transactions = [];
 
   for (let idx = 0; idx < rows.length; idx++) {
@@ -157,7 +174,7 @@ function buildTransactionsList_(sheet, fmt) {
 
     transactions.push({
       _sortDate: sortDate,
-      row: FIRST_DATA_ROW + idx,
+      row: startRow + idx,
       dateLabel: dateLabel,
       description: description || "(Untitled)",
       account: account,
@@ -181,101 +198,53 @@ function buildTransactionsList_(sheet, fmt) {
   return transactions;
 }
 
-function getHomeDashboardData() {
+function getHomeDashboardData(forceRefresh) {
+  const cache = CacheService.getScriptCache();
+  if (!forceRefresh) {
+    const cached = cache.get(CACHE_KEY_HOME);
+    if (cached) {
+      try {
+        return JSON.parse(cached);
+      } catch (_) {}
+    }
+  }
+
   const sheet = readExpenseSheet_();
-  const tz = Session.getScriptTimeZone() || "Asia/Manila";
-  const fmt = createBatchDateFormatter_(tz);
-  const summaryBlock = sheet.getRange("A5:K6").getValues();
-  const summaryVals = summaryBlock[0];
-  const toggleRow = summaryBlock[1];
+  const fmt = createBatchDateFormatter_(getTimeZone_());
+  const lastRow = Math.max(sheet.getLastRow(), FIRST_DATA_ROW);
+  const allValues = sheet.getRange(5, 1, lastRow - 4, 11).getValues();
+  const summaryVals = allValues[0] || [];
+  const toggleRow = allValues[1] || [];
+  const dataRows = allValues.slice(FIRST_DATA_ROW - 5);
 
-  const kpis = {
-    availableCash: Number(summaryVals[0]) || 0,
-    savings: Number(summaryVals[2]) || 0,
-    expected: Number(summaryVals[7]) || 0,
-    unpaid: Math.abs(Number(summaryVals[9]) || 0),
-    projectedMonthEnd: Number(summaryVals[10]) || 0,
-    includeSavings: Boolean(toggleRow[10]),
-  };
-
-  return {
+  const result = {
     monthLabel: fmt.formatMonthYear(new Date()),
-    kpis: kpis,
+    kpis: {
+      availableCash: Number(summaryVals[0]) || 0,
+      savings: Number(summaryVals[2]) || 0,
+      expected: Number(summaryVals[7]) || 0,
+      unpaid: Math.abs(Number(summaryVals[9]) || 0),
+      projectedMonthEnd: Number(summaryVals[10]) || 0,
+      includeSavings: Boolean(toggleRow[10]),
+    },
     balances: [],
-    transactions: [],
+    transactions: parseTransactionsFromRows_(dataRows, FIRST_DATA_ROW, fmt),
   };
+
+  try {
+    cache.put(CACHE_KEY_HOME, JSON.stringify(result), CACHE_TTL_HOME);
+  } catch (_) {}
+
+  return result;
 }
 
 function getAllTransactions() {
-  const tz = Session.getScriptTimeZone() || "Asia/Manila";
-  return buildTransactionsList_(readExpenseSheet_(), createBatchDateFormatter_(tz));
+  return getHomeDashboardData(false).transactions;
 }
 
 function getRecentTransactions(limit) {
   const count = Math.max(1, Math.min(20, Number(limit) || 5));
-  const sheet = readExpenseSheet_();
-  const tz = Session.getScriptTimeZone() || "Asia/Manila";
-  const fmt = createBatchDateFormatter_(tz);
-  const lastRow = Math.max(sheet.getLastRow(), FIRST_DATA_ROW);
-  const rows = sheet.getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 11).getValues();
-  const recent = [];
-
-  for (let idx = 0; idx < rows.length; idx++) {
-    const row = rows[idx];
-    const rawDate = row[0];
-    const description = String(row[1] || "").trim();
-    const amount = Math.abs(Number(row[7]) || 0);
-    if (!rawDate && !description && amount === 0) continue;
-
-    let sortDate = "";
-    let dateLabel = "";
-    if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
-      const formatted = fmt.formatRowDate(rawDate);
-      sortDate = formatted.iso;
-      dateLabel = formatted.label;
-    } else if (rawDate !== "" && rawDate != null) {
-      sortDate = String(rawDate).trim();
-      dateLabel = sortDate;
-    }
-
-    const account = String(row[2] || "").trim() || "General";
-    const storePlatform = String(row[4] || "").trim();
-
-    const candidate = {
-      sortDate,
-      transaction: {
-        row: FIRST_DATA_ROW + idx,
-        dateLabel,
-        description: description || "(Untitled)",
-        account,
-        source: account,
-        category: String(row[3] || "").trim(),
-        storePlatform,
-        seller: storePlatform,
-        type: String(row[5] || "").trim() || "Expense",
-        status: String(row[6] || "").trim() || "Paid",
-        amount,
-        cashBalance: Number(row[8]) || 0,
-        notes: String(row[10] || "").trim(),
-      },
-    };
-
-    let insertAt = 0;
-    while (insertAt < recent.length) {
-      const current = recent[insertAt];
-      if (
-        current.sortDate < sortDate ||
-        (current.sortDate === sortDate && current.transaction.row < candidate.transaction.row)
-      ) {
-        break;
-      }
-      insertAt++;
-    }
-    recent.splice(insertAt, 0, candidate);
-    if (recent.length > count) recent.pop();
-  }
-
-  return recent.map((item) => item.transaction);
+  return getHomeDashboardData(false).transactions.slice(0, count);
 }
 
 function setIncludeSavings(includeSavings) {
@@ -287,10 +256,12 @@ function setIncludeSavings(includeSavings) {
     const flag = Boolean(includeSavings);
     sheet.getRange("K6").setValue(flag);
     SpreadsheetApp.flush();
+    const projectedMonthEnd = Number(sheet.getRange("K5").getValue()) || 0;
+    invalidateDataCaches_();
 
     return {
       includeSavings: flag,
-      projectedMonthEnd: Number(sheet.getRange("K5").getValue()) || 0,
+      projectedMonthEnd: projectedMonthEnd,
     };
   } finally {
     lock.releaseLock();
@@ -306,14 +277,29 @@ function markTransactionPaid(rowNumber) {
     if (row < FIRST_DATA_ROW) throw new Error("Invalid row");
 
     sheet.getRange(row, 7).setValue("Paid");
-    SpreadsheetApp.flush();
+    invalidateDataCaches_();
     return { success: true, row: row };
   } finally {
     lock.releaseLock();
   }
 }
 
-function getAppBootstrapData() {
+function getAppBootstrapData(forceRefresh) {
+  const tz = getTimeZone_();
+  const todayStr = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
+  const cache = CacheService.getScriptCache();
+
+  if (!forceRefresh) {
+    const cached = cache.get(CACHE_KEY_BOOTSTRAP);
+    if (cached) {
+      try {
+        const parsed = JSON.parse(cached);
+        parsed.today = todayStr;
+        return parsed;
+      } catch (_) {}
+    }
+  }
+
   const ss = getWorkbook_();
   const expenseSheet = readExpenseSheet_();
   const catalogSheet = ss.getSheetByName(SHEET_CATALOG);
@@ -339,27 +325,30 @@ function getAppBootstrapData() {
     "TikTok Shop",
   ]);
 
-  if (catalogSheet && catalogSheet.getLastRow() >= 2) {
+  if (catalogSheet) {
     const lastCatRow = catalogSheet.getLastRow();
-    const catValues = catalogSheet.getRange(2, 1, lastCatRow - 1, 7).getValues();
-    catValues.forEach((row) => {
-      const name = String(row[0] || "").trim();
-      if (!name) return;
-      const cat = String(row[1] || "").trim();
-      const platform = String(row[4] || "").trim();
-      if (cat) categorySet.add(cat);
-      if (platform) storePlatformSet.add(platform.split(" - ")[0].trim());
+    if (lastCatRow >= 2) {
+      const catValues = catalogSheet.getRange(2, 1, lastCatRow - 1, 7).getValues();
+      for (let i = 0; i < catValues.length; i++) {
+        const row = catValues[i];
+        const name = String(row[0] || "").trim();
+        if (!name) continue;
+        const cat = String(row[1] || "").trim();
+        const platform = String(row[4] || "").trim();
+        if (cat) categorySet.add(cat);
+        if (platform) storePlatformSet.add(platform.split(" - ")[0].trim());
 
-      catalogItems.push({
-        name: name,
-        category: cat,
-        unitPrice: Number(row[2]) || 0,
-        tabSource: String(row[3] || "").trim(),
-        storePlatform: platform,
-        chineseLabel: String(row[5] || "").trim(),
-        packSize: String(row[6] || "").trim(),
-      });
-    });
+        catalogItems.push({
+          name: name,
+          category: cat,
+          unitPrice: Number(row[2]) || 0,
+          tabSource: String(row[3] || "").trim(),
+          storePlatform: platform,
+          chineseLabel: String(row[5] || "").trim(),
+          packSize: String(row[6] || "").trim(),
+        });
+      }
+    }
   }
 
   const lastRow = Math.max(expenseSheet.getLastRow(), 50);
@@ -378,16 +367,16 @@ function getAppBootstrapData() {
     "Shopee / Loan",
   ]);
 
-  existingRows.forEach((r) => {
+  for (let i = 0; i < existingRows.length; i++) {
+    const r = existingRows[i];
     const acct = String(r[2] || "").trim();
     const cat = String(r[3] || "").trim();
     const store = String(r[4] || "").trim();
     if (acct) accountSet.add(acct);
     if (cat) categorySet.add(cat);
     if (store) storePlatformSet.add(store);
-  });
+  }
 
-  const tz = Session.getScriptTimeZone() || "Asia/Manila";
   const fmt = createBatchDateFormatter_(tz);
   const recentExpenses = [];
   const seenRecentKeys = new Set();
@@ -441,7 +430,8 @@ function getAppBootstrapData() {
   let types = ["Expense", "Income", "Savings", "Starting Cash"];
   let statuses = ["Paid", "Unpaid", "Expected", "On Hand"];
 
-  const typeRule = expenseSheet.getRange("F9").getDataValidation();
+  const validations = expenseSheet.getRange("F9:G9").getDataValidations()[0];
+  const typeRule = validations[0];
   if (
     typeRule &&
     typeRule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST
@@ -450,7 +440,7 @@ function getAppBootstrapData() {
     if (Array.isArray(vals) && vals.length) types = vals;
   }
 
-  const statusRule = expenseSheet.getRange("G9").getDataValidation();
+  const statusRule = validations[1];
   if (
     statusRule &&
     statusRule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST
@@ -459,13 +449,7 @@ function getAppBootstrapData() {
     if (Array.isArray(vals) && vals.length) statuses = vals;
   }
 
-  const todayStr = Utilities.formatDate(
-    new Date(),
-    Session.getScriptTimeZone() || "Asia/Manila",
-    "yyyy-MM-dd",
-  );
-
-  return {
+  const result = {
     today: todayStr,
     catalog: catalogItems,
     recentExpenses: recentExpenses,
@@ -477,6 +461,12 @@ function getAppBootstrapData() {
     types: types,
     statuses: statuses,
   };
+
+  try {
+    cache.put(CACHE_KEY_BOOTSTRAP, JSON.stringify(result), CACHE_TTL_BOOTSTRAP);
+  } catch (_) {}
+
+  return result;
 }
 
 function addExpenseEntry(payload) {
@@ -512,8 +502,7 @@ function addExpenseEntry(payload) {
 
     const sourceRange = sheet.getRange(templateRow, 1, 1, 11);
     const targetRange = sheet.getRange(targetRow, 1, 1, 11);
-    sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_FORMAT, false);
-    sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_DATA_VALIDATION, false);
+    sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
 
     const parts = String(payload.date || "").split("-");
     const entryDate =
@@ -572,7 +561,9 @@ function addExpenseEntry(payload) {
     }
 
     if (payload.autoSort) {
-      sortExpensesByDate();
+      sortExpensesByDate(sheet);
+    } else {
+      invalidateDataCaches_();
     }
 
     return {
@@ -586,8 +577,8 @@ function addExpenseEntry(payload) {
   }
 }
 
-function sortExpensesByDate() {
-  const sheet = readExpenseSheet_();
+function sortExpensesByDate(existingSheet) {
+  const sheet = existingSheet || readExpenseSheet_();
   const filter = sheet.getFilter();
   if (filter) {
     filter.sort(1, true);
@@ -597,4 +588,5 @@ function sortExpensesByDate() {
       .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 11)
       .sort({ column: 1, ascending: true });
   }
+  invalidateDataCaches_();
 }

@@ -37,6 +37,27 @@
       },
     };
 
+    const AppCache = {
+      get(key) {
+        try {
+          const raw = sessionStorage.getItem(key);
+          return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+          return null;
+        }
+      },
+      set(key, val) {
+        try {
+          sessionStorage.setItem(key, JSON.stringify(val));
+        } catch (_) {}
+      },
+      remove(key) {
+        try {
+          sessionStorage.removeItem(key);
+        } catch (_) {}
+      },
+    };
+
     const RPC = {
       run(fnName, ...args) {
         return new Promise((resolve, reject) => {
@@ -204,9 +225,23 @@
         priceOverridden: false,
       },
 
+      prefetchHome() {
+        setTimeout(() => {
+          if (!AppCache.get("page_html_home")) {
+            RPC.run("getPageHtml", "home")
+              .then((html) => AppCache.set("page_html_home", html))
+              .catch(() => {});
+          }
+        }, 120);
+      },
+
       async init() {
         try {
-          const data = await RPC.run("getAppBootstrapData");
+          let data = AppCache.get("bootstrap_data_v1");
+          if (!data || !data.statuses) {
+            data = await RPC.run("getAppBootstrapData", false);
+            AppCache.set("bootstrap_data_v1", data);
+          }
           this.state.bootstrap = data;
 
           UI.el("dateInput").value = data.today;
@@ -249,6 +284,7 @@
           );
           this.bindEvents();
           this.setType("Expense");
+          this.prefetchHome();
         } catch (err) {
           UI.toast("Error loading data: " + err.message, true);
         } finally {
@@ -458,6 +494,8 @@
         UI.setLoading(true, "Saving...");
         try {
           const res = await RPC.run("addExpenseEntry", payload);
+          AppCache.remove("home_data_v1");
+          this.updateLocalBootstrapCache(payload);
           UI.toast(`Saved "${res.description}"`);
           this.resetForm();
           if (closeAfter && google.script?.host?.close) {
@@ -470,6 +508,45 @@
         } finally {
           UI.setLoading(false);
         }
+      },
+
+      updateLocalBootstrapCache(payload) {
+        const b = this.state.bootstrap;
+        if (!b) return;
+        if (payload.account && !b.accounts.includes(payload.account)) {
+          b.accounts.push(payload.account);
+        }
+        if (payload.category && !b.categories.includes(payload.category)) {
+          b.categories.push(payload.category);
+        }
+        if (payload.storePlatform && !b.storePlatforms.includes(payload.storePlatform)) {
+          b.storePlatforms.push(payload.storePlatform);
+        }
+        if (payload.type === "Expense" && payload.description) {
+          const entry = {
+            name: payload.description,
+            account: payload.account,
+            category: payload.category,
+            storePlatform: payload.storePlatform,
+            type: payload.type,
+            status: payload.status,
+            amount: payload.amount,
+            notes: payload.notes,
+            dateLabel: payload.date,
+          };
+          b.recentExpenses = [
+            entry,
+            ...(b.recentExpenses || []).filter(
+              (item) =>
+                !(
+                  item.name.toLowerCase() === entry.name.toLowerCase() &&
+                  (item.category || "").toLowerCase() === (entry.category || "").toLowerCase() &&
+                  (item.storePlatform || "").toLowerCase() === (entry.storePlatform || "").toLowerCase()
+                ),
+            ),
+          ].slice(0, 80);
+        }
+        AppCache.set("bootstrap_data_v1", b);
       },
 
       resetForm() {
@@ -486,9 +563,17 @@
         const backBtn = UI.el("backHomeBtn");
         if (backBtn) {
           backBtn.addEventListener("click", async () => {
+            const cachedHtml = AppCache.get("page_html_home");
+            if (cachedHtml) {
+              document.open();
+              document.write(cachedHtml);
+              document.close();
+              return;
+            }
             UI.setLoading(true, "Loading expenses...");
             try {
               const html = await RPC.run("getPageHtml", "home");
+              AppCache.set("page_html_home", html);
               document.open();
               document.write(html);
               document.close();
