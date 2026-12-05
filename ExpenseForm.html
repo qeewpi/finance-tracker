@@ -20,8 +20,8 @@
     <header class="app-bar">
       <div>
         <div>
-          <div class="app-title">New Entry</div>
-          <div class="app-subtitle">Monthly Expenses</div>
+          <div class="app-title" id="formPageTitle">New Entry</div>
+          <div class="app-subtitle" id="formPageSubtitle">Monthly Expenses</div>
         </div>
       </div>
       <div style="display: flex; align-items: center; gap: 8px">
@@ -99,7 +99,7 @@
       </section>
 
       <!-- Quick-Fill -->
-      <section class="surface-card">
+      <section class="surface-card" id="quickFillCard">
         <div class="row-between">
           <span class="section-kicker">Quick-Fill</span>
           <span class="field-label">Optional</span>
@@ -237,6 +237,9 @@
 
       <!-- Frosted action bar -->
       <div class="action-bar">
+        <button type="button" class="btn-pill btn-danger" id="deleteEntryBtn" style="display: none">
+          Delete
+        </button>
         <button type="submit" class="btn-pill btn-primary" id="saveCloseBtn">
           Save Entry
         </button>

@@ -223,6 +223,9 @@
         },
         selectedCatalogItem: null,
         priceOverridden: false,
+        editingRow: null,
+        typeSelect: null,
+        statusSelect: null,
       },
 
       prefetchHome() {
@@ -270,20 +273,25 @@
             .map((s) => `<option value="${UI.escapeHtml(s)}"></option>`)
             .join("");
 
-          CustomSelect.create(
+          this.state.typeSelect = CustomSelect.create(
             "typeSelect",
             "typeTrigger",
             "typeMenu",
             "typeLabel",
           );
-          CustomSelect.create(
+          this.state.statusSelect = CustomSelect.create(
             "statusSelect",
             "statusTrigger",
             "statusMenu",
             "statusLabel",
           );
           this.bindEvents();
-          this.setType("Expense");
+          const editingTx = AppCache.get("editing_transaction_v1");
+          if (editingTx && editingTx.row) {
+            this.enterEditMode(editingTx);
+          } else {
+            this.setType("Expense");
+          }
           this.prefetchHome();
         } catch (err) {
           UI.toast("Error loading data: " + err.message, true);
@@ -491,11 +499,23 @@
           autoSort: UI.el("autoSortCheck").checked,
         };
 
-        UI.setLoading(true, "Saving...");
+        const isEditing = Boolean(this.state.editingRow);
+        if (isEditing) payload.row = this.state.editingRow;
+
+        UI.setLoading(true, isEditing ? "Updating..." : "Saving...");
         try {
-          const res = await RPC.run("addExpenseEntry", payload);
+          const res = await RPC.run(
+            isEditing ? "updateExpenseEntry" : "addExpenseEntry",
+            payload,
+          );
           AppCache.remove("home_data_v1");
           this.updateLocalBootstrapCache(payload);
+          if (isEditing) {
+            AppCache.remove("editing_transaction_v1");
+            UI.toast(`Updated "${res.description}"`);
+            await this.goHome();
+            return;
+          }
           UI.toast(`Saved "${res.description}"`);
           this.resetForm();
           if (closeAfter && google.script?.host?.close) {
@@ -506,6 +526,71 @@
         } catch (err) {
           UI.toast(err.message || "Failed to save entry", true);
         } finally {
+          UI.setLoading(false);
+        }
+      },
+
+      enterEditMode(tx) {
+        this.state.editingRow = Number(tx.row);
+        document.title = "Transaction Details";
+        if (UI.el("formPageTitle")) UI.el("formPageTitle").textContent = "Transaction Details";
+        if (UI.el("formPageSubtitle")) UI.el("formPageSubtitle").textContent = "Edit or delete entry";
+        if (UI.el("quickFillCard")) UI.el("quickFillCard").style.display = "none";
+        if (UI.el("resetTopBtn")) UI.el("resetTopBtn").style.display = "none";
+        if (UI.el("saveAddBtn")) UI.el("saveAddBtn").style.display = "none";
+        if (UI.el("deleteEntryBtn")) UI.el("deleteEntryBtn").style.display = "inline-flex";
+        UI.el("saveCloseBtn").textContent = "Save Changes";
+
+        UI.el("amountInput").value = Number(tx.amount || 0).toFixed(2);
+        UI.el("descriptionInput").value = tx.description || "";
+        UI.el("accountInput").value = tx.account || tx.source || "";
+        UI.el("categoryInput").value = tx.category || "";
+        UI.el("storePlatformInput").value = tx.storePlatform || tx.seller || "";
+        UI.el("dateInput").value = tx.dateIso || this.state.bootstrap.today || "";
+        UI.el("notesInput").value = tx.notes || "";
+
+        if (tx.type) UI.el("typeSelect").value = tx.type;
+        if (tx.status) UI.el("statusSelect").value = tx.status;
+        this.state.typeSelect?.refresh();
+        this.state.statusSelect?.refresh();
+      },
+
+      async deleteEntry() {
+        if (!this.state.editingRow) return;
+        const desc = UI.el("descriptionInput").value.trim() || "this transaction";
+        if (!window.confirm(`Delete "${desc}"? This cannot be undone.`)) return;
+
+        UI.setLoading(true, "Deleting...");
+        try {
+          await RPC.run("deleteExpenseEntry", this.state.editingRow);
+          AppCache.remove("home_data_v1");
+          AppCache.remove("editing_transaction_v1");
+          UI.toast(`Deleted "${desc}"`);
+          await this.goHome();
+        } catch (err) {
+          UI.toast(err.message || "Failed to delete entry", true);
+          UI.setLoading(false);
+        }
+      },
+
+      async goHome() {
+        AppCache.remove("editing_transaction_v1");
+        const cachedHtml = AppCache.get("page_html_home");
+        if (cachedHtml) {
+          document.open();
+          document.write(cachedHtml);
+          document.close();
+          return;
+        }
+        UI.setLoading(true, "Loading expenses...");
+        try {
+          const html = await RPC.run("getPageHtml", "home");
+          AppCache.set("page_html_home", html);
+          document.open();
+          document.write(html);
+          document.close();
+        } catch (err) {
+          UI.toast(err.message || "Failed to return home", true);
           UI.setLoading(false);
         }
       },
@@ -562,26 +647,12 @@
       bindEvents() {
         const backBtn = UI.el("backHomeBtn");
         if (backBtn) {
-          backBtn.addEventListener("click", async () => {
-            const cachedHtml = AppCache.get("page_html_home");
-            if (cachedHtml) {
-              document.open();
-              document.write(cachedHtml);
-              document.close();
-              return;
-            }
-            UI.setLoading(true, "Loading expenses...");
-            try {
-              const html = await RPC.run("getPageHtml", "home");
-              AppCache.set("page_html_home", html);
-              document.open();
-              document.write(html);
-              document.close();
-            } catch (err) {
-              UI.toast(err.message || "Failed to return home", true);
-              UI.setLoading(false);
-            }
-          });
+          backBtn.addEventListener("click", () => this.goHome());
+        }
+
+        const deleteBtn = UI.el("deleteEntryBtn");
+        if (deleteBtn) {
+          deleteBtn.addEventListener("click", () => this.deleteEntry());
         }
 
         UI.el("typeSelect").addEventListener("change", (e) =>

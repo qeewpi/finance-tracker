@@ -470,69 +470,56 @@ function getAppBootstrapData(forceRefresh) {
   return result;
 }
 
-function addExpenseEntry(payload) {
-  const lock = LockService.getScriptLock();
-  if (!lock.tryLock(15000)) {
-    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+function findLastPopulatedRow_(sheet) {
+  const maxCheckRow = Math.max(sheet.getLastRow(), 50);
+  const colABValues = sheet
+    .getRange(FIRST_DATA_ROW, 1, maxCheckRow - FIRST_DATA_ROW + 1, 2)
+    .getValues();
+
+  let lastPopulatedRow = HEADER_ROW;
+  for (let i = 0; i < colABValues.length; i++) {
+    if (
+      String(colABValues[i][0] || "").trim() !== "" ||
+      String(colABValues[i][1] || "").trim() !== ""
+    ) {
+      lastPopulatedRow = FIRST_DATA_ROW + i;
+    }
+  }
+  return lastPopulatedRow;
+}
+
+function buildEntryRowValues_(targetRow, payload) {
+  const parts = String(payload.date || "").split("-");
+  const entryDate =
+    parts.length === 3
+      ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+      : new Date();
+
+  const description = String(payload.description || "").trim();
+  const account = String(payload.account ?? payload.source ?? "").trim();
+  const category = String(payload.category || "").trim();
+  const storePlatform = String(payload.storePlatform ?? payload.seller ?? "").trim();
+  const entryType = String(payload.type || "Expense").trim();
+  const entryStatus = String(payload.status || "Paid").trim();
+  const notes = String(payload.notes || "").trim();
+  const rawAmount = Math.abs(Number(payload.amount) || 0);
+  const qty = Math.max(1, Number(payload.quantity) || 1);
+  const isCatalogExact = Boolean(payload.isCatalogExact);
+
+  let amountCellVal;
+  if (entryType === "Expense" && isCatalogExact && qty === 1 && !payload.priceOverridden) {
+    amountCellVal = `=VLOOKUP(B${targetRow}, 'Catalog Lookup'!$A$2:$C$100, 3, FALSE)`;
+  } else {
+    amountCellVal = rawAmount;
   }
 
-  try {
-    const sheet = readExpenseSheet_();
+  const runningCashFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Savings", $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
+  const runningTotalFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
 
-    const maxCheckRow = Math.max(sheet.getLastRow(), 50);
-    const colABValues = sheet
-      .getRange(FIRST_DATA_ROW, 1, maxCheckRow - FIRST_DATA_ROW + 1, 2)
-      .getValues();
-
-    let lastPopulatedRow = HEADER_ROW;
-    for (let i = 0; i < colABValues.length; i++) {
-      if (
-        String(colABValues[i][0] || "").trim() !== "" ||
-        String(colABValues[i][1] || "").trim() !== ""
-      ) {
-        lastPopulatedRow = FIRST_DATA_ROW + i;
-      }
-    }
-
-    const targetRow = lastPopulatedRow + 1;
-    const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
-
-    if (targetRow > sheet.getMaxRows()) {
-      sheet.insertRowAfter(lastPopulatedRow);
-    }
-
-    const sourceRange = sheet.getRange(templateRow, 1, 1, 11);
-    const targetRange = sheet.getRange(targetRow, 1, 1, 11);
-    sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
-
-    const parts = String(payload.date || "").split("-");
-    const entryDate =
-      parts.length === 3
-        ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
-        : new Date();
-
-    const description = String(payload.description || "").trim();
-    const account = String(payload.account ?? payload.source ?? "").trim();
-    const category = String(payload.category || "").trim();
-    const storePlatform = String(payload.storePlatform ?? payload.seller ?? "").trim();
-    const entryType = String(payload.type || "Expense").trim();
-    const entryStatus = String(payload.status || "Paid").trim();
-    const notes = String(payload.notes || "").trim();
-    const rawAmount = Math.abs(Number(payload.amount) || 0);
-    const qty = Math.max(1, Number(payload.quantity) || 1);
-    const isCatalogExact = Boolean(payload.isCatalogExact);
-
-    let amountCellVal;
-    if (entryType === "Expense" && isCatalogExact && qty === 1 && !payload.priceOverridden) {
-      amountCellVal = `=VLOOKUP(B${targetRow}, 'Catalog Lookup'!$A$2:$C$100, 3, FALSE)`;
-    } else {
-      amountCellVal = rawAmount;
-    }
-
-    const runningCashFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Savings", $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
-    const runningTotalFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
-
-    targetRange.setValues([[
+  return {
+    description: description,
+    amount: rawAmount,
+    rowValues: [
       entryDate,
       description,
       account,
@@ -544,22 +531,49 @@ function addExpenseEntry(payload) {
       runningCashFormula,
       runningTotalFormula,
       notes,
-    ]]);
+    ],
+  };
+}
 
-    if (targetRow > 117) {
-      sheet.getRange("A5").setFormula(
-        `=SUMIFS(H9:H${targetRow}, F9:F${targetRow}, "<>Savings", F9:F${targetRow}, "<>Expense", G9:G${targetRow}, "On Hand") + SUMIFS(H9:H${targetRow}, F9:F${targetRow}, "<>Savings", F9:F${targetRow}, "<>Expense", G9:G${targetRow}, "Paid") - SUMIFS(H9:H${targetRow}, F9:F${targetRow}, "Expense", G9:G${targetRow}, "Paid")`,
-      );
-      sheet.getRange("C5").setFormula(
-        `=SUMIFS(H9:H${targetRow}, F9:F${targetRow}, "Savings", G9:G${targetRow}, "On Hand") + SUMIFS(H9:H${targetRow}, F9:F${targetRow}, "Savings", G9:G${targetRow}, "Paid")`,
-      );
-      sheet.getRange("H5").setFormula(
-        `=SUMIFS(H9:H${targetRow}, F9:F${targetRow}, "Income", G9:G${targetRow}, "Expected")`,
-      );
-      sheet.getRange("J5").setFormula(
-        `=SUMIFS(H9:H${targetRow}, F9:F${targetRow}, "Expense", G9:G${targetRow}, "Unpaid")`,
-      );
+function syncSummaryFormulas_(sheet, lastRow) {
+  if (lastRow <= 117) return;
+  sheet.getRange("A5").setFormula(
+    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "<>Savings", F9:F${lastRow}, "<>Expense", G9:G${lastRow}, "On Hand") + SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "<>Savings", F9:F${lastRow}, "<>Expense", G9:G${lastRow}, "Paid") - SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Expense", G9:G${lastRow}, "Paid")`,
+  );
+  sheet.getRange("C5").setFormula(
+    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Savings", G9:G${lastRow}, "On Hand") + SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Savings", G9:G${lastRow}, "Paid")`,
+  );
+  sheet.getRange("H5").setFormula(
+    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Income", G9:G${lastRow}, "Expected")`,
+  );
+  sheet.getRange("J5").setFormula(
+    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Expense", G9:G${lastRow}, "Unpaid")`,
+  );
+}
+
+function addExpenseEntry(payload) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+  }
+
+  try {
+    const sheet = readExpenseSheet_();
+    const lastPopulatedRow = findLastPopulatedRow_(sheet);
+    const targetRow = lastPopulatedRow + 1;
+    const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
+
+    if (targetRow > sheet.getMaxRows()) {
+      sheet.insertRowAfter(lastPopulatedRow);
     }
+
+    const sourceRange = sheet.getRange(templateRow, 1, 1, 11);
+    const targetRange = sheet.getRange(targetRow, 1, 1, 11);
+    sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
+
+    const built = buildEntryRowValues_(targetRow, payload);
+    targetRange.setValues([built.rowValues]);
+    syncSummaryFormulas_(sheet, targetRow);
 
     if (payload.autoSort) {
       sortExpensesByDate(sheet);
@@ -570,9 +584,84 @@ function addExpenseEntry(payload) {
     return {
       success: true,
       row: targetRow,
-      description: description,
-      amount: rawAmount,
+      description: built.description,
+      amount: built.amount,
     };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function updateExpenseEntry(payload) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+  }
+
+  try {
+    const row = Number(payload && payload.row);
+    if (!Number.isInteger(row) || row < FIRST_DATA_ROW) {
+      throw new Error("Invalid transaction row");
+    }
+
+    const sheet = readExpenseSheet_();
+    const built = buildEntryRowValues_(row, payload);
+    sheet.getRange(row, 1, 1, 11).setValues([built.rowValues]);
+
+    if (payload.autoSort) {
+      sortExpensesByDate(sheet);
+    } else {
+      invalidateDataCaches_();
+    }
+
+    return {
+      success: true,
+      row: row,
+      description: built.description,
+      amount: built.amount,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteExpenseEntry(rowNumber) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+  }
+
+  try {
+    const row = Number(rowNumber);
+    if (!Number.isInteger(row) || row < FIRST_DATA_ROW) {
+      throw new Error("Invalid transaction row");
+    }
+
+    const sheet = readExpenseSheet_();
+    const lastPopulatedRow = findLastPopulatedRow_(sheet);
+
+    if (row === FIRST_DATA_ROW && lastPopulatedRow <= FIRST_DATA_ROW) {
+      sheet.getRange(row, 1, 1, 8).clearContent();
+      sheet.getRange(row, 11).clearContent();
+    } else {
+      sheet.deleteRow(row);
+      const newLast = findLastPopulatedRow_(sheet);
+      if (newLast >= row) {
+        const count = newLast - row + 1;
+        const formulas = [];
+        for (let r = row; r <= newLast; r++) {
+          formulas.push([
+            `=IF(A${r}="", "", SUMIFS($H$9:H${r}, $F$9:F${r}, "<>Savings", $F$9:F${r}, "<>Expense") - SUMIFS($H$9:H${r}, $F$9:F${r}, "Expense"))`,
+            `=IF(A${r}="", "", SUMIFS($H$9:H${r}, $F$9:F${r}, "<>Expense") - SUMIFS($H$9:H${r}, $F$9:F${r}, "Expense"))`,
+          ]);
+        }
+        sheet.getRange(row, 9, count, 2).setFormulas(formulas);
+      }
+      syncSummaryFormulas_(sheet, newLast);
+    }
+
+    invalidateDataCaches_();
+    return { success: true, row: row };
   } finally {
     lock.releaseLock();
   }

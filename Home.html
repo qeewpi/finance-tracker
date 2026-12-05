@@ -211,6 +211,7 @@
       .tx-row {
         display: flex;
         align-items: center;
+        cursor: pointer;
         justify-content: space-between;
         gap: 12px;
         padding: 12px;
@@ -876,7 +877,7 @@
               }
 
               return `
-                <div class="tx-row">
+                <div class="tx-row" data-tx-row="${tx.row}" role="button" tabindex="0">
                   <div class="tx-left">
                     <div class="${avatarCls}">${initial}</div>
                     <div class="tx-meta">
@@ -897,9 +898,24 @@
             .join("");
 
           list.querySelectorAll("[data-pay-row]").forEach((btn) => {
-            btn.addEventListener("click", () =>
-              this.markPaid(Number(btn.dataset.payRow)),
-            );
+            btn.addEventListener("click", (e) => {
+              e.stopPropagation();
+              this.markPaid(Number(btn.dataset.payRow));
+            });
+          });
+
+          list.querySelectorAll("[data-tx-row]").forEach((rowEl) => {
+            const openRow = () => this.openTransaction(Number(rowEl.dataset.txRow));
+            rowEl.addEventListener("click", (e) => {
+              if (e.target.closest("[data-pay-row]")) return;
+              openRow();
+            });
+            rowEl.addEventListener("keydown", (e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                openRow();
+              }
+            });
           });
         },
 
@@ -1023,6 +1039,38 @@
           window.scrollTo(0, 0);
         },
 
+        async openExpenseForm() {
+          const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form");
+          if (cachedHtml) {
+            document.open();
+            document.write(cachedHtml);
+            document.close();
+            return;
+          }
+          HomeUI.setLoading(true, "Opening form...");
+          try {
+            const html = await HomeRPC.run("getPageHtml", "form");
+            HomeCache.set("page_html_form", html);
+            document.open();
+            document.write(html);
+            document.close();
+          } catch (err) {
+            HomeUI.toast(err.message || "Failed to open form", true);
+            HomeUI.setLoading(false);
+          }
+        },
+
+        openTransaction(row) {
+          const allSource = this.state.allTransactions || this.state.data.transactions || [];
+          const tx = allSource.find((item) => Number(item.row) === Number(row));
+          if (!tx) {
+            HomeUI.toast("Transaction not found", true);
+            return;
+          }
+          HomeCache.set("editing_transaction_v1", tx);
+          this.openExpenseForm();
+        },
+
         async markPaid(row) {
           HomeUI.setLoading(true, "Updating status...");
           try {
@@ -1103,25 +1151,9 @@
             }
           }, { passive: false });
 
-          HomeUI.el("newEntryLink").addEventListener("click", async () => {
-            const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form");
-            if (cachedHtml) {
-              document.open();
-              document.write(cachedHtml);
-              document.close();
-              return;
-            }
-            HomeUI.setLoading(true, "Opening form...");
-            try {
-              const html = await HomeRPC.run("getPageHtml", "form");
-              HomeCache.set("page_html_form", html);
-              document.open();
-              document.write(html);
-              document.close();
-            } catch (err) {
-              HomeUI.toast(err.message || "Failed to open form", true);
-              HomeUI.setLoading(false);
-            }
+          HomeUI.el("newEntryLink").addEventListener("click", () => {
+            HomeCache.remove("editing_transaction_v1");
+            this.openExpenseForm();
           });
 
           HomeUI.el("searchToggleBtn").addEventListener("click", async () => {
