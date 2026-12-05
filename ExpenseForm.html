@@ -98,10 +98,10 @@
         </div>
       </section>
 
-      <!-- Catalog Quick-Fill -->
+      <!-- Quick-Fill -->
       <section class="surface-card">
         <div class="row-between">
-          <span class="section-kicker">Catalog Quick-Fill</span>
+          <span class="section-kicker">Quick-Fill</span>
           <span class="field-label">Optional</span>
         </div>
 
@@ -110,7 +110,7 @@
             class="filled-input"
             type="text"
             id="catalogSearch"
-            placeholder="Search Liby, OMO, SLoan, Downy..."
+            placeholder="Search catalog or recent expenses..."
           />
           <div id="autocompleteList" class="ac-menu"></div>
           <div id="selectedCatalogBadge" style="display: none"></div>
@@ -157,16 +157,16 @@
         </div>
 
         <div class="field">
-          <label class="field-label" for="sourceInput">Source</label>
+          <label class="field-label" for="accountInput">Account</label>
           <input
             class="filled-input"
             type="text"
-            id="sourceInput"
-            list="sourceOptions"
-            placeholder="e.g. MariBank, Maya Savings, Cash on Hand"
+            id="accountInput"
+            list="accountOptions"
+            placeholder="e.g. Maya, MariBank, Cash on Hand"
             required
           />
-          <datalist id="sourceOptions"></datalist>
+          <datalist id="accountOptions"></datalist>
         </div>
 
         <div class="field">
@@ -183,15 +183,15 @@
         </div>
 
         <div class="field">
-          <label class="field-label" for="sellerInput">Seller</label>
+          <label class="field-label" for="storePlatformInput">Store / Platform</label>
           <input
             class="filled-input"
             type="text"
-            id="sellerInput"
-            list="sellerOptions"
-            placeholder="e.g. Pinduoduo, Shopee (Optional)"
+            id="storePlatformInput"
+            list="storePlatformOptions"
+            placeholder="e.g. Shopee, Pinduoduo, Lazada (Optional)"
           />
-          <datalist id="sellerOptions"></datalist>
+          <datalist id="storePlatformOptions"></datalist>
         </div>
 
         <div class="field">

@@ -152,14 +152,19 @@ function buildTransactionsList_(sheet, fmt) {
       dateLabel = sortDate;
     }
 
+    const account = String(row[2] || "").trim() || "General";
+    const storePlatform = String(row[4] || "").trim();
+
     transactions.push({
       _sortDate: sortDate,
       row: FIRST_DATA_ROW + idx,
       dateLabel: dateLabel,
       description: description || "(Untitled)",
-      source: String(row[2] || "").trim() || "General",
+      account: account,
+      source: account,
       category: String(row[3] || "").trim(),
-      seller: String(row[4] || "").trim(),
+      storePlatform: storePlatform,
+      seller: storePlatform,
       type: String(row[5] || "").trim() || "Expense",
       status: String(row[6] || "").trim() || "Paid",
       amount: amount,
@@ -233,15 +238,20 @@ function getRecentTransactions(limit) {
       dateLabel = sortDate;
     }
 
+    const account = String(row[2] || "").trim() || "General";
+    const storePlatform = String(row[4] || "").trim();
+
     const candidate = {
       sortDate,
       transaction: {
         row: FIRST_DATA_ROW + idx,
         dateLabel,
         description: description || "(Untitled)",
-        source: String(row[2] || "").trim() || "General",
+        account,
+        source: account,
         category: String(row[3] || "").trim(),
-        seller: String(row[4] || "").trim(),
+        storePlatform,
+        seller: storePlatform,
         type: String(row[5] || "").trim() || "Expense",
         status: String(row[6] || "").trim() || "Paid",
         amount,
@@ -321,7 +331,7 @@ function getAppBootstrapData() {
     "Salary / Income",
     "Savings Transfer",
   ]);
-  const sellerSet = new Set([
+  const storePlatformSet = new Set([
     "Pinduoduo",
     "Shopee",
     "Lazada",
@@ -338,7 +348,7 @@ function getAppBootstrapData() {
       const cat = String(row[1] || "").trim();
       const platform = String(row[4] || "").trim();
       if (cat) categorySet.add(cat);
-      if (platform) sellerSet.add(platform.split(" - ")[0].trim());
+      if (platform) storePlatformSet.add(platform.split(" - ")[0].trim());
 
       catalogItems.push({
         name: name,
@@ -357,9 +367,10 @@ function getAppBootstrapData() {
     .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 11)
     .getValues();
 
-  const sourceSet = new Set([
-    "MariBank",
+  const accountSet = new Set([
+    "Maya",
     "Maya Savings",
+    "MariBank",
     "Cash on Hand",
     "GCash",
     "Payroll",
@@ -368,13 +379,64 @@ function getAppBootstrapData() {
   ]);
 
   existingRows.forEach((r) => {
-    const src = String(r[2] || "").trim();
+    const acct = String(r[2] || "").trim();
     const cat = String(r[3] || "").trim();
-    const sel = String(r[4] || "").trim();
-    if (src) sourceSet.add(src);
+    const store = String(r[4] || "").trim();
+    if (acct) accountSet.add(acct);
     if (cat) categorySet.add(cat);
-    if (sel) sellerSet.add(sel);
+    if (store) storePlatformSet.add(store);
   });
+
+  const tz = Session.getScriptTimeZone() || "Asia/Manila";
+  const fmt = createBatchDateFormatter_(tz);
+  const recentExpenses = [];
+  const seenRecentKeys = new Set();
+
+  for (let i = existingRows.length - 1; i >= 0; i--) {
+    const r = existingRows[i];
+    const desc = String(r[1] || "").trim();
+    if (!desc) continue;
+
+    const entryType = String(r[5] || "").trim() || "Expense";
+    if (entryType !== "Expense") continue;
+
+    const acct = String(r[2] || "").trim();
+    const cat = String(r[3] || "").trim();
+    const store = String(r[4] || "").trim();
+    const status = String(r[6] || "").trim() || "Paid";
+    const amount = Math.abs(Number(r[7]) || 0);
+    const notes = String(r[10] || "").trim();
+
+    const dedupKey = [
+      desc.toLowerCase(),
+      cat.toLowerCase(),
+      store.toLowerCase(),
+    ].join("|");
+    if (seenRecentKeys.has(dedupKey)) continue;
+    seenRecentKeys.add(dedupKey);
+
+    let dateLabel = "";
+    const rawDate = r[0];
+    if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
+      dateLabel = fmt.formatRowDate(rawDate).label;
+    } else if (rawDate !== "" && rawDate != null) {
+      dateLabel = String(rawDate).trim();
+    }
+
+    recentExpenses.push({
+      name: desc,
+      account: acct,
+      category: cat,
+      storePlatform: store,
+      type: entryType,
+      status: status,
+      amount: amount,
+      notes: notes,
+      dateLabel: dateLabel,
+    });
+
+    if (recentExpenses.length >= 80) break;
+  }
 
   let types = ["Expense", "Income", "Savings", "Starting Cash"];
   let statuses = ["Paid", "Unpaid", "Expected", "On Hand"];
@@ -406,9 +468,12 @@ function getAppBootstrapData() {
   return {
     today: todayStr,
     catalog: catalogItems,
-    sources: Array.from(sourceSet),
+    recentExpenses: recentExpenses,
+    accounts: Array.from(accountSet),
+    sources: Array.from(accountSet),
     categories: Array.from(categorySet),
-    sellers: Array.from(sellerSet),
+    storePlatforms: Array.from(storePlatformSet),
+    sellers: Array.from(storePlatformSet),
     types: types,
     statuses: statuses,
   };
@@ -457,9 +522,9 @@ function addExpenseEntry(payload) {
         : new Date();
 
     const description = String(payload.description || "").trim();
-    const source = String(payload.source || "").trim();
+    const account = String(payload.account ?? payload.source ?? "").trim();
     const category = String(payload.category || "").trim();
-    const seller = String(payload.seller || "").trim();
+    const storePlatform = String(payload.storePlatform ?? payload.seller ?? "").trim();
     const entryType = String(payload.type || "Expense").trim();
     const entryStatus = String(payload.status || "Paid").trim();
     const notes = String(payload.notes || "").trim();
@@ -480,9 +545,9 @@ function addExpenseEntry(payload) {
     targetRange.setValues([[
       entryDate,
       description,
-      source,
+      account,
       category,
-      seller,
+      storePlatform,
       entryType,
       entryStatus,
       amountCellVal,

@@ -191,8 +191,11 @@
         bootstrap: {
           today: "",
           catalog: [],
+          recentExpenses: [],
+          accounts: [],
           sources: [],
           categories: [],
+          storePlatforms: [],
           sellers: [],
           types: [],
           statuses: [],
@@ -216,15 +219,19 @@
             )
             .join("");
 
-          UI.el("sourceOptions").innerHTML = (data.sources || [])
-            .map((s) => `<option value="${UI.escapeHtml(s)}"></option>`)
+          UI.el("accountOptions").innerHTML = (data.accounts || data.sources || [])
+            .map((a) => `<option value="${UI.escapeHtml(a)}"></option>`)
             .join("");
 
           UI.el("categoryOptions").innerHTML = (data.categories || [])
             .map((c) => `<option value="${UI.escapeHtml(c)}"></option>`)
             .join("");
 
-          UI.el("sellerOptions").innerHTML = (data.sellers || [])
+          UI.el("storePlatformOptions").innerHTML = (
+            data.storePlatforms ||
+            data.sellers ||
+            []
+          )
             .map((s) => `<option value="${UI.escapeHtml(s)}"></option>`)
             .join("");
 
@@ -271,7 +278,7 @@
           return;
         }
 
-        const matches = this.state.bootstrap.catalog
+        const catalogMatches = (this.state.bootstrap.catalog || [])
           .filter(
             (item) =>
               item.name.toLowerCase().includes(q) ||
@@ -279,31 +286,72 @@
               item.storePlatform.toLowerCase().includes(q) ||
               item.chineseLabel.toLowerCase().includes(q),
           )
-          .slice(0, 12);
+          .map((item) => ({ _kind: "catalog", item }));
+
+        const recentMatches = (this.state.bootstrap.recentExpenses || [])
+          .filter(
+            (item) =>
+              item.name.toLowerCase().includes(q) ||
+              item.category.toLowerCase().includes(q) ||
+              item.storePlatform.toLowerCase().includes(q) ||
+              item.account.toLowerCase().includes(q) ||
+              item.notes.toLowerCase().includes(q),
+          )
+          .map((item) => ({ _kind: "recent", item }));
+
+        const maxTotal = 12;
+        const catSlice = catalogMatches.slice(0, 8);
+        const recSlice = recentMatches.slice(0, maxTotal - catSlice.length);
+        const matches = catSlice.concat(recSlice);
 
         if (!matches.length) {
-          list.innerHTML = `<div class="ac-item"><div class="ac-sub">No catalog matches found</div></div>`;
+          list.innerHTML = `<div class="ac-item"><div class="ac-sub">No catalog or recent expense matches</div></div>`;
           list.classList.add("open");
           return;
         }
 
         list.innerHTML = matches
-          .map(
-            (item, idx) => `
+          .map(({ _kind, item }, idx) => {
+            const isCatalog = _kind === "catalog";
+            const badgeText = isCatalog ? "Catalog" : "Recent";
+            const metaText = isCatalog
+              ? [item.category, item.storePlatform.split(" - ")[0]]
+                  .filter(Boolean)
+                  .join(" &bull; ")
+              : [
+                  item.category,
+                  item.storePlatform,
+                  item.account,
+                  item.dateLabel,
+                ]
+                  .filter(Boolean)
+                  .join(" &bull; ");
+            const priceVal = isCatalog ? item.unitPrice : item.amount;
+            const priceText = priceVal ? `&#8369;${priceVal.toFixed(2)}` : "";
+
+            return `
           <div class="ac-item" data-idx="${idx}">
-            <div class="ac-name">${UI.escapeHtml(item.name)}</div>
+            <div class="ac-head">
+              <div class="ac-name">${UI.escapeHtml(item.name)}</div>
+              <span class="ac-badge ${_kind}">${badgeText}</span>
+            </div>
             <div class="ac-sub">
-              <span>${UI.escapeHtml(item.category)} &bull; ${UI.escapeHtml(item.storePlatform.split(" - ")[0])}</span>
-              <span class="ac-price">&#8369;${item.unitPrice.toFixed(2)}</span>
+              <span>${metaText}</span>
+              <span class="ac-price">${priceText}</span>
             </div>
           </div>
-        `,
-          )
+        `;
+          })
           .join("");
 
         list.querySelectorAll(".ac-item[data-idx]").forEach((node) => {
           node.addEventListener("click", () => {
-            this.applyCatalogItem(matches[Number(node.dataset.idx)]);
+            const match = matches[Number(node.dataset.idx)];
+            if (match._kind === "catalog") {
+              this.applyCatalogItem(match.item);
+            } else {
+              this.applyRecentExpense(match.item);
+            }
             list.classList.remove("open");
           });
         });
@@ -322,12 +370,14 @@
           item.category === "Loan / BNPL" ? "Unpaid" : "Paid";
 
         UI.el("categoryInput").value = item.category || "";
-        UI.el("sellerInput").value = item.storePlatform.startsWith("Pinduoduo")
+        UI.el("storePlatformInput").value = item.storePlatform.startsWith(
+          "Pinduoduo",
+        )
           ? "Pinduoduo"
           : item.storePlatform;
 
-        if (!UI.el("sourceInput").value.trim()) {
-          UI.el("sourceInput").value =
+        if (!UI.el("accountInput").value.trim()) {
+          UI.el("accountInput").value =
             item.category === "Loan / BNPL" ? "Shopee / Loan" : "MariBank";
         }
 
@@ -344,13 +394,29 @@
         badge.style.display = "block";
         badge.innerHTML = `
           <span class="linked-chip">
-            <span>${UI.escapeHtml(item.category)}</span>
+            <span>Catalog &bull; ${UI.escapeHtml(item.category)}</span>
             <button type="button" id="clearCatBtn">&times;</button>
           </span>
         `;
         UI.el("clearCatBtn").addEventListener("click", () =>
           this.clearCatalogLink(),
         );
+      },
+
+      applyRecentExpense(item) {
+        this.clearCatalogLink();
+
+        UI.el("catalogSearch").value = "";
+        UI.el("descriptionInput").value = item.name || "";
+        this.setType(item.type || "Expense");
+        if (item.status) {
+          UI.el("statusSelect").value = item.status;
+        }
+        UI.el("accountInput").value = item.account || "";
+        UI.el("categoryInput").value = item.category || "";
+        UI.el("storePlatformInput").value = item.storePlatform || "";
+        UI.el("amountInput").value = item.amount ? item.amount.toFixed(2) : "";
+        UI.el("notesInput").value = item.notes || "";
       },
 
       clearCatalogLink() {
@@ -368,12 +434,17 @@
         const selected = this.state.selectedCatalogItem;
         const desc = UI.el("descriptionInput").value.trim();
 
+        const accountVal = UI.el("accountInput").value.trim();
+        const storeVal = UI.el("storePlatformInput").value.trim();
+
         const payload = {
           date: UI.el("dateInput").value,
           description: desc,
-          source: UI.el("sourceInput").value.trim(),
+          account: accountVal,
+          source: accountVal,
           category: UI.el("categoryInput").value.trim(),
-          seller: UI.el("sellerInput").value.trim(),
+          storePlatform: storeVal,
+          seller: storeVal,
           type: UI.el("typeSelect").value,
           status: UI.el("statusSelect").value,
           amount: Number(UI.el("amountInput").value),

@@ -454,7 +454,7 @@
         style="background: #ffffff"
         type="search"
         id="txSearchInput"
-        placeholder="Search description, source, category, seller..."
+        placeholder="Search description, account, category, store..."
       />
     </div>
 
@@ -786,12 +786,13 @@
             )) return false;
 
             if (!q) return true;
-            const sourceLabel = (tx.source || tx.account || "").toLowerCase();
+            const accountLabel = (tx.account || tx.source || "").toLowerCase();
+            const storeLabel = (tx.storePlatform || tx.seller || "").toLowerCase();
             return (
               tx.description.toLowerCase().includes(q) ||
-              sourceLabel.includes(q) ||
+              accountLabel.includes(q) ||
               (tx.category || "").toLowerCase().includes(q) ||
-              (tx.seller || "").toLowerCase().includes(q) ||
+              storeLabel.includes(q) ||
               (tx.notes || "").toLowerCase().includes(q) ||
               (tx.status || "").toLowerCase().includes(q)
             );
@@ -824,9 +825,10 @@
               );
               const amtPrefix = isPositive ? "+₱" : "-₱";
 
-              const sourceName = tx.source || tx.account || "";
-              const metaParts = [tx.dateLabel, sourceName, tx.category].filter(Boolean);
-              const sellerSuffix = tx.seller ? ` (${tx.seller})` : "";
+              const accountName = tx.account || tx.source || "";
+              const storeName = tx.storePlatform || tx.seller || "";
+              const metaParts = [tx.dateLabel, accountName, tx.category].filter(Boolean);
+              const sellerSuffix = storeName ? ` (${storeName})` : "";
               const subtitleText = metaParts.join(" · ") + sellerSuffix;
 
               let statusBadge = "";
