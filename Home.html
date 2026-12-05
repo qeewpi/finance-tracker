@@ -551,10 +551,19 @@
       </div>
     </section>
 
-    <!-- Recent Activity Card -->
+    <!-- Today's Transactions Card -->
+    <section class="surface-card" id="todayCard">
+      <div class="row-between">
+        <span class="section-kicker">Today's transactions</span>
+        <span class="field-label" id="todayCountLabel">0 entries</span>
+      </div>
+      <div class="tx-list" id="todayTxList"></div>
+    </section>
+
+    <!-- Recent Transactions Card -->
     <section class="surface-card" id="activityCard">
       <div class="row-between">
-        <span class="section-kicker" id="activityTitle">Recent activity</span>
+        <span class="section-kicker" id="activityTitle">Recent transactions</span>
         <div class="activity-tools">
           <span class="field-label" id="txCountLabel">0 entries</span>
           <button type="button" class="activity-action" id="seeAllActivityBtn">See all</button>
@@ -821,47 +830,24 @@
           });
         },
 
-        renderTransactions() {
-          const list = HomeUI.el("txList");
-          const q = this.state.query.trim().toLowerCase();
-          const selectedFilters = this.state.selectedFilters;
-          const source = this.state.view === "all"
-            ? (this.state.allTransactions || [])
-            : selectedFilters.length && this.state.allTransactions
-              ? this.state.allTransactions
-              : this.state.data.transactions;
+        getTodayIso() {
+          if (this.state.data && this.state.data.todayIso) {
+            return this.state.data.todayIso;
+          }
+          const now = new Date();
+          const year = now.getFullYear();
+          const month = String(now.getMonth() + 1).padStart(2, "0");
+          const day = String(now.getDate()).padStart(2, "0");
+          return `${year}-${month}-${day}`;
+        },
 
-          const filtered = source.filter((tx) => {
-            if (selectedFilters.length && !selectedFilters.some((filter) =>
-              filter === "Unpaid" ? tx.status === "Unpaid" : tx.type === filter
-            )) return false;
-
-            if (!q) return true;
-            const accountLabel = (tx.account || tx.source || "").toLowerCase();
-            const storeLabel = (tx.storePlatform || tx.seller || "").toLowerCase();
-            return (
-              tx.description.toLowerCase().includes(q) ||
-              accountLabel.includes(q) ||
-              (tx.category || "").toLowerCase().includes(q) ||
-              storeLabel.includes(q) ||
-              (tx.notes || "").toLowerCase().includes(q) ||
-              (tx.status || "").toLowerCase().includes(q)
-            );
-          });
-
-          const visible = this.state.view === "home" ? filtered.slice(0, 5) : filtered;
-          HomeUI.el("txCountLabel").textContent =
-            `${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`;
-          HomeUI.el("txCountLabel").style.display = this.state.view === "home" ? "none" : "inline";
-          HomeUI.el("seeAllActivityBtn").style.display = this.state.view === "home" ? "inline-flex" : "none";
-          this.syncFilterControls();
-
-          if (!visible.length) {
-            list.innerHTML = `<div class="field-label" style="padding: 16px 4px; text-align: center;">No matching entries found</div>`;
+        renderTxRows(list, rows, emptyMessage) {
+          if (!rows.length) {
+            list.innerHTML = `<div class="field-label" style="padding: 16px 4px; text-align: center;">${HomeUI.escapeHtml(emptyMessage)}</div>`;
             return;
           }
 
-          list.innerHTML = visible
+          list.innerHTML = rows
             .map((tx) => {
               const isPositive = tx.type === "Income" || tx.type === "Starting Cash";
               const isUnpaid = tx.status === "Unpaid";
@@ -917,6 +903,56 @@
           });
         },
 
+        renderTransactions() {
+          const list = HomeUI.el("txList");
+          const q = this.state.query.trim().toLowerCase();
+          const selectedFilters = this.state.selectedFilters;
+          const allSource = this.state.allTransactions || this.state.data.transactions || [];
+          const source = this.state.view === "all"
+            ? (this.state.allTransactions || [])
+            : selectedFilters.length && this.state.allTransactions
+              ? this.state.allTransactions
+              : this.state.data.transactions;
+
+          if (this.state.view === "home") {
+            const todayIso = this.getTodayIso();
+            const todayRows = allSource.filter((tx) => tx.dateIso === todayIso);
+            HomeUI.el("todayCountLabel").textContent =
+              `${todayRows.length} ${todayRows.length === 1 ? "entry" : "entries"}`;
+            this.renderTxRows(
+              HomeUI.el("todayTxList"),
+              todayRows,
+              "Nothing logged today",
+            );
+          }
+
+          const filtered = source.filter((tx) => {
+            if (selectedFilters.length && !selectedFilters.some((filter) =>
+              filter === "Unpaid" ? tx.status === "Unpaid" : tx.type === filter
+            )) return false;
+
+            if (!q) return true;
+            const accountLabel = (tx.account || tx.source || "").toLowerCase();
+            const storeLabel = (tx.storePlatform || tx.seller || "").toLowerCase();
+            return (
+              tx.description.toLowerCase().includes(q) ||
+              accountLabel.includes(q) ||
+              (tx.category || "").toLowerCase().includes(q) ||
+              storeLabel.includes(q) ||
+              (tx.notes || "").toLowerCase().includes(q) ||
+              (tx.status || "").toLowerCase().includes(q)
+            );
+          });
+
+          const visible = this.state.view === "home" ? filtered.slice(0, 5) : filtered;
+          HomeUI.el("txCountLabel").textContent =
+            `${filtered.length} ${filtered.length === 1 ? "entry" : "entries"}`;
+          HomeUI.el("txCountLabel").style.display = this.state.view === "home" ? "none" : "inline";
+          HomeUI.el("seeAllActivityBtn").style.display = this.state.view === "home" ? "inline-flex" : "none";
+          this.syncFilterControls();
+
+          this.renderTxRows(list, visible, "No matching entries found");
+        },
         syncFilterControls() {
           const hasSelection = this.state.selectedFilters.length > 0;
           HomeUI.el("filterStrip").querySelector('[data-filter="All"]').classList.toggle("active", !hasSelection);
@@ -955,6 +991,7 @@
           this.state.selectedFilters = ["Unpaid", "Expense", "Income", "Savings", "Starting Cash"].includes(filter) ? [filter] : [];
           HomeUI.el("dashboardSummary").style.display = "none";
           HomeUI.el("categoriesCard").style.display = "none";
+          HomeUI.el("todayCard").style.display = "none";
           HomeUI.el("bottomDock").style.display = "none";
           HomeUI.el("activityTitle").textContent = "All transactions";
           HomeUI.el("monthSubtitle").textContent = "Search and filter your activity";
@@ -974,8 +1011,9 @@
           HomeUI.el("searchWrap").style.display = "none";
           HomeUI.el("dashboardSummary").style.display = "flex";
           HomeUI.el("categoriesCard").style.display = "flex";
+          HomeUI.el("todayCard").style.display = "flex";
           HomeUI.el("bottomDock").style.display = "flex";
-          HomeUI.el("activityTitle").textContent = "Recent activity";
+          HomeUI.el("activityTitle").textContent = "Recent transactions";
           HomeUI.el("monthSubtitle").textContent = this.state.data.monthLabel;
           HomeUI.el("backToHomeBtn").style.display = "none";
           HomeUI.el("refreshBtn").style.display = "inline-flex";

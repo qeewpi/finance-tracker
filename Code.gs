@@ -173,8 +173,8 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
     const storePlatform = String(row[4] || "").trim();
 
     transactions.push({
-      _sortDate: sortDate,
       row: startRow + idx,
+      dateIso: sortDate,
       dateLabel: dateLabel,
       description: description || "(Untitled)",
       account: account,
@@ -191,10 +191,9 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
   }
 
   transactions.sort((a, b) => {
-    if (a._sortDate === b._sortDate) return b.row - a.row;
-    return a._sortDate < b._sortDate ? 1 : -1;
+    if (a.dateIso === b.dateIso) return b.row - a.row;
+    return a.dateIso < b.dateIso ? 1 : -1;
   });
-  for (let i = 0; i < transactions.length; i++) delete transactions[i]._sortDate;
   return transactions;
 }
 
@@ -217,8 +216,10 @@ function getHomeDashboardData(forceRefresh) {
   const toggleRow = allValues[1] || [];
   const dataRows = allValues.slice(FIRST_DATA_ROW - 5);
 
+  const now = new Date();
   const result = {
-    monthLabel: fmt.formatMonthYear(new Date()),
+    monthLabel: fmt.formatMonthYear(now),
+    todayIso: fmt.formatRowDate(now).iso,
     kpis: {
       availableCash: Number(summaryVals[0]) || 0,
       savings: Number(summaryVals[2]) || 0,
