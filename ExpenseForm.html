@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <title>New Entry</title>
+    <?!= include('Theme'); ?>
+  </head>
+  <body>
+    <div id="loader" class="scrim">
+      <div class="spinner"></div>
+      <span id="loaderText">Loading...</span>
+    </div>
+
+    <header class="app-bar">
+      <div>
+        <div>
+          <div class="app-title">New Entry</div>
+          <div class="app-subtitle">Monthly Expenses</div>
+        </div>
+      </div>
+      <div style="display: flex; align-items: center; gap: 8px">
+        <button
+          type="button"
+          class="btn-circle"
+          id="backHomeBtn"
+          title="Back to Home"
+          aria-label="Back to Home"
+        >
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5" />
+            <path d="m12 19-7-7 7-7" />
+          </svg>
+        </button>
+        <button
+          type="button"
+          class="btn-circle"
+          id="resetTopBtn"
+          title="Clear form"
+          aria-label="Clear form"
+        >
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <form id="expenseForm" autocomplete="off">
+      <!-- Amount & Type -->
+      <section class="surface-card hero-card">
+        <div class="field">
+          <label class="field-label" for="amountInput">Amount</label>
+          <div class="amount-box">
+            <span class="amount-prefix">&#8369;</span>
+            <input
+              class="amount-input"
+              type="number"
+              id="amountInput"
+              step="0.01"
+              min="0"
+              inputmode="decimal"
+              placeholder="0.00"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="typeTrigger">Type</label>
+          <select
+            class="select-native"
+            id="typeSelect"
+            tabindex="-1"
+            aria-hidden="true"
+          >
+            <option value="Expense" selected>Expense</option>
+            <option value="Income">Income</option>
+            <option value="Savings">Savings</option>
+            <option value="Starting Cash">Starting Cash</option>
+          </select>
+          <button
+            type="button"
+            class="select-trigger"
+            id="typeTrigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+          >
+            <span id="typeLabel">Expense</span>
+          </button>
+          <div id="typeMenu" class="ac-menu" role="listbox"></div>
+        </div>
+      </section>
+
+      <!-- Catalog Quick-Fill -->
+      <section class="surface-card">
+        <div class="row-between">
+          <span class="section-kicker">Catalog Quick-Fill</span>
+          <span class="field-label">Optional</span>
+        </div>
+
+        <div class="field">
+          <input
+            class="filled-input"
+            type="text"
+            id="catalogSearch"
+            placeholder="Search Liby, OMO, SLoan, Downy..."
+          />
+          <div id="autocompleteList" class="ac-menu"></div>
+          <div id="selectedCatalogBadge" style="display: none"></div>
+        </div>
+
+        <div id="qtySection" class="stack-lg" style="display: none">
+          <div class="field">
+            <label class="field-label" for="unitPriceDisplay">Unit Price</label>
+            <input
+              class="filled-input"
+              type="text"
+              id="unitPriceDisplay"
+              readonly
+            />
+          </div>
+
+          <div class="field">
+            <label class="field-label" for="quantity">Quantity</label>
+            <input
+              class="filled-input"
+              type="number"
+              id="quantity"
+              min="1"
+              step="1"
+              value="1"
+            />
+          </div>
+        </div>
+      </section>
+
+      <!-- Details -->
+      <section class="surface-card">
+        <div class="section-kicker">Details</div>
+
+        <div class="field">
+          <label class="field-label" for="descriptionInput">Description</label>
+          <input
+            class="filled-input"
+            type="text"
+            id="descriptionInput"
+            placeholder="e.g. Coffee, PLDT Bill, Salary"
+            required
+          />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sourceInput">Source</label>
+          <input
+            class="filled-input"
+            type="text"
+            id="sourceInput"
+            list="sourceOptions"
+            placeholder="e.g. MariBank, Maya Savings, Cash on Hand"
+            required
+          />
+          <datalist id="sourceOptions"></datalist>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="categoryInput">Category</label>
+          <input
+            class="filled-input"
+            type="text"
+            id="categoryInput"
+            list="categoryOptions"
+            placeholder="e.g. Household Items, Laundry, Food"
+            required
+          />
+          <datalist id="categoryOptions"></datalist>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="sellerInput">Seller</label>
+          <input
+            class="filled-input"
+            type="text"
+            id="sellerInput"
+            list="sellerOptions"
+            placeholder="e.g. Pinduoduo, Shopee (Optional)"
+          />
+          <datalist id="sellerOptions"></datalist>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="statusTrigger">Status</label>
+          <select
+            class="select-native"
+            id="statusSelect"
+            tabindex="-1"
+            aria-hidden="true"
+            required
+          ></select>
+          <button
+            type="button"
+            class="select-trigger"
+            id="statusTrigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+          >
+            <span id="statusLabel">Paid</span>
+          </button>
+          <div id="statusMenu" class="ac-menu" role="listbox"></div>
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="dateInput">Date</label>
+          <input class="filled-input" type="date" id="dateInput" required />
+        </div>
+
+        <div class="field">
+          <label class="field-label" for="notesInput">Notes</label>
+          <textarea
+            class="filled-textarea"
+            id="notesInput"
+            placeholder="Optional memo..."
+          ></textarea>
+        </div>
+
+        <label class="check-row">
+          <input type="checkbox" id="autoSortCheck" />
+          <span>Sort sheet by date after saving</span>
+        </label>
+      </section>
+
+      <!-- Frosted action bar -->
+      <div class="action-bar">
+        <button type="submit" class="btn-pill btn-primary" id="saveCloseBtn">
+          Save Entry
+        </button>
+        <button type="button" class="btn-pill btn-tonal" id="saveAddBtn">
+          Save &amp; Add Another
+        </button>
+      </div>
+    </form>
+
+    <div id="toast" class="snackbar"></div>
+    <?!= include('AppClient'); ?>
+  </body>
+</html>
