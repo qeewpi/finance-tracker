@@ -607,6 +607,7 @@ function updateExpenseEntry(payload) {
     const sheet = readExpenseSheet_();
     const built = buildEntryRowValues_(row, payload);
     sheet.getRange(row, 1, 1, 11).setValues([built.rowValues]);
+    SpreadsheetApp.flush();
 
     if (payload.autoSort) {
       sortExpensesByDate(sheet);
@@ -660,6 +661,7 @@ function deleteExpenseEntry(rowNumber) {
       syncSummaryFormulas_(sheet, newLast);
     }
 
+    SpreadsheetApp.flush();
     invalidateDataCaches_();
     return { success: true, row: row };
   } finally {
