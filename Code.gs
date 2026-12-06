@@ -6,6 +6,7 @@ const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const CACHE_TTL_HTML = 300;
+const HTML_CACHE_VERSION = 4;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v2";
@@ -53,7 +54,7 @@ function include(filename) {
 
 function getEvaluatedHtml_(file) {
   const cache = CacheService.getScriptCache();
-  const cacheKey = "page_html_v3_" + file;
+  const cacheKey = "page_html_v" + HTML_CACHE_VERSION + "_" + file;
   const cachedHtml = cache.get(cacheKey);
   if (cachedHtml) return cachedHtml;
 
