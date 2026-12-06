@@ -849,6 +849,7 @@
           this.state.data = res;
           this.state.allTransactions = res.transactions || [];
           this.renderSummary();
+          this.renderSources();
           this.renderTransactions();
         },
 
