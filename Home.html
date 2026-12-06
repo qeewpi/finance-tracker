@@ -479,6 +479,15 @@
         cursor: inherit;
         flex-shrink: 0;
       }
+      .source-name {
+        font: 600 12.5px/1.2 var(--font);
+        color: var(--ink-2);
+      }
+      .source-balance {
+        font: 700 17px/1.2 var(--font);
+        font-variant-numeric: tabular-nums;
+        color: var(--ink);
+      }
       .source-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -1288,11 +1297,11 @@
               <div class="source-card-top">
                 <div class="source-brand-left">
                   <span class="category-pill source-brand-icon" style="background:${t.iconBg};color:#ffffff;">${letter}</span>
-                  <span class="tx-title source-name">${src.name}</span>
+                  <span class="source-name">${src.name}</span>
                 </div>
                 <span class="${badgeClass}">${src.type}</span>
               </div>
-              <div class="tx-amount">₱${bal}</div>
+              <div class="source-balance">₱${bal}</div>
             `;
             card.addEventListener("click", () => {
               if (Math.abs(card.offsetLeft - grid.scrollLeft) > 40) {
