@@ -6,7 +6,7 @@ const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 8;
+const HTML_CACHE_VERSION = 9;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v4";
@@ -808,18 +808,12 @@ function computeSourcesWithBalances_(sources, transactions) {
       ? matching.filter((tx) => tx.activityAt > src.balanceAsOf)
       : matching;
     const adjustment = afterReconcile.reduce((sum, tx) => sum + transactionBalanceDelta_(tx), 0);
-    const reconcileLabel = isReconciled
-      ? "Reconciled " + Utilities.formatDate(new Date(src.balanceAsOf), getTimeZone_(), "MMM d, yyyy, h:mm a")
-      : "Estimate · not reconciled";
     return {
       id: src.id,
       name: src.name,
       currentBalance: src.currentBalance + adjustment,
       type: src.type,
       updatedAt: src.updatedAt,
-      balanceAsOf: src.balanceAsOf || 0,
-      balanceStatus: reconcileLabel,
-      loggedActivityCount: isReconciled ? afterReconcile.length : 0,
     };
   });
 }
