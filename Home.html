@@ -485,12 +485,6 @@
         font-weight: 700;
         flex-shrink: 0;
       }
-      .source-balance {
-        font: 700 20px/1.2 var(--font);
-        font-variant-numeric: tabular-nums;
-        letter-spacing: -0.02em;
-        color: var(--ink);
-      }
       .source-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -1303,7 +1297,7 @@
                 </div>
                 <span class="${badgeClass}">${src.type}</span>
               </div>
-              <div class="source-balance">₱${bal}</div>
+              <div class="kpi-val">₱${bal}</div>
             `;
             card.addEventListener("click", () => {
               if (Math.abs(card.offsetLeft - grid.scrollLeft) > 40) {
