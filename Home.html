@@ -473,18 +473,7 @@
         align-items: center;
         gap: 8px;
       }
-      .source-brand-icon {
-        width: 28px;
-        height: 28px;
-        border-radius: 999px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        color: #ffffff;
-        font-size: 12px;
-        font-weight: 700;
-        flex-shrink: 0;
-      }
+      .source-brand-icon { margin-left: 0; cursor: inherit; flex-shrink: 0; }
       .source-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -1288,11 +1277,12 @@
               maximumFractionDigits: 2,
             });
             const t = getSourceTheme(src.name);
+            const letter = (src.name || "?").charAt(0).toUpperCase();
             card.style.background = t.cardBg;
             card.innerHTML = `
               <div class="source-card-top">
                 <div class="source-brand-left">
-                  <span class="source-brand-icon" style="background:${t.iconBg};">${t.mark}</span>
+                  <span class="category-pill source-brand-icon" style="background:${t.pillBg};color:${t.pillFg};">${letter}</span>
                   <span class="kpi-lbl">${src.name}</span>
                 </div>
                 <span class="${badgeClass}">${src.type}</span>
