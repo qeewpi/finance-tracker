@@ -6,10 +6,10 @@ const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 6;
+const HTML_CACHE_VERSION = 7;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v2";
+const CACHE_KEY_HOME = "home_data_v3";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v1";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -220,7 +220,7 @@ function getHomeDashboardData(forceRefresh) {
   const dataRows = allValues.slice(FIRST_DATA_ROW - 5);
 
   const transactions = parseTransactionsFromRows_(dataRows, FIRST_DATA_ROW, fmt);
-  const sources = computeSourcesWithBalances_(readSources_(), transactions);
+  const sources = computeSourcesWithBalances_(readSources_());
 
   const now = new Date();
   const result = {
@@ -707,11 +707,11 @@ function readSources_() {
     const name = String(row[1] || "").trim();
     if (!id && !name) continue;
 
-    const rawBal = row[2];
-    const baseBalance =
-      typeof rawBal === "number"
-        ? rawBal
-        : Number(String(rawBal || "0").replace(/[^0-9.-]/g, "")) || 0;
+    const rawBalance = row[2];
+    const currentBalance =
+      typeof rawBalance === "number"
+        ? rawBalance
+        : Number(String(rawBalance || "0").replace(/[^0-9.-]/g, "")) || 0;
     const rawType = String(row[3] || "").trim();
     const type = rawType === "Savings" ? "Savings" : "Spendable";
 
@@ -719,7 +719,7 @@ function readSources_() {
       rowNumber: SOURCES_FIRST_ROW + i,
       id: id || "src_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
       name: name || id,
-      baseBalance: baseBalance,
+      currentBalance: currentBalance,
       type: type,
       updatedAt: row[4] ? String(row[4]) : "",
     });
@@ -727,25 +727,12 @@ function readSources_() {
   return sources;
 }
 
-function computeSourcesWithBalances_(sources, transactions) {
-  const expenseSums = {};
-  for (let i = 0; i < transactions.length; i++) {
-    const tx = transactions[i];
-    if (tx.type !== "Expense") continue;
-    const key = String(tx.source || tx.account || "").trim().toLowerCase();
-    if (!key) continue;
-    expenseSums[key] = (expenseSums[key] || 0) + Math.abs(Number(tx.amount) || 0);
-  }
-
+function computeSourcesWithBalances_(sources) {
   return sources.map((src) => {
-    const key = src.name.toLowerCase();
-    const spent = expenseSums[key] || 0;
     return {
       id: src.id,
       name: src.name,
-      baseBalance: src.baseBalance,
-      spent: spent,
-      currentBalance: src.baseBalance - spent,
+      currentBalance: src.currentBalance,
       type: src.type,
       updatedAt: src.updatedAt,
     };
@@ -769,7 +756,6 @@ function upsertSource(payload) {
 
   const type = payload.type === "Savings" ? "Savings" : "Spendable";
   const desiredCurrent = Number(payload.currentBalance);
-  const transactions = getHomeDashboardData(true).transactions || [];
   const existingSources = readSources_();
   const targetId = String((payload && payload.id) || "").trim();
 
@@ -777,27 +763,17 @@ function upsertSource(payload) {
     (s) => (targetId && s.id === targetId) || s.name.toLowerCase() === name.toLowerCase()
   );
 
-  let spent = 0;
-  for (let i = 0; i < transactions.length; i++) {
-    const tx = transactions[i];
-    if (tx.type !== "Expense") continue;
-    const key = String(tx.source || tx.account || "").trim().toLowerCase();
-    if (key === name.toLowerCase()) {
-      spent += Math.abs(Number(tx.amount) || 0);
-    }
-  }
-
-  const newBaseBalance = isNaN(desiredCurrent)
-    ? match ? match.baseBalance : 0
-    : desiredCurrent + spent;
+  const currentBalance = Number.isFinite(desiredCurrent)
+    ? desiredCurrent
+    : match ? match.currentBalance : 0;
   const nowStr = Utilities.formatDate(new Date(), getTimeZone_(), "yyyy-MM-dd HH:mm:ss");
   const id = (match && match.id) || targetId || "src_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
   if (match) {
-    sheet.getRange(match.rowNumber, 1, 1, 5).setValues([[id, name, newBaseBalance, type, nowStr]]);
+    sheet.getRange(match.rowNumber, 1, 1, 5).setValues([[id, name, currentBalance, type, nowStr]]);
   } else {
     const nextRow = Math.max(sheet.getLastRow() + 1, SOURCES_FIRST_ROW);
-    sheet.getRange(nextRow, 1, 1, 5).setValues([[id, name, newBaseBalance, type, nowStr]]);
+    sheet.getRange(nextRow, 1, 1, 5).setValues([[id, name, currentBalance, type, nowStr]]);
   }
 
   invalidateDataCaches_();

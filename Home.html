@@ -951,7 +951,7 @@
 
         async load(forceRefresh = false) {
           if (!forceRefresh) {
-            const cached = HomeCache.get("home_data_v2");
+            const cached = HomeCache.get("home_data_v3");
             if (cached && cached.data && cached.data.kpis && Date.now() - (cached.ts || 0) < 60000) {
               this.applyDashboardData(cached.data);
               HomeUI.setLoading(false);
@@ -963,7 +963,7 @@
           HomeUI.setLoading(true, "Loading expenses...");
           try {
             const res = await HomeRPC.run("getHomeDashboardData", forceRefresh);
-            HomeCache.set("home_data_v2", { ts: Date.now(), data: res });
+            HomeCache.set("home_data_v3", { ts: Date.now(), data: res });
             this.applyDashboardData(res);
             this.prefetchNewEntry();
           } catch (err) {
@@ -1505,7 +1505,7 @@
             await HomeRPC.run("markTransactionPaid", row);
             HomeUI.toast("Marked as Paid");
             this.state.allTransactions = null;
-            HomeCache.remove("home_data_v2");
+            HomeCache.remove("home_data_v3");
             await this.load(true);
           } catch (err) {
             HomeUI.toast(err.message || "Failed to update", true);
@@ -1522,7 +1522,7 @@
           );
           HomeUI.el("refreshBtn").addEventListener("click", () => {
             this.state.allTransactions = null;
-            HomeCache.remove("home_data_v2");
+            HomeCache.remove("home_data_v3");
             this.load(true);
           });
           HomeUI.el("backToHomeBtn").addEventListener("click", () => {
@@ -1557,7 +1557,7 @@
               const result = await HomeRPC.run("setIncludeSavings", nextValue);
               this.state.data.kpis.includeSavings = result.includeSavings;
               this.state.data.kpis.projectedMonthEnd = result.projectedMonthEnd;
-              HomeCache.set("home_data_v2", { ts: Date.now(), data: this.state.data });
+              HomeCache.set("home_data_v3", { ts: Date.now(), data: this.state.data });
               const sign = result.projectedMonthEnd < 0 ? "-" : "";
               HomeUI.el("kpiProjected").textContent =
                 `${sign}₱${HomeUI.formatPeso(result.projectedMonthEnd)}`;
