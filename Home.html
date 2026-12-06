@@ -1024,7 +1024,7 @@
           const types = ["Expense", "Income", "Savings", "Starting Cash"];
           this.state.categoryTypes = types;
           const categoryCard = HomeUI.el("categoriesCard");
-          categoryCard.style.display = this.state.view === "home" ? "flex" : "none";
+          categoryCard.style.display = "none";
           HomeUI.el("categoryPills").innerHTML = types.map((type) => {
             const initial = HomeUI.escapeHtml(type.charAt(0).toUpperCase());
             const colorClass = type === "Income" ? "income" : type === "Savings" ? "savings" : type === "Starting Cash" ? "starting-cash" : "expense";
@@ -1467,7 +1467,7 @@
           HomeUI.el("txSearchInput").value = "";
           HomeUI.el("searchWrap").style.display = "none";
           HomeUI.el("dashboardSummary").style.display = "flex";
-          HomeUI.el("categoriesCard").style.display = "flex";
+          HomeUI.el("categoriesCard").style.display = "none";
           HomeUI.el("sourcesCard").style.display = "flex";
           HomeUI.el("sourceDetailPage").style.display = "none";
           HomeUI.el("sourceDetailDock").style.display = "none";
