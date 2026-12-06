@@ -991,17 +991,22 @@
           }
         },
 
-        renderSummary() {
-          const { monthLabel, kpis } = this.state.data;
-          if (monthLabel) HomeUI.el("monthSubtitle").textContent = monthLabel;
-
+        renderTotalBalance() {
+          const kpis = (this.state.data && this.state.data.kpis) || {};
           const totalBalance =
-            (Number(kpis.availableCash) || 0) + (Number(kpis.savings) || 0);
+            (Number(kpis.availableCash) || 0) +
+            (kpis.includeSavings ? Number(kpis.savings) || 0 : 0);
           const sign = totalBalance < 0 ? "-" : "";
           const formatted = HomeUI.formatPeso(totalBalance);
           const [whole, dec] = formatted.split(".");
           HomeUI.el("heroCash").innerHTML =
             `${sign}&#8369;${whole}<span class="cents">.${dec}</span>`;
+        },
+
+        renderSummary() {
+          const { monthLabel, kpis } = this.state.data;
+          if (monthLabel) HomeUI.el("monthSubtitle").textContent = monthLabel;
+          this.renderTotalBalance();
 
           HomeUI.el("kpiSavings").textContent = HomeUI.formatCompact(
             kpis.savings,
@@ -1568,6 +1573,8 @@
             const toggle = event.target;
             const nextValue = toggle.checked;
             const kpis = this.state.data.kpis || {};
+            kpis.includeSavings = nextValue;
+            this.renderTotalBalance();
             const baseProjection =
               (Number(kpis.availableCash) || 0) +
               (Number(kpis.expected) || 0) -
@@ -1589,7 +1596,9 @@
               HomeUI.el("kpiProjected").textContent =
                 `${sign}₱${HomeUI.formatPeso(result.projectedMonthEnd)}`;
             } catch (err) {
+              kpis.includeSavings = !nextValue;
               toggle.checked = !nextValue;
+              this.renderTotalBalance();
               HomeUI.toast(err.message || "Failed to update savings setting", true);
             } finally {
               toggle.disabled = false;
