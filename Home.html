@@ -398,22 +398,21 @@
       .sources-grid {
         display: grid;
         grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-        gap: 10px;
+        gap: var(--space-2);
       }
       .source-card {
         display: flex;
         flex-direction: column;
         gap: 6px;
-        padding: 12px;
-        border-radius: 12px;
-        border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
-        background: var(--surface-muted, rgba(0, 0, 0, 0.02));
+        padding: 14px;
+        border-radius: 18px;
+        background: var(--fill);
         cursor: pointer;
         text-align: left;
-        transition: transform 0.12s ease, border-color 0.12s ease;
+        transition: background 0.15s ease, transform 0.12s ease;
       }
       .source-card:hover {
-        border-color: var(--accent, #2563eb);
+        background: var(--fill-hover);
         transform: translateY(-1px);
       }
       .source-card-top {
@@ -425,15 +424,15 @@
       .source-name {
         font-size: 13px;
         font-weight: 600;
-        color: var(--text-primary, #111827);
+        color: var(--ink);
       }
       .source-badge {
         font-size: 10px;
         font-weight: 600;
-        padding: 2px 6px;
-        border-radius: 999px;
-        background: rgba(37, 99, 235, 0.1);
-        color: #2563eb;
+        padding: 2px 8px;
+        border-radius: var(--r-full);
+        background: var(--red-tint);
+        color: var(--red);
       }
       .source-badge.savings {
         background: rgba(16, 185, 129, 0.12);
@@ -442,31 +441,31 @@
       .source-balance {
         font-size: 16px;
         font-weight: 700;
-        color: var(--text-primary, #111827);
+        color: var(--ink);
       }
       .source-modal-backdrop {
         position: fixed;
         inset: 0;
-        background: rgba(15, 23, 42, 0.45);
+        background: rgba(34, 34, 34, 0.45);
         display: none;
         align-items: center;
         justify-content: center;
         z-index: 120;
-        padding: 16px;
+        padding: var(--space-3);
       }
       .source-modal-backdrop.open {
         display: flex;
       }
       .source-modal {
         width: 100%;
-        max-width: 360px;
-        background: var(--surface-card, #ffffff);
-        border-radius: 16px;
-        padding: 18px;
+        max-width: var(--content-width);
+        background: var(--card);
+        border-radius: var(--r-md);
+        padding: var(--card-inset);
         display: flex;
         flex-direction: column;
         gap: 12px;
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.16);
       }
     </style>
   </head>
