@@ -582,10 +582,10 @@
       />
     </div>
 
-    <!-- Hero Available Cash + 3 KPI Tiles -->
+    <!-- Hero Total Balance + 3 KPI Tiles -->
     <section class="surface-card hero-summary-card" id="dashboardSummary">
       <div class="hero-balance-wrap">
-        <div class="hero-kicker">Available Cash</div>
+        <div class="hero-kicker">Total Balance</div>
         <div class="hero-balance" id="heroCash">
           &#8369;0<span class="cents">.00</span>
         </div>
@@ -995,9 +995,10 @@
           const { monthLabel, kpis } = this.state.data;
           if (monthLabel) HomeUI.el("monthSubtitle").textContent = monthLabel;
 
-          const cash = Number(kpis.availableCash) || 0;
-          const sign = cash < 0 ? "-" : "";
-          const formatted = HomeUI.formatPeso(cash);
+          const totalBalance =
+            (Number(kpis.availableCash) || 0) + (Number(kpis.savings) || 0);
+          const sign = totalBalance < 0 ? "-" : "";
+          const formatted = HomeUI.formatPeso(totalBalance);
           const [whole, dec] = formatted.split(".");
           HomeUI.el("heroCash").innerHTML =
             `${sign}&#8369;${whole}<span class="cents">.${dec}</span>`;
