@@ -395,6 +395,79 @@
       .dock-add:active {
         transform: scale(0.98);
       }
+      .sources-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+        gap: 10px;
+      }
+      .source-card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border-subtle, rgba(0, 0, 0, 0.08));
+        background: var(--surface-muted, rgba(0, 0, 0, 0.02));
+        cursor: pointer;
+        text-align: left;
+        transition: transform 0.12s ease, border-color 0.12s ease;
+      }
+      .source-card:hover {
+        border-color: var(--accent, #2563eb);
+        transform: translateY(-1px);
+      }
+      .source-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+      }
+      .source-name {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-primary, #111827);
+      }
+      .source-badge {
+        font-size: 10px;
+        font-weight: 600;
+        padding: 2px 6px;
+        border-radius: 999px;
+        background: rgba(37, 99, 235, 0.1);
+        color: #2563eb;
+      }
+      .source-badge.savings {
+        background: rgba(16, 185, 129, 0.12);
+        color: #059669;
+      }
+      .source-balance {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--text-primary, #111827);
+      }
+      .source-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        z-index: 120;
+        padding: 16px;
+      }
+      .source-modal-backdrop.open {
+        display: flex;
+      }
+      .source-modal {
+        width: 100%;
+        max-width: 360px;
+        background: var(--surface-card, #ffffff);
+        border-radius: 16px;
+        padding: 18px;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18);
+      }
     </style>
   </head>
   <body>
@@ -455,7 +528,7 @@
         style="background: #ffffff"
         type="search"
         id="txSearchInput"
-        placeholder="Search description, account, category, store..."
+        placeholder="Search description, source, category, store..."
       />
     </div>
 
@@ -551,6 +624,41 @@
         <div class="category-pills" id="categoryPills" aria-label="Filter by category"></div>
       </div>
     </section>
+
+    <!-- Sources Card -->
+    <section class="surface-card" id="sourcesCard">
+      <div class="row-between">
+        <span class="section-kicker" id="sourcesTitle">Sources</span>
+        <div class="activity-tools">
+          <span class="field-label" id="sourcesCountLabel">0 sources</span>
+          <button type="button" class="activity-action" id="seeAllSourcesBtn">See all</button>
+        </div>
+      </div>
+      <div class="sources-grid" id="sourcesGrid"></div>
+    </section>
+
+    <!-- Edit Source Modal -->
+    <div class="source-modal-backdrop" id="sourceEditModal" aria-hidden="true">
+      <div class="source-modal" role="dialog" aria-modal="true" aria-labelledby="sourceModalTitle">
+        <div class="row-between">
+          <span class="section-kicker" id="sourceModalTitle">Edit Source</span>
+          <button type="button" class="activity-action" id="closeSourceModalBtn">Close</button>
+        </div>
+        <input type="hidden" id="editSourceId" />
+        <label class="field-label" for="editSourceName">Source Name</label>
+        <input type="text" id="editSourceName" class="search-input" readonly />
+        <label class="field-label" for="editSourceBalance">Current Balance (₱)</label>
+        <input type="number" step="0.01" id="editSourceBalance" class="search-input" />
+        <label class="field-label" for="editSourceType">Type</label>
+        <select id="editSourceType" class="search-input">
+          <option value="Spendable">Spendable</option>
+          <option value="Savings">Savings</option>
+        </select>
+        <button type="button" class="chip-tab active" id="saveSourceBtn" style="justify-content:center;padding:10px;">
+          Save Source
+        </button>
+      </div>
+    </div>
 
     <!-- Today's Transactions Card -->
     <section class="surface-card" id="todayCard">
@@ -1002,6 +1110,7 @@
         },
 
         async openActivity(filter = "All") {
+          HomeUI.el("sourcesCard").style.display = "none";
           if (!(await this.ensureAllTransactions())) return;
           this.state.view = "all";
           this.state.selectedFilters = ["Unpaid", "Expense", "Income", "Savings", "Starting Cash"].includes(filter) ? [filter] : [];
@@ -1019,6 +1128,91 @@
           window.scrollTo(0, 0);
         },
 
+        renderSources() {
+          const sources = (this.state.data && this.state.data.sources) || [];
+          const grid = HomeUI.el("sourcesGrid");
+          const countLabel = HomeUI.el("sourcesCountLabel");
+          if (!grid) return;
+
+          countLabel.textContent = `${sources.length} ${sources.length === 1 ? "source" : "sources"}`;
+          if (!sources.length) {
+            grid.innerHTML = `<div class="field-label" style="grid-column:1/-1;">No sources found. Add rows to the Sources sheet.</div>`;
+            return;
+          }
+
+          grid.innerHTML = "";
+          sources.forEach((src) => {
+            const card = document.createElement("button");
+            card.type = "button";
+            card.className = "source-card";
+            const badgeClass = src.type === "Savings" ? "source-badge savings" : "source-badge";
+            const bal = Number(src.currentBalance || 0).toLocaleString("en-PH", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            });
+            card.innerHTML = `
+              <div class="source-card-top">
+                <span class="source-name">${src.name}</span>
+                <span class="${badgeClass}">${src.type}</span>
+              </div>
+              <div class="source-balance">₱${bal}</div>
+            `;
+            card.addEventListener("click", () => this.openSourceEditor(src));
+            grid.appendChild(card);
+          });
+        },
+
+        openSourcesPage() {
+          this.state.view = "sources";
+          HomeUI.el("dashboardSummary").style.display = "none";
+          HomeUI.el("categoriesCard").style.display = "none";
+          HomeUI.el("todayCard").style.display = "none";
+          HomeUI.el("activityCard").style.display = "none";
+          HomeUI.el("sourcesCard").style.display = "flex";
+          HomeUI.el("seeAllSourcesBtn").style.display = "none";
+          HomeUI.el("backToHomeBtn").style.display = "inline-flex";
+          HomeUI.el("monthSubtitle").textContent = "All Sources";
+          this.renderSources();
+          window.scrollTo(0, 0);
+        },
+
+        openSourceEditor(src) {
+          HomeUI.el("editSourceId").value = src.id || "";
+          HomeUI.el("editSourceName").value = src.name || "";
+          HomeUI.el("editSourceBalance").value = Number(src.currentBalance || 0).toFixed(2);
+          HomeUI.el("editSourceType").value = src.type === "Savings" ? "Savings" : "Spendable";
+          HomeUI.el("sourceEditModal").classList.add("open");
+        },
+
+        closeSourceEditor() {
+          HomeUI.el("sourceEditModal").classList.remove("open");
+        },
+
+        saveSourceEditor() {
+          const id = HomeUI.el("editSourceId").value;
+          const name = HomeUI.el("editSourceName").value;
+          const currentBalance = Number(HomeUI.el("editSourceBalance").value);
+          const type = HomeUI.el("editSourceType").value;
+          const btn = HomeUI.el("saveSourceBtn");
+          btn.disabled = true;
+          btn.textContent = "Saving...";
+
+          google.script.run
+            .withSuccessHandler((updatedSources) => {
+              btn.disabled = false;
+              btn.textContent = "Save Source";
+              this.state.data.sources = updatedSources || [];
+              this.renderSources();
+              this.closeSourceEditor();
+            })
+            .withFailureHandler((err) => {
+              btn.disabled = false;
+              btn.textContent = "Save Source";
+              alert("Failed to save source: " + (err && err.message ? err.message : err));
+            })
+            .upsertSource({ id, name, currentBalance, type });
+        },
+
         showDashboard() {
           this.state.view = "home";
           this.state.selectedFilters = [];
@@ -1027,7 +1221,10 @@
           HomeUI.el("searchWrap").style.display = "none";
           HomeUI.el("dashboardSummary").style.display = "flex";
           HomeUI.el("categoriesCard").style.display = "flex";
+          HomeUI.el("sourcesCard").style.display = "flex";
           HomeUI.el("todayCard").style.display = "flex";
+          HomeUI.el("activityCard").style.display = "flex";
+          HomeUI.el("seeAllSourcesBtn").style.display = "inline-flex";
           HomeUI.el("bottomDock").style.display = "flex";
           HomeUI.el("activityTitle").textContent = "Recent transactions";
           HomeUI.el("monthSubtitle").textContent = this.state.data.monthLabel;
@@ -1035,6 +1232,7 @@
           HomeUI.el("refreshBtn").style.display = "inline-flex";
           HomeUI.el("filterStrip").style.display = "flex";
           this.syncFilterControls();
+          this.renderSources();
           this.renderTransactions();
           window.scrollTo(0, 0);
         },
@@ -1093,6 +1291,9 @@
           });
           HomeUI.el("backToHomeBtn").addEventListener("click", () => this.showDashboard());
           HomeUI.el("seeAllActivityBtn").addEventListener("click", () => this.openActivity("All"));
+          HomeUI.el("seeAllSourcesBtn").addEventListener("click", () => this.openSourcesPage());
+          HomeUI.el("closeSourceModalBtn").addEventListener("click", () => this.closeSourceEditor());
+          HomeUI.el("saveSourceBtn").addEventListener("click", () => this.saveSourceEditor());
 
           HomeUI.el("includeSavingsToggle").addEventListener("change", async (event) => {
             const toggle = event.target;

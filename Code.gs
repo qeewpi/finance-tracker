@@ -1,8 +1,10 @@
 const SPREADSHEET_ID = "1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA";
 const SHEET_EXPENSES = "Monthly Expenses";
 const SHEET_CATALOG = "Catalog Lookup";
+const SHEET_SOURCES = "Sources";
 const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
+const SOURCES_FIRST_ROW = 5;
 const CACHE_TTL_HTML = 300;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
@@ -216,6 +218,9 @@ function getHomeDashboardData(forceRefresh) {
   const toggleRow = allValues[1] || [];
   const dataRows = allValues.slice(FIRST_DATA_ROW - 5);
 
+  const transactions = parseTransactionsFromRows_(dataRows, FIRST_DATA_ROW, fmt);
+  const sources = computeSourcesWithBalances_(readSources_(), transactions);
+
   const now = new Date();
   const result = {
     monthLabel: fmt.formatMonthYear(now),
@@ -229,7 +234,8 @@ function getHomeDashboardData(forceRefresh) {
       includeSavings: Boolean(toggleRow[10]),
     },
     balances: [],
-    transactions: parseTransactionsFromRows_(dataRows, FIRST_DATA_ROW, fmt),
+    sources: sources,
+    transactions: transactions,
   };
 
   try {
@@ -681,4 +687,118 @@ function sortExpensesByDate(existingSheet) {
       .sort({ column: 1, ascending: true });
   }
   invalidateDataCaches_();
+}
+
+function readSources_() {
+  const sheet = getWorkbook_().getSheetByName(SHEET_SOURCES);
+  if (!sheet) return [];
+  const lastRow = sheet.getLastRow();
+  if (lastRow < SOURCES_FIRST_ROW) return [];
+
+  const rows = sheet
+    .getRange(SOURCES_FIRST_ROW, 1, lastRow - SOURCES_FIRST_ROW + 1, 5)
+    .getValues();
+  const sources = [];
+
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    const id = String(row[0] || "").trim();
+    const name = String(row[1] || "").trim();
+    if (!id && !name) continue;
+
+    const rawBal = row[2];
+    const baseBalance =
+      typeof rawBal === "number"
+        ? rawBal
+        : Number(String(rawBal || "0").replace(/[^0-9.-]/g, "")) || 0;
+    const rawType = String(row[3] || "").trim();
+    const type = rawType === "Savings" ? "Savings" : "Spendable";
+
+    sources.push({
+      rowNumber: SOURCES_FIRST_ROW + i,
+      id: id || "src_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_"),
+      name: name || id,
+      baseBalance: baseBalance,
+      type: type,
+      updatedAt: row[4] ? String(row[4]) : "",
+    });
+  }
+  return sources;
+}
+
+function computeSourcesWithBalances_(sources, transactions) {
+  const expenseSums = {};
+  for (let i = 0; i < transactions.length; i++) {
+    const tx = transactions[i];
+    if (tx.type !== "Expense") continue;
+    const key = String(tx.source || tx.account || "").trim().toLowerCase();
+    if (!key) continue;
+    expenseSums[key] = (expenseSums[key] || 0) + Math.abs(Number(tx.amount) || 0);
+  }
+
+  return sources.map((src) => {
+    const key = src.name.toLowerCase();
+    const spent = expenseSums[key] || 0;
+    return {
+      id: src.id,
+      name: src.name,
+      baseBalance: src.baseBalance,
+      spent: spent,
+      currentBalance: src.baseBalance - spent,
+      type: src.type,
+      updatedAt: src.updatedAt,
+    };
+  });
+}
+
+function getSources() {
+  return getHomeDashboardData(false).sources || [];
+}
+
+function upsertSource(payload) {
+  const sheet = getWorkbook_().getSheetByName(SHEET_SOURCES);
+  if (!sheet) {
+    throw new Error('Sheet "' + SHEET_SOURCES + '" not found.');
+  }
+
+  const name = String((payload && payload.name) || "").trim();
+  if (!name) {
+    throw new Error("Source name is required.");
+  }
+
+  const type = payload.type === "Savings" ? "Savings" : "Spendable";
+  const desiredCurrent = Number(payload.currentBalance);
+  const transactions = getHomeDashboardData(true).transactions || [];
+  const existingSources = readSources_();
+  const targetId = String((payload && payload.id) || "").trim();
+
+  let match = existingSources.find(
+    (s) => (targetId && s.id === targetId) || s.name.toLowerCase() === name.toLowerCase()
+  );
+
+  let spent = 0;
+  for (let i = 0; i < transactions.length; i++) {
+    const tx = transactions[i];
+    if (tx.type !== "Expense") continue;
+    const key = String(tx.source || tx.account || "").trim().toLowerCase();
+    if (key === name.toLowerCase()) {
+      spent += Math.abs(Number(tx.amount) || 0);
+    }
+  }
+
+  const newBaseBalance = isNaN(desiredCurrent)
+    ? match ? match.baseBalance : 0
+    : desiredCurrent + spent;
+  const nowStr = Utilities.formatDate(new Date(), getTimeZone_(), "yyyy-MM-dd HH:mm:ss");
+  const id = (match && match.id) || targetId || "src_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+
+  if (match) {
+    sheet.getRange(match.rowNumber, 1, 1, 5).setValues([[id, name, newBaseBalance, type, nowStr]]);
+  } else {
+    const nextRow = Math.max(sheet.getLastRow() + 1, SOURCES_FIRST_ROW);
+    sheet.getRange(nextRow, 1, 1, 5).setValues([[id, name, newBaseBalance, type, nowStr]]);
+  }
+
+  invalidateDataCaches_();
+  return getHomeDashboardData(true).sources;
 }
