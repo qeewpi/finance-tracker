@@ -10,6 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Expenses</title>
     <?!= include('Theme'); ?>
+    <?!= include('UIComponents'); ?>
     <style>
       /* Home-only layout helpers built on Theme.html tokens */
       .hero-balance-wrap {
@@ -80,11 +81,6 @@
         color: var(--ink);
       }
 
-      .kpi-lbl {
-        font: 600 12.5px/1.2 var(--font);
-        color: var(--ink-2);
-      }
-
       .proj-card {
         background: var(--card);
         border-radius: var(--r-md);
@@ -117,36 +113,6 @@
         min-height: 30px;
       }
 
-      .category-pills {
-        display: flex;
-        align-items: center;
-        padding-right: 3px;
-      }
-
-      .category-pill {
-        width: 30px;
-        height: 30px;
-        margin-left: -7px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 2px solid var(--card);
-        border-radius: 50%;
-        background: var(--fill);
-        color: var(--ink-2);
-        font: 600 15.5px/1 var(--font);
-        cursor: pointer;
-      }
-
-      .category-pill.active {
-        border-color: var(--ink);
-        color: var(--ink);
-      }
-
-      .category-pill.income { background: #e9f7ee; color: #146c2e; }
-      .category-pill.savings { background: #eeeafd; color: #5b45a5; }
-      .category-pill.starting-cash { background: var(--red-tint); color: var(--red); }
-
       #categoriesCard { padding: 10px 16px; }
 
       /* Filter chips */
@@ -163,26 +129,6 @@
       }
       .filter-strip::-webkit-scrollbar { display: none; }
 
-      .chip-tab {
-        flex: 0 0 auto;
-        padding: 8px 12px;
-        border-radius: var(--r-full);
-        background: var(--fill);
-        color: var(--ink-2);
-        font: 600 12.5px/1.2 var(--font);
-        letter-spacing: -0.045em;
-        cursor: pointer;
-        white-space: nowrap;
-        scroll-snap-align: start;
-        transition:
-          background-color 0.15s ease,
-          color 0.15s ease;
-      }
-
-      .chip-tab.active {
-        background: var(--ink);
-        color: #ffffff;
-      }
       .category-filter { display: inline-flex; align-items: center; gap: 7px; }
       .category-filter input { position: absolute; opacity: 0; width: 1px; height: 1px; }
       .category-filter:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
@@ -287,21 +233,6 @@
 
       .tx-sub .status-tag { flex: 0 0 auto; }
 
-      .status-tag {
-        display: inline-block;
-        padding: 4px 8px;
-        border-radius: var(--r-full);
-        font: 600 12.5px/1.2 var(--font);
-        background: var(--red-tint);
-        color: var(--red-press);
-        cursor: pointer;
-      }
-
-      .status-tag.expected {
-        background: var(--fill);
-        color: var(--ink-2);
-      }
-
       .tx-right {
         text-align: right;
         flex-shrink: 0;
@@ -395,17 +326,91 @@
       .dock-add:active {
         transform: scale(0.98);
       }
+      .sources-drawer {
+        padding: 10px 16px;
+        gap: 0;
+        overflow: hidden;
+      }
+      .sources-drawer.open {
+        gap: 12px;
+      }
+      .sources-drawer-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        width: 100%;
+        background: transparent;
+        cursor: pointer;
+        padding: 0;
+        text-align: left;
+      }
+      .sources-drawer-right {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .sources-avatars {
+        display: flex;
+        align-items: center;
+      }
+      .sources-avatar {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--ink);
+        margin-left: -4px;
+        background: var(--fill);
+      }
+      .sources-avatar:first-child {
+        margin-left: 0;
+      }
+      .sources-chevron {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: var(--ink-2);
+        transition: transform 0.2s ease;
+      }
+      .sources-drawer.open .sources-chevron {
+        transform: rotate(180deg);
+      }
+      .sources-drawer-body {
+        display: none;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+        width: 100%;
+      }
+      .sources-drawer.open .sources-drawer-body {
+        display: flex;
+      }
       .sources-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-        gap: var(--space-2);
+        display: flex;
+        gap: 10px;
+        overflow-x: auto;
+        scroll-snap-type: x proximity;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+        min-width: 0;
+        width: 100%;
+      }
+      .sources-grid::-webkit-scrollbar {
+        display: none;
       }
       .source-card {
+        flex: 0 0 82%;
+        scroll-snap-align: start;
         display: flex;
         flex-direction: column;
-        gap: 6px;
-        padding: 14px;
-        border-radius: 18px;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 14px 16px;
+        border-radius: 22px;
         background: var(--fill);
         cursor: pointer;
         text-align: left;
@@ -413,7 +418,27 @@
       }
       .source-card:hover {
         background: var(--fill-hover);
-        transform: translateY(-1px);
+      }
+      .sources-dots {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0;
+        padding-top: 2px;
+      }
+      .sources-dot {
+        width: 14px;
+        height: 14px;
+        padding: 4px;
+        background-clip: content-box;
+        border-radius: 999px;
+        background-color: var(--fill-hover);
+        cursor: pointer;
+        transition: background-color 0.15s ease, width 0.15s ease;
+      }
+      .sources-dot.active {
+        width: 22px;
+        background-color: var(--ink);
       }
       .source-card-top {
         display: flex;
@@ -421,26 +446,27 @@
         justify-content: space-between;
         gap: 6px;
       }
-      .source-name {
-        font-size: 13px;
-        font-weight: 600;
-        color: var(--ink);
+      .source-brand-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
       }
-      .source-badge {
-        font-size: 10px;
-        font-weight: 600;
-        padding: 2px 8px;
-        border-radius: var(--r-full);
-        background: var(--red-tint);
-        color: var(--red);
-      }
-      .source-badge.savings {
-        background: rgba(16, 185, 129, 0.12);
-        color: #059669;
+      .source-brand-icon {
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+        flex-shrink: 0;
       }
       .source-balance {
-        font-size: 16px;
+        font-size: 15px;
         font-weight: 700;
+        letter-spacing: -0.02em;
         color: var(--ink);
       }
       .source-modal-backdrop {
@@ -483,6 +509,9 @@
       <div style="display: flex; align-items: center; gap: 8px">
         <button type="button" class="btn-circle" id="backToHomeBtn" title="Back to Home" aria-label="Back to Home" style="display:none">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>
+        </button>
+        <button type="button" class="btn-circle" id="sourceHomeBtn" title="Home" aria-label="Home" style="display:none">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/></svg>
         </button>
         <button
           type="button"
@@ -624,39 +653,72 @@
       </div>
     </section>
 
-    <!-- Sources Card -->
-    <section class="surface-card" id="sourcesCard">
-      <div class="row-between">
+    <!-- Sources Drawer -->
+    <section class="surface-card sources-drawer" id="sourcesCard">
+      <button type="button" class="sources-drawer-header" id="sourcesToggleBtn" onclick="document.getElementById('sourcesCard').classList.toggle('open')">
         <span class="section-kicker" id="sourcesTitle">Sources</span>
-        <div class="activity-tools">
-          <span class="field-label" id="sourcesCountLabel">0 sources</span>
-          <button type="button" class="activity-action" id="seeAllSourcesBtn">See all</button>
+        <div class="sources-drawer-right">
+          <div class="category-pills" id="sourcesAvatars"></div>
+          <span class="sources-chevron" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </span>
+        </div>
+      </button>
+      <div class="sources-drawer-body">
+        <div class="sources-grid" id="sourcesGrid"></div>
+        <div class="row-between">
+          <div class="sources-dots" id="sourcesDots"></div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="activity-action" id="seeAllSourcesBtn">See all</button>
+          </div>
         </div>
       </div>
-      <div class="sources-grid" id="sourcesGrid"></div>
     </section>
 
-    <!-- Edit Source Modal -->
-    <div class="source-modal-backdrop" id="sourceEditModal" aria-hidden="true">
-      <div class="source-modal" role="dialog" aria-modal="true" aria-labelledby="sourceModalTitle">
-        <div class="row-between">
-          <span class="section-kicker" id="sourceModalTitle">Edit Source</span>
-          <button type="button" class="activity-action" id="closeSourceModalBtn">Close</button>
+    <!-- Add / Edit Source Page -->
+    <div id="sourceDetailPage" style="display:none;flex-direction:column;">
+      <input type="hidden" id="editSourceId" />
+      <section class="surface-card hero-card">
+        <div class="field">
+          <label class="field-label" for="editSourceBalance">Current Balance</label>
+          <div class="amount-box">
+            <span class="amount-prefix">&#8369;</span>
+            <input class="amount-input" type="number" id="editSourceBalance" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
+          </div>
         </div>
-        <input type="hidden" id="editSourceId" />
-        <label class="field-label" for="editSourceName">Source Name</label>
-        <input type="text" id="editSourceName" class="search-input" readonly />
-        <label class="field-label" for="editSourceBalance">Current Balance (₱)</label>
-        <input type="number" step="0.01" id="editSourceBalance" class="search-input" />
-        <label class="field-label" for="editSourceType">Type</label>
-        <select id="editSourceType" class="search-input">
-          <option value="Spendable">Spendable</option>
-          <option value="Savings">Savings</option>
-        </select>
-        <button type="button" class="chip-tab active" id="saveSourceBtn" style="justify-content:center;padding:10px;">
-          Save Source
-        </button>
-      </div>
+        <div class="field">
+          <label class="field-label" for="editSourceTypeTrigger">Type</label>
+          <select class="select-native" id="editSourceType" tabindex="-1" aria-hidden="true">
+            <option value="Spendable" selected>Spendable</option>
+            <option value="Savings">Savings</option>
+          </select>
+          <button type="button" class="select-trigger" id="editSourceTypeTrigger" aria-haspopup="listbox" aria-expanded="false">
+            <span id="editSourceTypeLabel">Spendable</span>
+          </button>
+          <div id="editSourceTypeMenu" class="ac-menu" role="listbox"></div>
+        </div>
+      </section>
+      <section class="surface-card">
+        <div class="section-kicker">Details</div>
+        <div class="field">
+          <label class="field-label" for="editSourceName">Source Name</label>
+          <input type="text" id="editSourceName" class="filled-input" placeholder="e.g. MariBank, GCash" />
+        </div>
+      </section>
+    </div>
+
+    <div class="bottom-dock action-bar" id="sourceDetailDock" style="display:none;">
+      <button type="button" class="btn-pill btn-danger" id="deleteSourceBtn" style="display:none;">
+        Delete
+      </button>
+      <button type="button" class="btn-pill btn-tonal" id="resetSourceBtn">
+        Reset
+      </button>
+      <button type="button" class="btn-pill btn-primary" id="saveSourceBtn">
+        Save Changes
+      </button>
     </div>
 
     <!-- Today's Transactions Card -->
@@ -734,6 +796,10 @@
           Sheet
         </a>
       </nav>
+
+      <button type="button" class="dock-add" id="addSourceBtn" style="display:none;">
+        + Add Source
+      </button>
 
       <button type="button" class="dock-add" id="newEntryLink">
         + New Entry
@@ -842,6 +908,7 @@
           allTransactionsPromise: null,
           prefetchedFormHtml: null,
           prefetchStarted: false,
+          sourceTypeSelect: null,
         },
 
         applyDashboardData(res) {
@@ -1122,6 +1189,9 @@
           HomeUI.el("monthSubtitle").textContent = "Search and filter your activity";
           HomeUI.el("backToHomeBtn").style.display = "inline-flex";
           HomeUI.el("refreshBtn").style.display = "none";
+          const searchBtn = HomeUI.el("searchToggleBtn") || HomeUI.el("searchBtn");
+          if (searchBtn) searchBtn.style.display = "none";
+          HomeUI.el("refreshBtn").style.display = "none";
           HomeUI.el("filterStrip").style.display = "flex";
           this.syncFilterControls();
           this.renderTransactions();
@@ -1131,12 +1201,43 @@
         renderSources() {
           const sources = (this.state.data && this.state.data.sources) || [];
           const grid = HomeUI.el("sourcesGrid");
-          const countLabel = HomeUI.el("sourcesCountLabel");
+          const dotsEl = HomeUI.el("sourcesDots");
           if (!grid) return;
 
-          countLabel.textContent = `${sources.length} ${sources.length === 1 ? "source" : "sources"}`;
+          const getSourceTheme = (name) => {
+            const n = String(name || "").toLowerCase();
+            if (n.includes("maribank")) {
+              return { cardBg: "#FFF5ED", iconBg: "#FF6B00", pillBg: "#FFEDD5", pillFg: "#C2410C", mark: "M" };
+            }
+            if (n.includes("gcash")) {
+              return { cardBg: "#EFF6FF", iconBg: "#007DFE", pillBg: "#DBEAFE", pillFg: "#1D4ED8", mark: "G" };
+            }
+            if (n.includes("maya")) {
+              return { cardBg: "#ECFDF5", iconBg: "#00B14F", pillBg: "#D1FAE5", pillFg: "#047857", mark: "M" };
+            }
+            return {
+              cardBg: "#F8FAFC",
+              iconBg: "#64748B",
+              pillBg: "#F1F5F9",
+              pillFg: "#475569",
+              mark: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>`,
+            };
+          };
+
+          const avatarsEl = HomeUI.el("sourcesAvatars");
+          if (avatarsEl) {
+            avatarsEl.innerHTML = sources
+              .slice(0, 4)
+              .map((s) => {
+                const t = getSourceTheme(s.name);
+                const letter = (s.name || "?").charAt(0).toUpperCase();
+                return `<span class="category-pill" style="background:${t.pillBg};color:${t.pillFg};">${letter}</span>`;
+              })
+              .join("");
+          }
           if (!sources.length) {
-            grid.innerHTML = `<div class="field-label" style="grid-column:1/-1;">No sources found. Add rows to the Sources sheet.</div>`;
+            grid.innerHTML = `<div class="field-label">No sources found. Add rows to the Sources sheet.</div>`;
+            if (dotsEl) dotsEl.innerHTML = "";
             return;
           }
 
@@ -1145,21 +1246,60 @@
             const card = document.createElement("button");
             card.type = "button";
             card.className = "source-card";
-            const badgeClass = src.type === "Savings" ? "source-badge savings" : "source-badge";
+            const badgeClass = src.type === "Savings" ? "status-tag savings" : "status-tag";
             const bal = Number(src.currentBalance || 0).toLocaleString("en-PH", {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             });
+            const t = getSourceTheme(src.name);
+            card.style.background = t.cardBg;
             card.innerHTML = `
               <div class="source-card-top">
-                <span class="source-name">${src.name}</span>
+                <div class="source-brand-left">
+                  <span class="source-brand-icon" style="background:${t.iconBg};">${t.mark}</span>
+                  <span class="kpi-lbl">${src.name}</span>
+                </div>
                 <span class="${badgeClass}">${src.type}</span>
               </div>
-              <div class="source-balance">₱${bal}</div>
+              <div class="source-balance" style="font-size:20px;">₱${bal}</div>
             `;
-            card.addEventListener("click", () => this.openSourceEditor(src));
+            card.addEventListener("click", () => {
+              if (Math.abs(card.offsetLeft - grid.scrollLeft) > 40) {
+                grid.scrollTo({ left: card.offsetLeft, behavior: "smooth" });
+              } else {
+                this.openSourceEditor(src);
+              }
+            });
             grid.appendChild(card);
           });
+
+          if (dotsEl) {
+            dotsEl.innerHTML = sources
+              .map((_, i) => `<span class="sources-dot${i === 0 ? " active" : ""}" data-idx="${i}" style="cursor:pointer;"></span>`)
+              .join("");
+            dotsEl.querySelectorAll(".sources-dot").forEach((dot) => {
+              dot.addEventListener("click", () => {
+                const idx = Number(dot.dataset.idx) || 0;
+                const first = grid.firstElementChild;
+                const step = first ? first.offsetWidth + 10 : 0;
+                grid.scrollTo({ left: idx * step, behavior: "smooth" });
+              });
+            });
+            grid.onwheel = (e) => {
+              if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                e.preventDefault();
+                grid.scrollLeft += e.deltaY;
+              }
+            };
+            grid.onscroll = () => {
+              const first = grid.firstElementChild;
+              const step = first ? first.offsetWidth + 10 : 1;
+              const activeIdx = Math.round(grid.scrollLeft / step);
+              dotsEl.querySelectorAll(".sources-dot").forEach((d, idx) => {
+                d.classList.toggle("active", idx === activeIdx);
+              });
+            };
+          }
         },
 
         openSourcesPage() {
@@ -1169,19 +1309,84 @@
           HomeUI.el("todayCard").style.display = "none";
           HomeUI.el("activityCard").style.display = "none";
           HomeUI.el("sourcesCard").style.display = "flex";
+          HomeUI.el("sourceDetailPage").style.display = "none";
+          HomeUI.el("sourceDetailDock").style.display = "none";
+          HomeUI.el("bottomDock").style.display = "flex";
+          HomeUI.el("sourcesCard").classList.add("open");
           HomeUI.el("seeAllSourcesBtn").style.display = "none";
+          HomeUI.el("addSourceBtn").style.display = "inline-flex";
+          HomeUI.el("newEntryLink").style.display = "none";
+          HomeUI.el("sourceHomeBtn").style.display = "none";
           HomeUI.el("backToHomeBtn").style.display = "inline-flex";
+          HomeUI.el("refreshBtn").style.display = "none";
+          const searchBtn = HomeUI.el("searchToggleBtn") || HomeUI.el("searchBtn");
+          if (searchBtn) searchBtn.style.display = "none";
+          const appTitle = document.querySelector(".app-title");
+          if (appTitle) appTitle.textContent = "Sources";
           HomeUI.el("monthSubtitle").textContent = "All Sources";
           this.renderSources();
           window.scrollTo(0, 0);
         },
 
         openSourceEditor(src) {
-          HomeUI.el("editSourceId").value = src.id || "";
-          HomeUI.el("editSourceName").value = src.name || "";
-          HomeUI.el("editSourceBalance").value = Number(src.currentBalance || 0).toFixed(2);
-          HomeUI.el("editSourceType").value = src.type === "Savings" ? "Savings" : "Spendable";
-          HomeUI.el("sourceEditModal").classList.add("open");
+          this.state.editingSource = src || null;
+          const isNew = !src;
+          this.state.view = "source-detail";
+          HomeUI.el("dashboardSummary").style.display = "none";
+          HomeUI.el("categoriesCard").style.display = "none";
+          HomeUI.el("todayCard").style.display = "none";
+          HomeUI.el("activityCard").style.display = "none";
+          HomeUI.el("sourcesCard").style.display = "none";
+          HomeUI.el("sourceDetailPage").style.display = "flex";
+          HomeUI.el("sourceDetailDock").style.display = "flex";
+          HomeUI.el("bottomDock").style.display = "none";
+          HomeUI.el("backToHomeBtn").style.display = "inline-flex";
+          HomeUI.el("sourceHomeBtn").style.display = "inline-flex";
+          HomeUI.el("refreshBtn").style.display = "none";
+          const searchBtn = HomeUI.el("searchToggleBtn") || HomeUI.el("searchBtn");
+          if (searchBtn) searchBtn.style.display = "none";
+          const appTitle = document.querySelector(".app-title");
+          if (appTitle) appTitle.textContent = isNew ? "Add Source" : "Edit Source";
+          HomeUI.el("monthSubtitle").textContent = isNew ? "New source" : (src.name || "");
+          HomeUI.el("editSourceId").value = isNew ? "" : (src.id || "");
+          HomeUI.el("editSourceName").value = isNew ? "" : (src.name || "");
+          HomeUI.el("editSourceBalance").value = isNew ? "0.00" : Number(src.currentBalance || 0).toFixed(2);
+          HomeUI.el("editSourceType").value = !isNew && src.type === "Savings" ? "Savings" : "Spendable";
+          HomeUI.el("deleteSourceBtn").style.display = isNew ? "none" : "inline-flex";
+          window.scrollTo(0, 0);
+        },
+
+        closeSourceEditor() {
+          HomeUI.el("sourceDetailPage").style.display = "none";
+          HomeUI.el("sourceDetailDock").style.display = "none";
+          HomeUI.el("bottomDock").style.display = "flex";
+          this.openSourcesPage();
+        },
+
+        deleteSourceEditor() {
+          const id = HomeUI.el("editSourceId").value;
+          const name = HomeUI.el("editSourceName").value;
+          if (!id && !name) return;
+          if (!confirm(`Delete source "${name || id}"?`)) return;
+
+          const btn = HomeUI.el("deleteSourceBtn");
+          btn.disabled = true;
+          btn.textContent = "Deleting...";
+
+          google.script.run
+            .withSuccessHandler((updatedSources) => {
+              btn.disabled = false;
+              btn.textContent = "Delete";
+              this.state.data.sources = updatedSources || [];
+              this.renderSources();
+              this.closeSourceEditor();
+            })
+            .withFailureHandler((err) => {
+              btn.disabled = false;
+              btn.textContent = "Delete";
+              alert("Failed to delete source: " + (err && err.message ? err.message : err));
+            })
+            .deleteSource(id || name);
         },
 
         closeSourceEditor() {
@@ -1222,14 +1427,25 @@
           HomeUI.el("dashboardSummary").style.display = "flex";
           HomeUI.el("categoriesCard").style.display = "flex";
           HomeUI.el("sourcesCard").style.display = "flex";
+          HomeUI.el("sourceDetailPage").style.display = "none";
+          HomeUI.el("sourceDetailDock").style.display = "none";
+          HomeUI.el("bottomDock").style.display = "flex";
+          HomeUI.el("sourcesCard").classList.add("open");
           HomeUI.el("todayCard").style.display = "flex";
           HomeUI.el("activityCard").style.display = "flex";
           HomeUI.el("seeAllSourcesBtn").style.display = "inline-flex";
+          HomeUI.el("addSourceBtn").style.display = "none";
+          HomeUI.el("newEntryLink").style.display = "inline-flex";
           HomeUI.el("bottomDock").style.display = "flex";
           HomeUI.el("activityTitle").textContent = "Recent transactions";
+          const appTitle = document.querySelector(".app-title");
+          if (appTitle) appTitle.textContent = "Expenses";
           HomeUI.el("monthSubtitle").textContent = this.state.data.monthLabel;
           HomeUI.el("backToHomeBtn").style.display = "none";
+          HomeUI.el("sourceHomeBtn").style.display = "none";
           HomeUI.el("refreshBtn").style.display = "inline-flex";
+          const searchBtn = HomeUI.el("searchToggleBtn") || HomeUI.el("searchBtn");
+          if (searchBtn) searchBtn.style.display = "inline-flex";
           HomeUI.el("filterStrip").style.display = "flex";
           this.syncFilterControls();
           this.renderSources();
@@ -1284,16 +1500,28 @@
         },
 
         bindEvents() {
+          this.state.sourceTypeSelect = FinanceComponents.CustomSelect.create(
+            "editSourceType",
+            "editSourceTypeTrigger",
+            "editSourceTypeMenu",
+            "editSourceTypeLabel",
+          );
           HomeUI.el("refreshBtn").addEventListener("click", () => {
             this.state.allTransactions = null;
             HomeCache.remove("home_data_v2");
             this.load(true);
           });
-          HomeUI.el("backToHomeBtn").addEventListener("click", () => this.showDashboard());
+          HomeUI.el("backToHomeBtn").addEventListener("click", () => {
+            if (this.state.view === "source-detail") this.openSourcesPage();
+            else this.showDashboard();
+          });
+          HomeUI.el("sourceHomeBtn").addEventListener("click", () => this.showDashboard());
           HomeUI.el("seeAllActivityBtn").addEventListener("click", () => this.openActivity("All"));
           HomeUI.el("seeAllSourcesBtn").addEventListener("click", () => this.openSourcesPage());
-          HomeUI.el("closeSourceModalBtn").addEventListener("click", () => this.closeSourceEditor());
+          HomeUI.el("addSourceBtn").addEventListener("click", () => this.openSourceEditor(null));
           HomeUI.el("saveSourceBtn").addEventListener("click", () => this.saveSourceEditor());
+          HomeUI.el("resetSourceBtn").addEventListener("click", () => this.openSourceEditor(this.state.editingSource));
+          HomeUI.el("deleteSourceBtn").addEventListener("click", () => this.deleteSourceEditor());
 
           HomeUI.el("includeSavingsToggle").addEventListener("change", async (event) => {
             const toggle = event.target;

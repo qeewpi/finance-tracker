@@ -536,9 +536,9 @@
   }
 
   .action-bar .btn-pill {
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-width: 0;
-    padding: 0 16px;
+    padding: 0 12px;
     white-space: nowrap;
   }
   .action-bar .btn-tonal {
@@ -546,8 +546,8 @@
   }
   @media (max-width: 359px) {
     .action-bar .btn-pill {
-      font-size: 14px;
-      padding: 0 10px;
+      font-size: 13px;
+      padding: 0 6px;
     }
   }
   .action-bar .btn-tonal:hover:not(:disabled) {
@@ -631,6 +631,82 @@
       transition: none !important;
       animation-duration: 0.01ms !important;
     }
+  }
+  .kpi-lbl {
+    font: 600 12.5px/1.2 var(--font);
+    color: var(--ink-2);
+  }
+
+  /* Shared reusable components: pills, chips, status tags */
+  .category-pills {
+    display: flex;
+    align-items: center;
+    padding-right: 3px;
+  }
+
+  .category-pill {
+    width: 30px;
+    height: 30px;
+    margin-left: -7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid var(--card);
+    border-radius: 50%;
+    background: var(--fill);
+    color: var(--ink-2);
+    font: 600 15.5px/1 var(--font);
+    cursor: pointer;
+  }
+
+  .category-pill.active {
+    border-color: var(--ink);
+    color: var(--ink);
+  }
+
+  .category-pill.income { background: #e9f7ee; color: #146c2e; }
+  .category-pill.savings { background: #eeeafd; color: #5b45a5; }
+  .category-pill.starting-cash { background: var(--red-tint); color: var(--red); }
+
+  .chip-tab {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    border-radius: var(--r-full);
+    background: var(--fill);
+    color: var(--ink-2);
+    font: 600 12.5px/1.2 var(--font);
+    letter-spacing: -0.045em;
+    cursor: pointer;
+    white-space: nowrap;
+    scroll-snap-align: start;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+
+  .chip-tab.active {
+    background: var(--ink);
+    color: #ffffff;
+  }
+
+  .status-tag {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: var(--r-full);
+    font: 600 12.5px/1.2 var(--font);
+    background: var(--red-tint);
+    color: var(--red-press);
+    cursor: pointer;
+  }
+
+  .status-tag.expected {
+    background: var(--fill);
+    color: var(--ink-2);
+  }
+
+  .status-tag.savings {
+    background: #e9f7ee;
+    color: #146c2e;
   }
 </style>
 

@@ -802,3 +802,27 @@ function upsertSource(payload) {
   invalidateDataCaches_();
   return getHomeDashboardData(true).sources;
 }
+
+function deleteSource(idOrName) {
+  const sheet = getWorkbook_().getSheetByName(SHEET_SOURCES);
+  if (!sheet) {
+    throw new Error('Sheet "' + SHEET_SOURCES + '" not found.');
+  }
+
+  const key = String(idOrName || "").trim().toLowerCase();
+  if (!key) {
+    throw new Error("Source identifier is required.");
+  }
+
+  const existingSources = readSources_();
+  const match = existingSources.find(
+    (s) => s.id.toLowerCase() === key || s.name.toLowerCase() === key
+  );
+  if (!match) {
+    throw new Error("Source not found.");
+  }
+
+  sheet.deleteRow(match.rowNumber);
+  invalidateDataCaches_();
+  return getHomeDashboardData(true).sources;
+}
