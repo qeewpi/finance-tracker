@@ -6,10 +6,10 @@ const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 14;
+const HTML_CACHE_VERSION = 15;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v4";
+const CACHE_KEY_HOME = "home_data_v5";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v1";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -268,18 +268,29 @@ function getHomeDashboardData(forceRefresh) {
 
   const transactions = parseTransactionsFromRows_(dataRows, FIRST_DATA_ROW, fmt);
   const sources = computeSourcesWithBalances_(readSources_(), transactions);
+  const availableCash = sources
+    .filter((source) => source.type === "Spendable")
+    .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
+  const savings = sources
+    .filter((source) => source.type === "Savings")
+    .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
+  const expected = Number(summaryVals[7]) || 0;
+  const unpaid = Math.abs(Number(summaryVals[9]) || 0);
+  const includeSavings = Boolean(toggleRow[10]);
+  const projectedMonthEnd =
+    (includeSavings ? availableCash + savings : availableCash) + expected - unpaid;
 
   const now = new Date();
   const result = {
     monthLabel: fmt.formatMonthYear(now),
     todayIso: fmt.formatRowDate(now).iso,
     kpis: {
-      availableCash: Number(summaryVals[0]) || 0,
-      savings: Number(summaryVals[2]) || 0,
-      expected: Number(summaryVals[7]) || 0,
-      unpaid: Math.abs(Number(summaryVals[9]) || 0),
-      projectedMonthEnd: Number(summaryVals[10]) || 0,
-      includeSavings: Boolean(toggleRow[10]),
+      availableCash: availableCash,
+      savings: savings,
+      expected: expected,
+      unpaid: unpaid,
+      projectedMonthEnd: projectedMonthEnd,
+      includeSavings: includeSavings,
     },
     balances: [],
     sources: sources,
@@ -311,12 +322,12 @@ function setIncludeSavings(includeSavings) {
     const flag = Boolean(includeSavings);
     sheet.getRange("K6").setValue(flag);
     SpreadsheetApp.flush();
-    const projectedMonthEnd = Number(sheet.getRange("K5").getValue()) || 0;
     invalidateDataCaches_();
+    const updated = getHomeDashboardData(true);
 
     return {
       includeSavings: flag,
-      projectedMonthEnd: projectedMonthEnd,
+      projectedMonthEnd: updated.kpis.projectedMonthEnd,
     };
   } finally {
     lock.releaseLock();
