@@ -6,10 +6,10 @@ const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 7;
+const HTML_CACHE_VERSION = 8;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v3";
+const CACHE_KEY_HOME = "home_data_v4";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v1";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -84,6 +84,52 @@ function onOpen() {
     .addSeparator()
     .addItem("📅 Sort Table by Date (A → Z)", "sortExpensesByDate")
     .addToUi();
+}
+
+function onEdit(e) {
+  if (!e || !e.range) return;
+  const range = e.range;
+  const sheet = range.getSheet();
+  const row = range.getRow();
+  const column = range.getColumn();
+
+  if (sheet.getName() === SHEET_EXPENSES && row >= FIRST_DATA_ROW && column <= 11) {
+    ensureActivityTimestampColumn_(sheet);
+    const statusWasEdited = column <= 7 && column + range.getNumColumns() - 1 >= 7;
+    if (statusWasEdited) {
+      const lastEditedRow = row + range.getNumRows() - 1;
+      const timestamps = Array.from({ length: lastEditedRow - row + 1 }, () => [new Date()]);
+      sheet.getRange(row, 12, timestamps.length, 1).setValues(timestamps);
+    }
+    invalidateDataCaches_();
+    return;
+  }
+
+  if (sheet.getName() === SHEET_SOURCES && row >= SOURCES_FIRST_ROW && column <= 4) {
+    ensureSourceReconcileColumn_(sheet);
+    if (column <= 3 && column + range.getNumColumns() - 1 >= 3) {
+      const lastEditedRow = row + range.getNumRows() - 1;
+      const timestamps = Array.from({ length: lastEditedRow - row + 1 }, () => [new Date()]);
+      sheet.getRange(row, 6, timestamps.length, 1).setValues(timestamps);
+    }
+    invalidateDataCaches_();
+  }
+}
+
+function ensureActivityTimestampColumn_(sheet) {
+  if (!sheet.getRange(HEADER_ROW, 12).getValue()) {
+    sheet.getRange(HEADER_ROW, 12).setValue("Activity Updated At");
+    sheet.getRange(FIRST_DATA_ROW, 12, sheet.getMaxRows() - HEADER_ROW, 1)
+      .setNumberFormat("yyyy-mm-dd hh:mm:ss");
+  }
+}
+
+function ensureSourceReconcileColumn_(sheet) {
+  if (!sheet.getRange(4, 6).getValue()) {
+    sheet.getRange(4, 6).setValue("balanceAsOf");
+    sheet.getRange(SOURCES_FIRST_ROW, 6, sheet.getMaxRows() - SOURCES_FIRST_ROW + 1, 1)
+      .setNumberFormat("yyyy-mm-dd hh:mm:ss");
+  }
 }
 
 function openHomeSidebar() {
@@ -190,6 +236,7 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
       amount: amount,
       cashBalance: Number(row[8]) || 0,
       notes: String(row[10] || "").trim(),
+      activityAt: parseSheetTimestamp_(row[11]),
     });
   }
 
@@ -214,13 +261,13 @@ function getHomeDashboardData(forceRefresh) {
   const sheet = readExpenseSheet_();
   const fmt = createBatchDateFormatter_(getTimeZone_());
   const lastRow = Math.max(sheet.getLastRow(), FIRST_DATA_ROW);
-  const allValues = sheet.getRange(5, 1, lastRow - 4, 11).getValues();
+  const allValues = sheet.getRange(5, 1, lastRow - 4, 12).getValues();
   const summaryVals = allValues[0] || [];
   const toggleRow = allValues[1] || [];
   const dataRows = allValues.slice(FIRST_DATA_ROW - 5);
 
   const transactions = parseTransactionsFromRows_(dataRows, FIRST_DATA_ROW, fmt);
-  const sources = computeSourcesWithBalances_(readSources_());
+  const sources = computeSourcesWithBalances_(readSources_(), transactions);
 
   const now = new Date();
   const result = {
@@ -281,10 +328,12 @@ function markTransactionPaid(rowNumber) {
   lock.waitLock(10000);
   try {
     const sheet = readExpenseSheet_();
+    ensureActivityTimestampColumn_(sheet);
     const row = Number(rowNumber);
     if (row < FIRST_DATA_ROW) throw new Error("Invalid row");
 
     sheet.getRange(row, 7).setValue("Paid");
+    sheet.getRange(row, 12).setValue(new Date());
     invalidateDataCaches_();
     return { success: true, row: row };
   } finally {
@@ -495,7 +544,7 @@ function findLastPopulatedRow_(sheet) {
   return lastPopulatedRow;
 }
 
-function buildEntryRowValues_(targetRow, payload) {
+function buildEntryRowValues_(targetRow, payload, activityAt) {
   const parts = String(payload.date || "").split("-");
   const entryDate =
     parts.length === 3
@@ -538,6 +587,7 @@ function buildEntryRowValues_(targetRow, payload) {
       runningCashFormula,
       runningTotalFormula,
       notes,
+      activityAt === undefined ? new Date() : activityAt,
     ],
   };
 }
@@ -566,6 +616,7 @@ function addExpenseEntry(payload) {
 
   try {
     const sheet = readExpenseSheet_();
+    ensureActivityTimestampColumn_(sheet);
     const lastPopulatedRow = findLastPopulatedRow_(sheet);
     const targetRow = lastPopulatedRow + 1;
     const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
@@ -574,8 +625,8 @@ function addExpenseEntry(payload) {
       sheet.insertRowAfter(lastPopulatedRow);
     }
 
-    const sourceRange = sheet.getRange(templateRow, 1, 1, 11);
-    const targetRange = sheet.getRange(targetRow, 1, 1, 11);
+    const sourceRange = sheet.getRange(templateRow, 1, 1, 12);
+    const targetRange = sheet.getRange(targetRow, 1, 1, 12);
     sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
 
     const built = buildEntryRowValues_(targetRow, payload);
@@ -612,8 +663,13 @@ function updateExpenseEntry(payload) {
     }
 
     const sheet = readExpenseSheet_();
-    const built = buildEntryRowValues_(row, payload);
-    sheet.getRange(row, 1, 1, 11).setValues([built.rowValues]);
+    ensureActivityTimestampColumn_(sheet);
+    const previousStatus = String(sheet.getRange(row, 7).getValue() || "");
+    const previousActivityAt = sheet.getRange(row, 12).getValue();
+    const nextStatus = String(payload.status || "Paid");
+    const activityAt = previousStatus !== nextStatus ? new Date() : previousActivityAt;
+    const built = buildEntryRowValues_(row, payload, activityAt);
+    sheet.getRange(row, 1, 1, 12).setValues([built.rowValues]);
     SpreadsheetApp.flush();
 
     if (payload.autoSort) {
@@ -651,6 +707,7 @@ function deleteExpenseEntry(rowNumber) {
     if (row === FIRST_DATA_ROW && lastPopulatedRow <= FIRST_DATA_ROW) {
       sheet.getRange(row, 1, 1, 8).clearContent();
       sheet.getRange(row, 11).clearContent();
+      sheet.getRange(row, 12).clearContent();
     } else {
       sheet.deleteRow(row);
       const newLast = findLastPopulatedRow_(sheet);
@@ -678,15 +735,10 @@ function deleteExpenseEntry(rowNumber) {
 
 function sortExpensesByDate(existingSheet) {
   const sheet = existingSheet || readExpenseSheet_();
-  const filter = sheet.getFilter();
-  if (filter) {
-    filter.sort(1, true);
-  } else {
-    const lastRow = Math.max(sheet.getLastRow(), 50);
-    sheet
-      .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 11)
-      .sort({ column: 1, ascending: true });
-  }
+  const lastRow = Math.max(sheet.getLastRow(), 50);
+  sheet
+    .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 12)
+    .sort({ column: 1, ascending: true });
   invalidateDataCaches_();
 }
 
@@ -697,7 +749,7 @@ function readSources_() {
   if (lastRow < SOURCES_FIRST_ROW) return [];
 
   const rows = sheet
-    .getRange(SOURCES_FIRST_ROW, 1, lastRow - SOURCES_FIRST_ROW + 1, 5)
+    .getRange(SOURCES_FIRST_ROW, 1, lastRow - SOURCES_FIRST_ROW + 1, 6)
     .getValues();
   const sources = [];
 
@@ -722,19 +774,52 @@ function readSources_() {
       currentBalance: currentBalance,
       type: type,
       updatedAt: row[4] ? String(row[4]) : "",
+      balanceAsOf: parseSheetTimestamp_(row[5]),
     });
   }
   return sources;
 }
 
-function computeSourcesWithBalances_(sources) {
+function parseSheetTimestamp_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) return value.getTime();
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.round((value - 25569) * 86400000);
+  }
+  if (value == null || value === "") return 0;
+  const parsed = Date.parse(String(value));
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function transactionBalanceDelta_(tx) {
+  const status = String(tx.status || "").trim();
+  if (status !== "Paid" && status !== "On Hand") return 0;
+  const type = String(tx.type || "Expense").trim();
+  if (type === "Starting Cash" || /^current balance\s*[—-]/i.test(tx.description || "")) return 0;
+  const amount = Math.abs(Number(tx.amount) || 0);
+  return type === "Expense" ? -amount : amount;
+}
+
+function computeSourcesWithBalances_(sources, transactions) {
+  const allTransactions = transactions || [];
   return sources.map((src) => {
+    const matching = allTransactions.filter((tx) => tx.account === src.name);
+    const isReconciled = src.balanceAsOf > 0;
+    const afterReconcile = isReconciled
+      ? matching.filter((tx) => tx.activityAt > src.balanceAsOf)
+      : matching;
+    const adjustment = afterReconcile.reduce((sum, tx) => sum + transactionBalanceDelta_(tx), 0);
+    const reconcileLabel = isReconciled
+      ? "Reconciled " + Utilities.formatDate(new Date(src.balanceAsOf), getTimeZone_(), "MMM d, yyyy, h:mm a")
+      : "Estimate · not reconciled";
     return {
       id: src.id,
       name: src.name,
-      currentBalance: src.currentBalance,
+      currentBalance: src.currentBalance + adjustment,
       type: src.type,
       updatedAt: src.updatedAt,
+      balanceAsOf: src.balanceAsOf || 0,
+      balanceStatus: reconcileLabel,
+      loggedActivityCount: isReconciled ? afterReconcile.length : 0,
     };
   });
 }
@@ -744,6 +829,12 @@ function getSources() {
 }
 
 function upsertSource(payload) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+  }
+
+  try {
   const sheet = getWorkbook_().getSheetByName(SHEET_SOURCES);
   if (!sheet) {
     throw new Error('Sheet "' + SHEET_SOURCES + '" not found.');
@@ -766,18 +857,24 @@ function upsertSource(payload) {
   const currentBalance = Number.isFinite(desiredCurrent)
     ? desiredCurrent
     : match ? match.currentBalance : 0;
+  const balanceAsOf = new Date();
   const nowStr = Utilities.formatDate(new Date(), getTimeZone_(), "yyyy-MM-dd HH:mm:ss");
   const id = (match && match.id) || targetId || "src_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
 
+  ensureSourceReconcileColumn_(sheet);
+  ensureActivityTimestampColumn_(readExpenseSheet_());
   if (match) {
-    sheet.getRange(match.rowNumber, 1, 1, 5).setValues([[id, name, currentBalance, type, nowStr]]);
+    sheet.getRange(match.rowNumber, 1, 1, 6).setValues([[id, name, currentBalance, type, nowStr, balanceAsOf]]);
   } else {
     const nextRow = Math.max(sheet.getLastRow() + 1, SOURCES_FIRST_ROW);
-    sheet.getRange(nextRow, 1, 1, 5).setValues([[id, name, currentBalance, type, nowStr]]);
+    sheet.getRange(nextRow, 1, 1, 6).setValues([[id, name, currentBalance, type, nowStr, balanceAsOf]]);
   }
 
   invalidateDataCaches_();
   return getHomeDashboardData(true).sources;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function deleteSource(idOrName) {

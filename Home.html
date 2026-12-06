@@ -479,6 +479,18 @@
         letter-spacing: -0.02em;
         color: var(--ink);
       }
+      .source-balance-meta {
+        margin-top: 3px;
+        color: var(--ink-muted);
+        font-size: 11px;
+        line-height: 1.3;
+      }
+      .field-hint {
+        margin-top: 6px;
+        color: var(--ink-muted);
+        font-size: 12px;
+        line-height: 1.4;
+      }
       .source-modal-backdrop {
         position: fixed;
         inset: 0;
@@ -697,6 +709,7 @@
             <span class="amount-prefix">&#8369;</span>
             <input class="amount-input" type="number" id="editSourceBalance" step="0.01" min="0" inputmode="decimal" placeholder="0.00" />
           </div>
+          <div class="field-hint" id="sourceBalanceHelp">Saving sets this balance as your reconciliation point. Only transactions logged afterward will change it.</div>
         </div>
         <div class="field">
           <label class="field-label" for="editSourceTypeTrigger">Type</label>
@@ -951,7 +964,7 @@
 
         async load(forceRefresh = false) {
           if (!forceRefresh) {
-            const cached = HomeCache.get("home_data_v3");
+            const cached = HomeCache.get("home_data_v4");
             if (cached && cached.data && cached.data.kpis && Date.now() - (cached.ts || 0) < 60000) {
               this.applyDashboardData(cached.data);
               HomeUI.setLoading(false);
@@ -963,7 +976,7 @@
           HomeUI.setLoading(true, "Loading expenses...");
           try {
             const res = await HomeRPC.run("getHomeDashboardData", forceRefresh);
-            HomeCache.set("home_data_v3", { ts: Date.now(), data: res });
+            HomeCache.set("home_data_v4", { ts: Date.now(), data: res });
             this.applyDashboardData(res);
             this.prefetchNewEntry();
           } catch (err) {
@@ -1272,6 +1285,7 @@
                 <span class="${badgeClass}">${src.type}</span>
               </div>
               <div class="source-balance">₱${bal}</div>
+              <div class="source-balance-meta">${HomeUI.escapeHtml(src.balanceStatus || "")}</div>
             `;
             card.addEventListener("click", () => {
               if (Math.abs(card.offsetLeft - grid.scrollLeft) > 40) {
@@ -1363,6 +1377,9 @@
           HomeUI.el("editSourceId").value = isNew ? "" : (src.id || "");
           HomeUI.el("editSourceName").value = isNew ? "" : (src.name || "");
           HomeUI.el("editSourceBalance").value = isNew ? "0.00" : Number(src.currentBalance || 0).toFixed(2);
+          HomeUI.el("sourceBalanceHelp").textContent = isNew
+            ? "Saving sets this as the starting balance. Only transactions logged afterward will change it."
+            : "Saving reconciles this balance now. Only transactions logged afterward will change it.";
           HomeUI.el("editSourceType").value = !isNew && src.type === "Savings" ? "Savings" : "Spendable";
           HomeUI.el("deleteSourceBtn").style.display = isNew ? "none" : "inline-flex";
           window.scrollTo(0, 0);
@@ -1505,7 +1522,7 @@
             await HomeRPC.run("markTransactionPaid", row);
             HomeUI.toast("Marked as Paid");
             this.state.allTransactions = null;
-            HomeCache.remove("home_data_v3");
+            HomeCache.remove("home_data_v4");
             await this.load(true);
           } catch (err) {
             HomeUI.toast(err.message || "Failed to update", true);
@@ -1522,7 +1539,7 @@
           );
           HomeUI.el("refreshBtn").addEventListener("click", () => {
             this.state.allTransactions = null;
-            HomeCache.remove("home_data_v3");
+            HomeCache.remove("home_data_v4");
             this.load(true);
           });
           HomeUI.el("backToHomeBtn").addEventListener("click", () => {
@@ -1557,7 +1574,7 @@
               const result = await HomeRPC.run("setIncludeSavings", nextValue);
               this.state.data.kpis.includeSavings = result.includeSavings;
               this.state.data.kpis.projectedMonthEnd = result.projectedMonthEnd;
-              HomeCache.set("home_data_v3", { ts: Date.now(), data: this.state.data });
+              HomeCache.set("home_data_v4", { ts: Date.now(), data: this.state.data });
               const sign = result.projectedMonthEnd < 0 ? "-" : "";
               HomeUI.el("kpiProjected").textContent =
                 `${sign}₱${HomeUI.formatPeso(result.projectedMonthEnd)}`;
