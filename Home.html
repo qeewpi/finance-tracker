@@ -399,6 +399,16 @@
         min-width: 0;
         width: 100%;
       }
+      .sources-grid.all-sources {
+        flex-direction: column;
+        overflow: visible;
+        scroll-snap-type: none;
+        padding-bottom: 0;
+      }
+      .sources-grid.all-sources .source-card {
+        flex: 1 1 auto;
+        width: 100%;
+      }
       .sources-grid::-webkit-scrollbar {
         display: none;
       }
@@ -1313,6 +1323,8 @@
           HomeUI.el("sourceDetailDock").style.display = "none";
           HomeUI.el("bottomDock").style.display = "flex";
           HomeUI.el("sourcesCard").classList.add("open");
+          HomeUI.el("sourcesGrid").classList.add("all-sources");
+          HomeUI.el("sourcesDots").style.display = "none";
           HomeUI.el("seeAllSourcesBtn").style.display = "none";
           HomeUI.el("addSourceBtn").style.display = "inline-flex";
           HomeUI.el("newEntryLink").style.display = "none";
@@ -1431,6 +1443,8 @@
           HomeUI.el("sourceDetailDock").style.display = "none";
           HomeUI.el("bottomDock").style.display = "flex";
           HomeUI.el("sourcesCard").classList.add("open");
+          HomeUI.el("sourcesGrid").classList.remove("all-sources");
+          HomeUI.el("sourcesDots").style.display = "flex";
           HomeUI.el("todayCard").style.display = "flex";
           HomeUI.el("activityCard").style.display = "flex";
           HomeUI.el("seeAllSourcesBtn").style.display = "inline-flex";
