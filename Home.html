@@ -1128,6 +1128,9 @@
           }
 
           const filtered = source.filter((tx) => {
+            if (this.state.view === "home" && tx.dateIso && tx.dateIso > this.getTodayIso()) {
+              return false;
+            }
             if (selectedFilters.length && !selectedFilters.some((filter) =>
               filter === "Unpaid" ? tx.status === "Unpaid" : tx.type === filter
             )) return false;
