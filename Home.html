@@ -135,6 +135,7 @@
       .category-filter.expense:has(input:checked) { background: var(--red-tint); color: var(--red-press); }
       .category-filter.income:has(input:checked) { background: #e9f7ee; color: #146c2e; }
       .category-filter.savings:has(input:checked) { background: #eeeafd; color: #5b45a5; }
+      .category-filter.future:has(input:checked) { background: var(--ink); color: #ffffff; }
 
       /* Recent activity rows */
       .tx-list {
@@ -760,6 +761,9 @@
         <label class="chip-tab category-filter expense"><input type="checkbox" data-type-filter="Expense" />Expenses</label>
         <label class="chip-tab category-filter income"><input type="checkbox" data-type-filter="Income" />Income</label>
         <label class="chip-tab category-filter savings"><input type="checkbox" data-type-filter="Savings" />Savings</label>
+        <label class="chip-tab category-filter future" id="futureDateFilterWrap" style="display:none;" title="Hide transactions dated after today">
+          <input type="checkbox" id="hideFutureDatesToggle" aria-label="Hide future-dated transactions" />Hide future dates
+        </label>
       </div>
 
       <div class="tx-list" id="txList"></div>
@@ -912,6 +916,7 @@
         state: {
           data: { monthLabel: "", kpis: {}, balances: [], transactions: [] },
           selectedFilters: [],
+          hideFutureDates: false,
           query: "",
           view: "home",
           allTransactions: null,
@@ -1131,6 +1136,9 @@
             if (this.state.view === "home" && tx.dateIso && tx.dateIso > this.getTodayIso()) {
               return false;
             }
+            if (this.state.view === "all" && this.state.hideFutureDates && tx.dateIso && tx.dateIso > this.getTodayIso()) {
+              return false;
+            }
             if (selectedFilters.length && !selectedFilters.some((filter) =>
               filter === "Unpaid" ? tx.status === "Unpaid" : tx.type === filter
             )) return false;
@@ -1164,6 +1172,8 @@
           HomeUI.el("filterStrip").querySelectorAll("[data-type-filter]").forEach((input) => {
             input.checked = this.state.selectedFilters.includes(input.dataset.typeFilter);
           });
+          HomeUI.el("hideFutureDatesToggle").checked = this.state.hideFutureDates;
+          HomeUI.el("futureDateFilterWrap").style.display = this.state.view === "all" ? "inline-flex" : "none";
           HomeUI.el("categoryPills").querySelectorAll(".category-pill").forEach((pill) => {
             pill.classList.toggle("active", this.state.selectedFilters.includes(pill.dataset.category));
           });
@@ -1635,6 +1645,10 @@
               if (this.state.view === "home" && this.state.selectedFilters.length && !(await this.ensureAllTransactions())) return;
               this.renderTransactions();
             });
+          });
+          HomeUI.el("hideFutureDatesToggle").addEventListener("change", (event) => {
+            this.state.hideFutureDates = event.target.checked;
+            this.renderTransactions();
           });
         },
       };

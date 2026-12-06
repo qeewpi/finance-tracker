@@ -100,9 +100,9 @@
 
       prefetchHome() {
         setTimeout(() => {
-          if (!AppCache.get("page_html_home_v10")) {
+          if (!AppCache.get("page_html_home_v11")) {
             RPC.run("getPageHtml", "home")
-              .then((html) => AppCache.set("page_html_home_v10", html))
+              .then((html) => AppCache.set("page_html_home_v11", html))
               .catch(() => {});
           }
         }, 120);
@@ -445,7 +445,7 @@
 
       async goHome() {
         AppCache.remove("editing_transaction_v1");
-        const cachedHtml = AppCache.get("page_html_home_v10");
+        const cachedHtml = AppCache.get("page_html_home_v11");
         if (cachedHtml) {
           document.open();
           document.write(cachedHtml);
@@ -455,7 +455,7 @@
         UI.setLoading(true, "Loading expenses...");
         try {
           const html = await RPC.run("getPageHtml", "home");
-          AppCache.set("page_html_home_v10", html);
+          AppCache.set("page_html_home_v11", html);
           document.open();
           document.write(html);
           document.close();
