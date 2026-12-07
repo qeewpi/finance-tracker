@@ -484,9 +484,14 @@
         color: var(--ink-2);
       }
       .source-balance {
-        font: 700 17px/1.2 var(--font);
+        font: 700 24px/1.05 var(--font);
+        letter-spacing: -0.055em;
         font-variant-numeric: tabular-nums;
         color: var(--ink);
+      }
+      .source-balance .cents {
+        font-size: 15px;
+        color: var(--ink-2);
       }
       .source-modal-backdrop {
         position: fixed;
@@ -1290,6 +1295,7 @@
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             });
+            const [balWhole, balCents] = bal.split(".");
             const t = getSourceTheme(src.name);
             const letter = (src.name || "?").charAt(0).toUpperCase();
             card.style.background = t.cardBg;
@@ -1301,7 +1307,7 @@
                 </div>
                 <span class="${badgeClass}">${src.type}</span>
               </div>
-              <div class="source-balance">₱${bal}</div>
+              <div class="source-balance">₱${balWhole}<span class="cents">.${balCents}</span></div>
             `;
             card.addEventListener("click", () => {
               if (Math.abs(card.offsetLeft - grid.scrollLeft) > 40) {
