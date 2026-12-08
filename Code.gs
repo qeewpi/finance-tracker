@@ -658,7 +658,7 @@ function addExpenseEntry(payload) {
     syncSummaryFormulas_(sheet, targetRow);
 
     if (payload.autoSort) {
-      sortExpensesByDate(sheet);
+      sortExpensesByDate(sheet, targetRow);
     } else {
       invalidateDataCaches_();
     }
@@ -688,16 +688,15 @@ function updateExpenseEntry(payload) {
 
     const sheet = readExpenseSheet_();
     ensureActivityTimestampColumn_(sheet);
-    const previousStatus = String(sheet.getRange(row, 7).getValue() || "");
-    const previousActivityAt = sheet.getRange(row, 12).getValue();
+    const previousRow = sheet.getRange(row, 1, 1, 12).getValues()[0];
+    const previousStatus = String(previousRow[6] || "");
+    const previousActivityAt = previousRow[11];
     const nextStatus = String(payload.status || "Paid");
     const activityAt = previousStatus !== nextStatus ? new Date() : previousActivityAt;
     const built = buildEntryRowValues_(row, payload, activityAt);
     sheet.getRange(row, 1, 1, 12).setValues([built.rowValues]);
-    SpreadsheetApp.flush();
-
     if (payload.autoSort) {
-      sortExpensesByDate(sheet);
+      sortExpensesByDate(sheet, findLastPopulatedRow_(sheet));
     } else {
       invalidateDataCaches_();
     }
@@ -757,12 +756,17 @@ function deleteExpenseEntry(rowNumber) {
   }
 }
 
-function sortExpensesByDate(existingSheet) {
+function sortExpensesByDate(existingSheet, lastPopulatedRow) {
   const sheet = existingSheet || readExpenseSheet_();
-  const lastRow = Math.max(sheet.getLastRow(), 50);
-  sheet
-    .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 12)
-    .sort({ column: 1, ascending: true });
+  const lastRow = Math.max(
+    Number(lastPopulatedRow) || findLastPopulatedRow_(sheet),
+    FIRST_DATA_ROW,
+  );
+  if (lastRow > FIRST_DATA_ROW) {
+    sheet
+      .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 12)
+      .sort({ column: 1, ascending: true });
+  }
   invalidateDataCaches_();
 }
 
