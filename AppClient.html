@@ -100,9 +100,9 @@
 
       prefetchHome() {
         setTimeout(() => {
-          if (!AppCache.get("page_html_home_v26")) {
+          if (!AppCache.get("page_html_home_v27")) {
             RPC.run("getPageHtml", "home")
-              .then((html) => AppCache.set("page_html_home_v26", html))
+              .then((html) => AppCache.set("page_html_home_v27", html))
               .catch(() => {});
           }
         }, 120);
@@ -378,7 +378,11 @@
             isEditing ? "updateExpenseEntry" : "addExpenseEntry",
             payload,
           );
-          AppCache.remove("home_data_v5");
+          const cachedHome = AppCache.get("home_data_v5");
+          if (cachedHome && cachedHome.data) {
+            cachedHome.ts = 0;
+            AppCache.set("home_data_v5", cachedHome);
+          }
           this.updateLocalBootstrapCache(payload);
           if (isEditing) {
             AppCache.remove("editing_transaction_v1");
@@ -433,7 +437,11 @@
         UI.setLoading(true, "Deleting...");
         try {
           await RPC.run("deleteExpenseEntry", this.state.editingRow);
-          AppCache.remove("home_data_v5");
+          const cachedHome = AppCache.get("home_data_v5");
+          if (cachedHome && cachedHome.data) {
+            cachedHome.ts = 0;
+            AppCache.set("home_data_v5", cachedHome);
+          }
           AppCache.remove("editing_transaction_v1");
           UI.toast(`Deleted "${desc}"`);
           await this.goHome();
@@ -445,7 +453,7 @@
 
       async goHome() {
         AppCache.remove("editing_transaction_v1");
-        const cachedHtml = AppCache.get("page_html_home_v26");
+        const cachedHtml = AppCache.get("page_html_home_v27");
         if (cachedHtml) {
           document.open();
           document.write(cachedHtml);
@@ -455,7 +463,7 @@
         UI.setLoading(true, "Loading expenses...");
         try {
           const html = await RPC.run("getPageHtml", "home");
-          AppCache.set("page_html_home_v26", html);
+          AppCache.set("page_html_home_v27", html);
           document.open();
           document.write(html);
           document.close();

@@ -936,6 +936,7 @@
           view: "home",
           allTransactions: null,
           allTransactionsPromise: null,
+          dashboardRefreshPromise: null,
           prefetchedFormHtml: null,
           prefetchStarted: false,
           sourceTypeSelect: null,
@@ -953,11 +954,11 @@
           if (this.state.prefetchStarted) return;
           this.state.prefetchStarted = true;
           setTimeout(() => {
-            if (!this.state.prefetchedFormHtml && !HomeCache.get("page_html_form_v4")) {
+            if (!this.state.prefetchedFormHtml && !HomeCache.get("page_html_form_v5")) {
               HomeRPC.run("getPageHtml", "form")
                 .then((html) => {
                   this.state.prefetchedFormHtml = html;
-                  HomeCache.set("page_html_form_v4", html);
+                  HomeCache.set("page_html_form_v5", html);
                 })
                 .catch(() => {});
             }
@@ -970,27 +971,33 @@
         },
 
         async load(forceRefresh = false) {
-          if (!forceRefresh) {
-            const cached = HomeCache.get("home_data_v5");
-            if (cached && cached.data && cached.data.kpis && Date.now() - (cached.ts || 0) < 60000) {
-              this.applyDashboardData(cached.data);
-              HomeUI.setLoading(false);
-              this.prefetchNewEntry();
-              return;
-            }
+          const cached = HomeCache.get("home_data_v5");
+          const hasCachedData = Boolean(cached && cached.data && cached.data.kpis);
+          const cacheAge = hasCachedData ? Date.now() - (cached.ts || 0) : Infinity;
+
+          if (hasCachedData) {
+            this.applyDashboardData(cached.data);
+            HomeUI.setLoading(false);
+            this.prefetchNewEntry();
+            if (!forceRefresh && cacheAge < 60000) return;
           }
 
-          HomeUI.setLoading(true, "Loading expenses...");
-          try {
-            const res = await HomeRPC.run("getHomeDashboardData", forceRefresh);
-            HomeCache.set("home_data_v5", { ts: Date.now(), data: res });
-            this.applyDashboardData(res);
-            this.prefetchNewEntry();
-          } catch (err) {
-            HomeUI.toast("Error: " + err.message, true);
-          } finally {
-            HomeUI.setLoading(false);
-          }
+          if (this.state.dashboardRefreshPromise) return this.state.dashboardRefreshPromise;
+          if (!hasCachedData) HomeUI.setLoading(true, "Loading expenses...");
+          this.state.dashboardRefreshPromise = HomeRPC.run("getHomeDashboardData", forceRefresh)
+            .then((res) => {
+              HomeCache.set("home_data_v5", { ts: Date.now(), data: res });
+              this.applyDashboardData(res);
+              this.prefetchNewEntry();
+            })
+            .catch((err) => {
+              if (!hasCachedData) HomeUI.toast("Error: " + err.message, true);
+            })
+            .finally(() => {
+              this.state.dashboardRefreshPromise = null;
+              HomeUI.setLoading(false);
+            });
+          return this.state.dashboardRefreshPromise;
         },
 
         renderTotalBalance() {
@@ -1504,7 +1511,7 @@
         },
 
         async openExpenseForm() {
-          const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form_v4");
+          const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form_v5");
           if (cachedHtml) {
             document.open();
             document.write(cachedHtml);
@@ -1514,7 +1521,7 @@
           HomeUI.setLoading(true, "Opening form...");
           try {
             const html = await HomeRPC.run("getPageHtml", "form");
-            HomeCache.set("page_html_form_v4", html);
+            HomeCache.set("page_html_form_v5", html);
             document.open();
             document.write(html);
             document.close();
