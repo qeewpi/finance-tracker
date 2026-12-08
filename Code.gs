@@ -10,7 +10,7 @@ const HTML_CACHE_VERSION = 27;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
-const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v1";
+const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -27,7 +27,7 @@ function normalizeCategory_(value) {
   const category = String(value || "").trim();
   const key = category.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
   if (["food", "food and drink", "food and drinks", "food and dining", "food dining", "dining", "drinks"].includes(key)) return "Food & Drinks";
-  if (["household supplies", "household supply", "laundry", "overseas china"].includes(key) || /^(洗衣粉|洗衣液|柔顺剂|洗洁精|抽纸|面巾纸)/.test(category)) return "Household Items";
+  if (["household supplies", "household supply", "household and personal care", "laundry", "overseas china"].includes(key) || /^(洗衣粉|洗衣液|柔顺剂|洗洁精|抽纸|面巾纸)/.test(category)) return "Household Items";
   if (["beauty and personal care", "beauty personal care"].includes(key) || /^洗发水/.test(category)) return "Personal Care";
   if (["utilities", "bills", "bill and utilities"].includes(key)) return "Bills & Utilities";
   if (["pet care and supplies", "pet care", "pet supplies", "pets", "pets and cats", "cats"].includes(key)) return "Cats";
