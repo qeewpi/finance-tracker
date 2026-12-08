@@ -23,6 +23,19 @@ const MONTH_SHORT = [
 let cachedWorkbook_ = null;
 let cachedTz_ = null;
 
+function normalizeCategory_(value) {
+  const category = String(value || "").trim();
+  const key = category.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
+  if (["food", "food and drink", "food and drinks", "food and dining", "food dining", "dining", "drinks"].includes(key)) return "Food & Drinks";
+  if (["household supplies", "household supply", "laundry", "overseas china"].includes(key) || /^(洗衣粉|洗衣液|柔顺剂|洗洁精|抽纸|面巾纸)/.test(category)) return "Household Items";
+  if (["beauty and personal care", "beauty personal care"].includes(key) || /^洗发水/.test(category)) return "Personal Care";
+  if (["utilities", "bills", "bill and utilities"].includes(key)) return "Bills & Utilities";
+  if (["pet care and supplies", "pet care", "pet supplies", "pets", "pets and cats", "cats"].includes(key)) return "Cats";
+  if (["salary", "13th month pay"].includes(key)) return "Salary / Income";
+  if (key === "money transfer") return "Personal Transfer";
+  return category;
+}
+
 function getWorkbook_() {
   if (!cachedWorkbook_) {
     cachedWorkbook_ =
@@ -228,7 +241,7 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
       description: description || "(Untitled)",
       account: account,
       source: account,
-      category: String(row[3] || "").trim(),
+      category: normalizeCategory_(row[3]),
       storePlatform: storePlatform,
       seller: storePlatform,
       type: String(row[5] || "").trim() || "Expense",
@@ -379,7 +392,7 @@ function getAppBootstrapData(forceRefresh) {
     "Food & Drinks",
     "Bills & Utilities",
     "Loan / BNPL",
-    "Pets & Cats",
+    "Cats",
     "Transport",
     "Personal Care",
     "Salary / Income",
@@ -401,7 +414,7 @@ function getAppBootstrapData(forceRefresh) {
         const row = catValues[i];
         const name = String(row[0] || "").trim();
         if (!name) continue;
-        const cat = String(row[1] || "").trim();
+        const cat = normalizeCategory_(row[1]);
         const platform = String(row[4] || "").trim();
         if (cat) categorySet.add(cat);
         if (platform) storePlatformSet.add(platform.split(" - ")[0].trim());
@@ -438,7 +451,7 @@ function getAppBootstrapData(forceRefresh) {
   for (let i = 0; i < existingRows.length; i++) {
     const r = existingRows[i];
     const acct = String(r[2] || "").trim();
-    const cat = String(r[3] || "").trim();
+    const cat = normalizeCategory_(r[3]);
     const store = String(r[4] || "").trim();
     if (acct) accountSet.add(acct);
     if (cat) categorySet.add(cat);
@@ -458,7 +471,7 @@ function getAppBootstrapData(forceRefresh) {
     if (entryType !== "Expense") continue;
 
     const acct = String(r[2] || "").trim();
-    const cat = String(r[3] || "").trim();
+    const cat = normalizeCategory_(r[3]);
     const store = String(r[4] || "").trim();
     const status = String(r[6] || "").trim() || "Paid";
     const amount = Math.abs(Number(r[7]) || 0);
@@ -564,7 +577,7 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
 
   const description = String(payload.description || "").trim();
   const account = String(payload.account ?? payload.source ?? "").trim();
-  const category = String(payload.category || "").trim();
+  const category = normalizeCategory_(payload.category);
   const storePlatform = String(payload.storePlatform ?? payload.seller ?? "").trim();
   const entryType = String(payload.type || "Expense").trim();
   const entryStatus = String(payload.status || "Paid").trim();
