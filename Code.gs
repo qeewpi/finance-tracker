@@ -882,9 +882,15 @@ function upsertSource(payload) {
   const balanceAsOf = new Date();
   const nowStr = Utilities.formatDate(new Date(), getTimeZone_(), "yyyy-MM-dd HH:mm:ss");
   const id = (match && match.id) || targetId || "src_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  const savedSource = {
+    id: id,
+    name: name,
+    currentBalance: currentBalance,
+    type: type,
+    updatedAt: nowStr,
+  };
 
   ensureSourceReconcileColumn_(sheet);
-  ensureActivityTimestampColumn_(readExpenseSheet_());
   if (match) {
     sheet.getRange(match.rowNumber, 1, 1, 6).setValues([[id, name, currentBalance, type, nowStr, balanceAsOf]]);
   } else {
@@ -893,7 +899,15 @@ function upsertSource(payload) {
   }
 
   invalidateDataCaches_();
-  return getHomeDashboardData(true).sources;
+  const result = existingSources.map((source) => ({
+    id: source.id,
+    name: source.id === (match && match.id) ? name : source.name,
+    currentBalance: source.id === (match && match.id) ? currentBalance : source.currentBalance,
+    type: source.id === (match && match.id) ? type : source.type,
+    updatedAt: source.id === (match && match.id) ? nowStr : source.updatedAt,
+  }));
+  if (!match) result.push(savedSource);
+  return result;
   } finally {
     lock.releaseLock();
   }

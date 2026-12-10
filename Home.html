@@ -1454,20 +1454,75 @@
           const currentBalance = Number(HomeUI.el("editSourceBalance").value);
           const type = HomeUI.el("editSourceType").value;
           const btn = HomeUI.el("saveSourceBtn");
+          if (!name.trim() || !Number.isFinite(currentBalance)) {
+            HomeUI.toast("Enter a source name and valid balance", true);
+            return;
+          }
+
+          const previousSources = this.state.data.sources || [];
+          const previousKpis = { ...(this.state.data.kpis || {}) };
+          const editing = this.state.editingSource;
+          const existing = previousSources.find((src) =>
+            (id && src.id === id) || (editing && src.id === editing.id) ||
+            src.name.toLowerCase() === name.trim().toLowerCase()
+          );
+          const oldBalance = existing ? Number(existing.currentBalance) || 0 : 0;
+          const oldType = existing ? existing.type : type;
+          const optimisticSource = {
+            ...(existing || {}),
+            id: (existing && existing.id) || id || ("src_" + name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_")),
+            name: name.trim(), currentBalance, type,
+          };
+          const updatedSources = existing
+            ? previousSources.map((src) => src.id === existing.id ? optimisticSource : src)
+            : [...previousSources, optimisticSource];
+          const kpis = this.state.data.kpis || (this.state.data.kpis = {});
+          if (oldType === "Savings") kpis.savings = (Number(kpis.savings) || 0) - oldBalance;
+          else kpis.availableCash = (Number(kpis.availableCash) || 0) - oldBalance;
+          if (type === "Savings") kpis.savings = (Number(kpis.savings) || 0) + currentBalance;
+          else kpis.availableCash = (Number(kpis.availableCash) || 0) + currentBalance;
+          kpis.projectedMonthEnd = (kpis.includeSavings
+            ? (Number(kpis.availableCash) || 0) + (Number(kpis.savings) || 0)
+            : (Number(kpis.availableCash) || 0)) + (Number(kpis.expected) || 0) - (Number(kpis.unpaid) || 0);
+          this.state.data.sources = updatedSources;
+          this.renderSummary();
+          this.renderSources();
+          HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
+          this.closeSourceEditor();
           btn.disabled = true;
           btn.textContent = "Saving...";
+          HomeUI.toast("Saving balance...");
 
           google.script.run
             .withSuccessHandler((updatedSources) => {
               btn.disabled = false;
-              btn.textContent = "Save Source";
+              btn.textContent = "Save Changes";
               this.state.data.sources = updatedSources || [];
+              this.state.allTransactions = null;
+              this.state.data.kpis = { ...kpis };
+              this.state.data.kpis.availableCash = this.state.data.sources
+                .filter((src) => src.type !== "Savings")
+                .reduce((sum, src) => sum + (Number(src.currentBalance) || 0), 0);
+              this.state.data.kpis.savings = this.state.data.sources
+                .filter((src) => src.type === "Savings")
+                .reduce((sum, src) => sum + (Number(src.currentBalance) || 0), 0);
+              const confirmedKpis = this.state.data.kpis;
+              confirmedKpis.projectedMonthEnd = (confirmedKpis.includeSavings
+                ? (Number(confirmedKpis.availableCash) || 0) + (Number(confirmedKpis.savings) || 0)
+                : (Number(confirmedKpis.availableCash) || 0)) + (Number(confirmedKpis.expected) || 0) - (Number(confirmedKpis.unpaid) || 0);
+              this.renderSummary();
               this.renderSources();
+              HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
               this.closeSourceEditor();
             })
             .withFailureHandler((err) => {
               btn.disabled = false;
-              btn.textContent = "Save Source";
+              btn.textContent = "Save Changes";
+              this.state.data.sources = previousSources;
+              this.state.data.kpis = previousKpis;
+              this.renderSummary();
+              this.renderSources();
+              HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
               alert("Failed to save source: " + (err && err.message ? err.message : err));
             })
             .upsertSource({ id, name, currentBalance, type });
