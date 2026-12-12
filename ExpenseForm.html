@@ -229,14 +229,16 @@
           ></textarea>
         </div>
 
-        <label class="check-row" id="recurringCheckRow">
-          <input type="checkbox" id="recurringCheck" />
-          <span>Repeat monthly</span>
-        </label>
+        <div class="check-group" id="recurringGroup">
+          <label class="check-row" id="recurringCheckRow">
+            <input type="checkbox" id="recurringCheck" />
+            <span>Repeat monthly</span>
+          </label>
 
-        <div class="field-block" id="recurringUntilWrap" style="display: none">
-          <label class="field-label" for="recurringUntilInput">Repeat until</label>
-          <input class="filled-input" type="date" id="recurringUntilInput" />
+          <div class="field is-hidden" id="recurringUntilWrap">
+            <label class="field-label" for="recurringUntilInput">Repeat until</label>
+            <input class="filled-input" type="date" id="recurringUntilInput" />
+          </div>
         </div>
 
         <label class="check-row">

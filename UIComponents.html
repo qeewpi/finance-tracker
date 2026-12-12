@@ -107,6 +107,23 @@
       },
     };
 
-    window.FinanceComponents = { icons, CustomSelect };
+    const bindConditionalGroup = (checkboxId, groupId, onShow) => {
+      const checkbox = document.getElementById(checkboxId);
+      const group = document.getElementById(groupId);
+      if (!checkbox || !group) return null;
+
+      const sync = () => {
+        const visible = checkbox.checked;
+        group.classList.toggle("is-hidden", !visible);
+        if (visible && typeof onShow === "function") onShow(group, checkbox);
+      };
+
+      checkbox.addEventListener("change", sync);
+      if (checkbox.form) checkbox.form.addEventListener("reset", () => setTimeout(sync, 0));
+      sync();
+      return { sync };
+    };
+
+    window.FinanceComponents = { icons, CustomSelect, bindConditionalGroup };
   })();
 </script>

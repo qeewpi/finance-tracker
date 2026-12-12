@@ -523,7 +523,7 @@
         this.setType("Expense");
         UI.el("autoSortCheck").checked = keepSort;
         UI.el("recurringCheck").checked = false;
-        UI.el("recurringUntilWrap").style.display = "none";
+        if (this.recurringToggle) this.recurringToggle.sync();
       },
 
       bindEvents() {
@@ -537,18 +537,21 @@
           deleteBtn.addEventListener("click", () => this.deleteEntry());
         }
 
-        const recurringCheck = UI.el("recurringCheck");
-        if (recurringCheck) {
-          recurringCheck.addEventListener("change", () => {
-            const wrap = UI.el("recurringUntilWrap");
-            const untilInput = UI.el("recurringUntilInput");
-            wrap.style.display = recurringCheck.checked ? "flex" : "none";
-            if (recurringCheck.checked && !untilInput.value) {
-              const base = UI.el("dateInput").value ? new Date(UI.el("dateInput").value + "T00:00:00") : new Date();
-              base.setFullYear(base.getFullYear() + 1);
-              untilInput.value = base.toISOString().slice(0, 10);
-            }
-          });
+        if (window.FinanceComponents && window.FinanceComponents.bindConditionalGroup) {
+          this.recurringToggle = window.FinanceComponents.bindConditionalGroup(
+            "recurringCheck",
+            "recurringUntilWrap",
+            () => {
+              const untilInput = UI.el("recurringUntilInput");
+              if (untilInput && !untilInput.value) {
+                const base = UI.el("dateInput").value
+                  ? new Date(UI.el("dateInput").value + "T00:00:00")
+                  : new Date();
+                base.setFullYear(base.getFullYear() + 1);
+                untilInput.value = base.toISOString().slice(0, 10);
+              }
+            },
+          );
         }
 
         UI.el("typeSelect").addEventListener("change", (e) =>
