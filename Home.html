@@ -745,107 +745,6 @@
       </button>
     </div>
 
-    <!-- Subscriptions Drawer -->
-    <style>
-      .sub-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-      .sub-list { display: grid; gap: 8px; }
-      .sub-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-2, rgba(255,255,255,0.03)); }
-      .sub-card.paused { opacity: 0.6; }
-      .sub-info { min-width: 0; flex: 1; }
-      .sub-name-row { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; color: var(--ink); }
-      .sub-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
-      .sub-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
-      .sub-amount { font: 700 14px/1.2 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); text-align: right; }
-      .sub-badge { font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 999px; background: var(--line); color: var(--muted); }
-      .sub-badge.posted { background: rgba(34, 197, 94, 0.15); color: #16a34a; }
-      .sub-badge.paused { background: rgba(245, 158, 11, 0.15); color: #d97706; }
-      .sub-mini-btn { border: 1px solid var(--line); background: var(--surface); color: var(--ink); border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
-      .sub-mini-btn.primary { background: var(--accent, #2563eb); color: #fff; border-color: transparent; }
-      .sub-modal-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
-      .sub-modal-backdrop.open { display: flex; }
-      .sub-modal-card { width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg, 16px); padding: 16px; box-shadow: 0 18px 40px rgba(0,0,0,0.25); }
-      .sub-form-grid { display: grid; gap: 10px; margin-top: 12px; }
-      .sub-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-      .sub-field { display: grid; gap: 4px; }
-      .sub-field label { font-size: 12px; font-weight: 600; color: var(--muted); }
-      .sub-field input, .sub-field select { width: 100%; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2, var(--surface)); color: var(--ink); font: inherit; font-size: 14px; }
-      .sub-modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
-    </style>
-
-    <section class="sources-drawer" id="subscriptionsDrawer">
-      <button type="button" class="sources-drawer-header" id="subscriptionsDrawerToggle" aria-expanded="false">
-        <div>
-          <span class="section-kicker">Subscriptions</span>
-          <div class="field-label" id="subscriptionsSummaryLabel">0 active &middot; &#8369;0.00/mo</div>
-        </div>
-        <div class="sources-drawer-right">
-          <svg class="sources-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M6 9l6 6 6-6" />
-          </svg>
-        </div>
-      </button>
-      <div class="sources-drawer-body">
-        <div class="sub-toolbar">
-          <button type="button" class="sub-mini-btn primary" id="addSubscriptionBtn">+ Add Subscription</button>
-          <button type="button" class="sub-mini-btn" id="postDueSubscriptionsBtn">Post Due This Month</button>
-        </div>
-        <div class="sub-list" id="subscriptionsList"></div>
-      </div>
-    </section>
-
-    <!-- Add/Edit Subscription Modal -->
-    <div class="sub-modal-backdrop" id="subModalBackdrop" aria-hidden="true">
-      <div class="sub-modal-card" role="dialog" aria-modal="true" aria-labelledby="subModalTitle">
-        <div class="row-between">
-          <span class="section-kicker" id="subModalTitle">Add Subscription</span>
-          <button type="button" class="sub-mini-btn" id="closeSubModalBtn">Close</button>
-        </div>
-        <form id="subForm" class="sub-form-grid">
-          <input type="hidden" id="subIdInput" />
-          <div class="sub-field">
-            <label for="subNameInput">Name</label>
-            <input type="text" id="subNameInput" placeholder="e.g. Spotify, Google One" required />
-          </div>
-          <div class="sub-form-row">
-            <div class="sub-field">
-              <label for="subAmountInput">Amount (&#8369;)</label>
-              <input type="number" id="subAmountInput" step="0.01" min="0.01" placeholder="149.00" required />
-            </div>
-            <div class="sub-field">
-              <label for="subBillingDayInput">Billing Day (1-31)</label>
-              <input type="number" id="subBillingDayInput" min="1" max="31" value="1" required />
-            </div>
-          </div>
-          <div class="sub-form-row">
-            <div class="sub-field">
-              <label for="subCategoryInput">Category</label>
-              <input type="text" id="subCategoryInput" value="Bills &amp; Utilities" placeholder="Bills &amp; Utilities" />
-            </div>
-            <div class="sub-field">
-              <label for="subSourceInput">Source</label>
-              <select id="subSourceInput">
-                <option value="">(None)</option>
-              </select>
-            </div>
-          </div>
-          <div class="sub-field">
-            <label for="subNotesInput">Notes</label>
-            <input type="text" id="subNotesInput" placeholder="Optional notes (e.g. Family plan)" />
-          </div>
-          <label class="switch-wrap" for="subActiveInput">
-            <span class="switch-text">Active</span>
-            <input type="checkbox" class="switch-input" id="subActiveInput" checked />
-            <span class="switch-track" aria-hidden="true"></span>
-          </label>
-          <div class="sub-modal-actions">
-            <button type="button" class="btn-pill btn-danger" id="deleteSubBtn" style="display:none; margin-right:auto;">Delete</button>
-            <button type="button" class="btn-pill btn-tonal" id="cancelSubBtn">Cancel</button>
-            <button type="submit" class="btn-pill btn-primary" id="saveSubBtn">Save</button>
-          </div>
-        </form>
-      </div>
-    </div>
-
     <!-- Today's Transactions Card -->
     <section class="surface-card" id="todayCard">
       <div class="row-between">
@@ -1048,7 +947,6 @@
           this.state.allTransactions = res.transactions || [];
           this.renderSummary();
           this.renderSources();
-          this.renderSubscriptions();
           this.renderTransactions();
         },
 
@@ -1482,7 +1380,6 @@
           if (appTitle) appTitle.textContent = "Sources";
           HomeUI.el("monthSubtitle").textContent = "All Sources";
           this.renderSources();
-          this.renderSubscriptions();
           window.scrollTo(0, 0);
         },
 
@@ -1537,7 +1434,6 @@
               btn.textContent = "Delete";
               this.state.data.sources = updatedSources || [];
               this.renderSources();
-          this.renderSubscriptions();
               this.closeSourceEditor();
             })
             .withFailureHandler((err) => {
@@ -1591,7 +1487,6 @@
           this.state.data.sources = updatedSources;
           this.renderSummary();
           this.renderSources();
-          this.renderSubscriptions();
           HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
           this.closeSourceEditor();
           btn.disabled = true;
@@ -1617,7 +1512,6 @@
                 : (Number(confirmedKpis.availableCash) || 0)) + (Number(confirmedKpis.expected) || 0) - (Number(confirmedKpis.unpaid) || 0);
               this.renderSummary();
               this.renderSources();
-          this.renderSubscriptions();
               HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
               this.closeSourceEditor();
             })
@@ -1628,7 +1522,6 @@
               this.state.data.kpis = previousKpis;
               this.renderSummary();
               this.renderSources();
-          this.renderSubscriptions();
               HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
               alert("Failed to save source: " + (err && err.message ? err.message : err));
             })
@@ -1668,7 +1561,6 @@
           HomeUI.el("filterStrip").style.display = "flex";
           this.syncFilterControls();
           this.renderSources();
-          this.renderSubscriptions();
           this.renderTransactions();
           window.scrollTo(0, 0);
         },
@@ -1847,182 +1739,6 @@
             this.state.hideFutureDates = event.target.checked;
             this.renderTransactions();
           });
-
-          HomeUI.el("subscriptionsDrawerToggle").addEventListener("click", () => {
-            const drawer = HomeUI.el("subscriptionsDrawer");
-            const isOpen = drawer.classList.toggle("open");
-            HomeUI.el("subscriptionsDrawerToggle").setAttribute("aria-expanded", isOpen ? "true" : "false");
-          });
-          HomeUI.el("addSubscriptionBtn").addEventListener("click", () => this.openSubModal(null));
-          HomeUI.el("closeSubModalBtn").addEventListener("click", () => this.closeSubModal());
-          HomeUI.el("cancelSubBtn").addEventListener("click", () => this.closeSubModal());
-          HomeUI.el("subModalBackdrop").addEventListener("click", (e) => {
-            if (e.target === HomeUI.el("subModalBackdrop")) this.closeSubModal();
-          });
-          HomeUI.el("subForm").addEventListener("submit", (e) => {
-            e.preventDefault();
-            this.saveSubscription();
-          });
-          HomeUI.el("deleteSubBtn").addEventListener("click", () => this.deleteSubscription());
-          HomeUI.el("postDueSubscriptionsBtn").addEventListener("click", () => this.postDueSubscriptions());
-        },
-
-        currentMonthKey() {
-          const now = new Date();
-          return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0");
-        },
-
-        renderSubscriptions() {
-          const subs = (this.state.data && this.state.data.subscriptions) || [];
-          const activeSubs = subs.filter((s) => s.active);
-          const monthlyTotal = activeSubs.reduce((sum, s) => sum + (Number(s.amount) || 0), 0);
-          HomeUI.el("subscriptionsSummaryLabel").textContent =
-            activeSubs.length + " active · ₱" + monthlyTotal.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "/mo";
-
-          const list = HomeUI.el("subscriptionsList");
-          if (!subs.length) {
-            list.innerHTML = '<div class="field-label" style="padding: 8px 0;">No subscriptions yet. Add Spotify, Google One, etc.</div>';
-            return;
-          }
-
-          const monthKey = this.currentMonthKey();
-          list.innerHTML = subs
-            .map((sub) => {
-              const isPosted = sub.lastPostedMonth === monthKey;
-              const badge = !sub.active
-                ? '<span class="sub-badge paused">Paused</span>'
-                : isPosted
-                  ? '<span class="sub-badge posted">Posted</span>'
-                  : "";
-              const postBtn = sub.active && !isPosted
-                ? '<button type="button" class="sub-mini-btn" data-sub-post="' + HomeUI.esc(sub.id) + '">Post</button>'
-                : "";
-              return (
-                '<div class="sub-card ' + (sub.active ? "" : "paused") + '">' +
-                  '<div class="sub-info">' +
-                    '<div class="sub-name-row"><span>' + HomeUI.esc(sub.name) + '</span>' + badge + '</div>' +
-                    '<div class="sub-meta">Day ' + sub.billingDay +
-                      (sub.source ? " · " + HomeUI.esc(sub.source) : "") +
-                      (sub.category ? " · " + HomeUI.esc(sub.category) : "") +
-                    "</div>" +
-                  "</div>" +
-                  '<div class="sub-right">' +
-                    '<div class="sub-amount">₱' + Number(sub.amount || 0).toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</div>" +
-                    postBtn +
-                    '<button type="button" class="sub-mini-btn" data-sub-edit="' + HomeUI.esc(sub.id) + '">Edit</button>' +
-                  "</div>" +
-                "</div>"
-              );
-            })
-            .join("");
-
-          list.querySelectorAll("[data-sub-edit]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-              const sub = subs.find((s) => s.id === btn.dataset.subEdit);
-              if (sub) this.openSubModal(sub);
-            });
-          });
-          list.querySelectorAll("[data-sub-post]").forEach((btn) => {
-            btn.addEventListener("click", () => this.postSubscription(btn.dataset.subPost));
-          });
-        },
-
-        openSubModal(sub) {
-          const sources = (this.state.data && this.state.data.sources) || [];
-          const sourceSelect = HomeUI.el("subSourceInput");
-          sourceSelect.innerHTML = '<option value="">(None)</option>' +
-            sources.map((s) => '<option value="' + HomeUI.esc(s.name) + '">' + HomeUI.esc(s.name) + "</option>").join("");
-
-          HomeUI.el("subModalTitle").textContent = sub ? "Edit Subscription" : "Add Subscription";
-          HomeUI.el("subIdInput").value = sub ? sub.id : "";
-          HomeUI.el("subNameInput").value = sub ? sub.name : "";
-          HomeUI.el("subAmountInput").value = sub ? sub.amount : "";
-          HomeUI.el("subBillingDayInput").value = sub ? sub.billingDay : 1;
-          HomeUI.el("subCategoryInput").value = sub ? sub.category : "Bills & Utilities";
-          sourceSelect.value = sub ? sub.source || "" : "";
-          HomeUI.el("subNotesInput").value = sub ? sub.notes || "" : "";
-          HomeUI.el("subActiveInput").checked = sub ? Boolean(sub.active) : true;
-          HomeUI.el("deleteSubBtn").style.display = sub ? "inline-flex" : "none";
-          HomeUI.el("subModalBackdrop").classList.add("open");
-          HomeUI.el("subModalBackdrop").setAttribute("aria-hidden", "false");
-        },
-
-        closeSubModal() {
-          HomeUI.el("subModalBackdrop").classList.remove("open");
-          HomeUI.el("subModalBackdrop").setAttribute("aria-hidden", "true");
-        },
-
-        saveSubscription() {
-          const payload = {
-            id: HomeUI.el("subIdInput").value.trim(),
-            name: HomeUI.el("subNameInput").value.trim(),
-            amount: Number(HomeUI.el("subAmountInput").value),
-            billingDay: Number(HomeUI.el("subBillingDayInput").value) || 1,
-            category: HomeUI.el("subCategoryInput").value.trim() || "Bills & Utilities",
-            source: HomeUI.el("subSourceInput").value,
-            notes: HomeUI.el("subNotesInput").value.trim(),
-            active: HomeUI.el("subActiveInput").checked,
-          };
-          const btn = HomeUI.el("saveSubBtn");
-          btn.disabled = true;
-          google.script.run
-            .withSuccessHandler((subs) => {
-              btn.disabled = false;
-              if (this.state.data) this.state.data.subscriptions = subs;
-              this.closeSubModal();
-              this.renderSubscriptions();
-            })
-            .withFailureHandler((err) => {
-              btn.disabled = false;
-              alert((err && err.message) || "Failed to save subscription.");
-            })
-            .upsertSubscription(payload);
-        },
-
-        deleteSubscription() {
-          const id = HomeUI.el("subIdInput").value.trim();
-          if (!id || !confirm("Delete this subscription?")) return;
-          const btn = HomeUI.el("deleteSubBtn");
-          btn.disabled = true;
-          google.script.run
-            .withSuccessHandler((subs) => {
-              btn.disabled = false;
-              if (this.state.data) this.state.data.subscriptions = subs;
-              this.closeSubModal();
-              this.renderSubscriptions();
-            })
-            .withFailureHandler((err) => {
-              btn.disabled = false;
-              alert((err && err.message) || "Failed to delete subscription.");
-            })
-            .deleteSubscription(id);
-        },
-
-        postSubscription(id) {
-          google.script.run
-            .withSuccessHandler((dashboard) => {
-              this.applyDashboardData(dashboard);
-            })
-            .withFailureHandler((err) => {
-              alert((err && err.message) || "Failed to post subscription.");
-            })
-            .postSubscriptionToExpenses(id, this.currentMonthKey());
-        },
-
-        postDueSubscriptions() {
-          const btn = HomeUI.el("postDueSubscriptionsBtn");
-          btn.disabled = true;
-          google.script.run
-            .withSuccessHandler((res) => {
-              btn.disabled = false;
-              if (res && res.dashboard) this.applyDashboardData(res.dashboard);
-              alert("Posted " + ((res && res.postedCount) || 0) + " subscription(s) for " + this.currentMonthKey() + ".");
-            })
-            .withFailureHandler((err) => {
-              btn.disabled = false;
-              alert((err && err.message) || "Failed to post due subscriptions.");
-            })
-            .postDueSubscriptions(this.currentMonthKey());
         },
       };
 
