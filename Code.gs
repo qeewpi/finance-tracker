@@ -2,11 +2,13 @@ const SPREADSHEET_ID = "1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA";
 const SHEET_EXPENSES = "Monthly Expenses";
 const SHEET_CATALOG = "Catalog Lookup";
 const SHEET_SOURCES = "Sources";
+const SHEET_SUBSCRIPTIONS = "Subscriptions";
 const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
+const SUBSCRIPTIONS_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 28;
+const HTML_CACHE_VERSION = 29;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
@@ -307,6 +309,7 @@ function getHomeDashboardData(forceRefresh) {
     },
     balances: [],
     sources: sources,
+    subscriptions: readSubscriptions_(),
     transactions: transactions,
   };
 
@@ -935,4 +938,238 @@ function deleteSource(idOrName) {
   sheet.deleteRow(match.rowNumber);
   invalidateDataCaches_();
   return getHomeDashboardData(true).sources;
+}
+
+function getSubscriptionsSheet_(createIfMissing) {
+  const wb = getWorkbook_();
+  let sheet = wb.getSheetByName(SHEET_SUBSCRIPTIONS);
+  if (!sheet && createIfMissing) {
+    sheet = wb.insertSheet(SHEET_SUBSCRIPTIONS);
+    sheet
+      .getRange(1, 1, 1, 9)
+      .setValues([[
+        "ID",
+        "Name",
+        "Amount",
+        "Billing Day",
+        "Category",
+        "Source",
+        "Active",
+        "Notes",
+        "Last Posted Month",
+      ]]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function readSubscriptions_() {
+  const sheet = getSubscriptionsSheet_(false);
+  if (!sheet) return [];
+  const lastRow = sheet.getLastRow();
+  if (lastRow < SUBSCRIPTIONS_FIRST_ROW) return [];
+
+  const values = sheet
+    .getRange(SUBSCRIPTIONS_FIRST_ROW, 1, lastRow - SUBSCRIPTIONS_FIRST_ROW + 1, 9)
+    .getValues();
+
+  const subs = [];
+  for (let i = 0; i < values.length; i++) {
+    const row = values[i];
+    const id = String(row[0] || "").trim();
+    const name = String(row[1] || "").trim();
+    if (!id && !name) continue;
+    const billingDay = Math.min(31, Math.max(1, Number(row[3]) || 1));
+    subs.push({
+      rowNumber: SUBSCRIPTIONS_FIRST_ROW + i,
+      id: id || "sub-" + (SUBSCRIPTIONS_FIRST_ROW + i),
+      name: name,
+      amount: Number(row[2]) || 0,
+      billingDay: billingDay,
+      category: normalizeCategory_(row[4]) || "Bills & Utilities",
+      source: String(row[5] || "").trim(),
+      active: row[6] === true || String(row[6]).toUpperCase() === "TRUE",
+      notes: String(row[7] || "").trim(),
+      lastPostedMonth: String(row[8] || "").trim(),
+    });
+  }
+  return subs;
+}
+
+function getSubscriptions() {
+  return readSubscriptions_();
+}
+
+function upsertSubscription(payload) {
+  if (!payload || typeof payload !== "object") {
+    throw new Error("Invalid subscription payload.");
+  }
+
+  const name = String(payload.name || "").trim();
+  const amount = Number(payload.amount);
+  const billingDay = Math.min(31, Math.max(1, Math.round(Number(payload.billingDay) || 1)));
+  const category = normalizeCategory_(payload.category) || "Bills & Utilities";
+  const source = String(payload.source || "").trim();
+  const active = payload.active !== false && String(payload.active).toUpperCase() !== "FALSE";
+  const notes = String(payload.notes || "").trim();
+
+  if (!name) {
+    throw new Error("Subscription name is required.");
+  }
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new Error("Subscription amount must be greater than 0.");
+  }
+
+  const sheet = getSubscriptionsSheet_(true);
+  const existing = readSubscriptions_();
+  const idInput = String(payload.id || "").trim();
+  const match = idInput
+    ? existing.find((s) => s.id === idInput)
+    : null;
+
+  if (match) {
+    sheet
+      .getRange(match.rowNumber, 1, 1, 9)
+      .setValues([[
+        match.id,
+        name,
+        amount,
+        billingDay,
+        category,
+        source,
+        active,
+        notes,
+        match.lastPostedMonth || "",
+      ]]);
+  } else {
+    const newId =
+      "sub-" +
+      name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") +
+      "-" +
+      Date.now().toString(36).slice(-4);
+    const targetRow = Math.max(sheet.getLastRow() + 1, SUBSCRIPTIONS_FIRST_ROW);
+    sheet
+      .getRange(targetRow, 1, 1, 9)
+      .setValues([[newId, name, amount, billingDay, category, source, active, notes, ""]]);
+  }
+
+  invalidateDataCaches_();
+  return readSubscriptions_();
+}
+
+function deleteSubscription(id) {
+  const key = String(id || "").trim();
+  if (!key) {
+    throw new Error("Subscription ID is required.");
+  }
+
+  const sheet = getSubscriptionsSheet_(false);
+  if (!sheet) {
+    throw new Error("Subscriptions sheet not found.");
+  }
+
+  const existing = readSubscriptions_();
+  const match = existing.find((s) => s.id === key);
+  if (!match) {
+    throw new Error("Subscription not found.");
+  }
+
+  sheet.deleteRow(match.rowNumber);
+  invalidateDataCaches_();
+  return readSubscriptions_();
+}
+
+function toggleSubscriptionActive(id, active) {
+  const key = String(id || "").trim();
+  const sheet = getSubscriptionsSheet_(false);
+  if (!sheet) throw new Error("Subscriptions sheet not found.");
+  const match = readSubscriptions_().find((s) => s.id === key);
+  if (!match) throw new Error("Subscription not found.");
+
+  sheet.getRange(match.rowNumber, 7).setValue(Boolean(active));
+  invalidateDataCaches_();
+  return readSubscriptions_();
+}
+
+function formatSubscriptionDate_(year, monthIndex, billingDay) {
+  const maxDay = new Date(year, monthIndex + 1, 0).getDate();
+  const day = Math.min(billingDay, maxDay);
+  const mm = String(monthIndex + 1).padStart(2, "0");
+  const dd = String(day).padStart(2, "0");
+  return year + "-" + mm + "-" + dd;
+}
+
+function postSubscriptionToExpenses(id, monthKey) {
+  const key = String(id || "").trim();
+  const sheet = getSubscriptionsSheet_(false);
+  if (!sheet) throw new Error("Subscriptions sheet not found.");
+  const match = readSubscriptions_().find((s) => s.id === key);
+  if (!match) throw new Error("Subscription not found.");
+
+  const now = new Date();
+  const targetMonthKey =
+    String(monthKey || "").trim() ||
+    Utilities.formatDate(now, getTimeZone_(), "yyyy-MM");
+  const parts = targetMonthKey.split("-");
+  const year = Number(parts[0]) || now.getFullYear();
+  const monthIndex = (Number(parts[1]) || now.getMonth() + 1) - 1;
+
+  if (match.lastPostedMonth === targetMonthKey) {
+    throw new Error(match.name + " is already posted for " + targetMonthKey + ".");
+  }
+
+  addExpenseEntry({
+    date: formatSubscriptionDate_(year, monthIndex, match.billingDay),
+    type: "Expense",
+    item: match.name,
+    category: match.category,
+    amount: match.amount,
+    status: "Unpaid",
+    account: match.source,
+    notes: match.notes ? "Subscription: " + match.notes : "Monthly subscription",
+  });
+
+  sheet.getRange(match.rowNumber, 9).setValue(targetMonthKey);
+  invalidateDataCaches_();
+  return getHomeDashboardData(true);
+}
+
+function postDueSubscriptions(monthKey) {
+  const now = new Date();
+  const targetMonthKey =
+    String(monthKey || "").trim() ||
+    Utilities.formatDate(now, getTimeZone_(), "yyyy-MM");
+  const parts = targetMonthKey.split("-");
+  const year = Number(parts[0]) || now.getFullYear();
+  const monthIndex = (Number(parts[1]) || now.getMonth() + 1) - 1;
+
+  const sheet = getSubscriptionsSheet_(false);
+  if (!sheet) return { postedCount: 0, dashboard: getHomeDashboardData(true) };
+
+  const subs = readSubscriptions_().filter(
+    (s) => s.active && s.lastPostedMonth !== targetMonthKey
+  );
+
+  let postedCount = 0;
+  for (let i = 0; i < subs.length; i++) {
+    const sub = subs[i];
+    addExpenseEntry({
+      date: formatSubscriptionDate_(year, monthIndex, sub.billingDay),
+      type: "Expense",
+      item: sub.name,
+      category: sub.category,
+      amount: sub.amount,
+      status: "Unpaid",
+      account: sub.source,
+      notes: sub.notes ? "Subscription: " + sub.notes : "Monthly subscription",
+    });
+    sheet.getRange(sub.rowNumber, 9).setValue(targetMonthKey);
+    postedCount++;
+  }
+
+  invalidateDataCaches_();
+  return {
+    postedCount: postedCount,
+    dashboard: getHomeDashboardData(true),
+  };
 }
