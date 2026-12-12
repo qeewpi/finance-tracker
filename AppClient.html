@@ -366,7 +366,6 @@
           notes: UI.el("notesInput").value.trim(),
           isCatalogExact: Boolean(selected && desc === selected.name),
           priceOverridden: this.state.priceOverridden,
-          autoSort: UI.el("autoSortCheck").checked,
           recurring: !this.state.editingRow && UI.el("recurringCheck").checked,
           recurringUntil: UI.el("recurringUntilInput").value,
         };
@@ -516,12 +515,10 @@
 
       resetForm() {
         const keepDate = UI.el("dateInput").value;
-        const keepSort = UI.el("autoSortCheck").checked;
         UI.el("expenseForm").reset();
         this.clearCatalogLink();
         UI.el("dateInput").value = keepDate || this.state.bootstrap.today;
         this.setType("Expense");
-        UI.el("autoSortCheck").checked = keepSort;
         UI.el("recurringCheck").checked = false;
         if (this.recurringToggle) this.recurringToggle.sync();
       },

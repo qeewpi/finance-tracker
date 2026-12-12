@@ -6,7 +6,7 @@ const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 31;
+const HTML_CACHE_VERSION = 32;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
@@ -666,26 +666,38 @@ function addExpenseEntry(payload) {
       }
     }
 
-    let lastTargetRow = lastPopulatedRow;
-    let firstBuilt = null;
-    for (let i = 0; i < entries.length; i++) {
-      const targetRow = lastPopulatedRow + 1 + i;
-      if (targetRow > sheet.getMaxRows()) {
-        sheet.insertRowAfter(targetRow - 1);
-      }
-      const sourceRange = sheet.getRange(templateRow, 1, 1, 12);
-      const targetRange = sheet.getRange(targetRow, 1, 1, 12);
-      sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
-
-      const built = buildEntryRowValues_(targetRow, entries[i]);
-      targetRange.setValues([built.rowValues]);
-      if (i === 0) firstBuilt = built;
-      lastTargetRow = targetRow;
+    const firstNewRow = lastPopulatedRow + 1;
+    const count = entries.length;
+    const lastTargetRow = lastPopulatedRow + count;
+    if (lastTargetRow > sheet.getMaxRows()) {
+      sheet.insertRowsAfter(sheet.getMaxRows(), lastTargetRow - sheet.getMaxRows());
     }
 
+    const lastExistingDateVal =
+      lastPopulatedRow >= FIRST_DATA_ROW
+        ? sheet.getRange(lastPopulatedRow, 1).getValue()
+        : null;
+
+    const sourceRange = sheet.getRange(templateRow, 1, 1, 12);
+    const targetRange = sheet.getRange(firstNewRow, 1, count, 12);
+    sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
+
+    const rowsValues = [];
+    let firstBuilt = null;
+    for (let i = 0; i < count; i++) {
+      const built = buildEntryRowValues_(firstNewRow + i, entries[i]);
+      rowsValues.push(built.rowValues);
+      if (i === 0) firstBuilt = built;
+    }
+    targetRange.setValues(rowsValues);
     syncSummaryFormulas_(sheet, lastTargetRow);
 
-    if (payload.autoSort) {
+    const needsSort =
+      lastExistingDateVal instanceof Date &&
+      firstBuilt.rowValues[0] instanceof Date &&
+      firstBuilt.rowValues[0].getTime() < lastExistingDateVal.getTime();
+
+    if (needsSort) {
       sortExpensesByDate(sheet, lastTargetRow);
     } else {
       invalidateDataCaches_();
@@ -724,7 +736,10 @@ function updateExpenseEntry(payload) {
     const activityAt = previousStatus !== nextStatus ? new Date() : previousActivityAt;
     const built = buildEntryRowValues_(row, payload, activityAt);
     sheet.getRange(row, 1, 1, 12).setValues([built.rowValues]);
-    if (payload.autoSort) {
+
+    const prevDate = previousRow[0] instanceof Date ? previousRow[0].getTime() : null;
+    const nextDate = built.rowValues[0] instanceof Date ? built.rowValues[0].getTime() : null;
+    if (prevDate !== nextDate) {
       sortExpensesByDate(sheet, findLastPopulatedRow_(sheet));
     } else {
       invalidateDataCaches_();
