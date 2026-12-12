@@ -2,11 +2,13 @@ const SPREADSHEET_ID = "1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA";
 const SHEET_EXPENSES = "Monthly Expenses";
 const SHEET_CATALOG = "Catalog Lookup";
 const SHEET_SOURCES = "Sources";
+const SHEET_RECURRING = "Recurring";
 const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
+const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 32;
+const HTML_CACHE_VERSION = 33;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
@@ -263,12 +265,15 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
 function getHomeDashboardData(forceRefresh) {
   const cache = CacheService.getScriptCache();
   if (!forceRefresh) {
+    processDueRecurringExpenses_();
     const cached = cache.get(CACHE_KEY_HOME);
     if (cached) {
       try {
         return JSON.parse(cached);
       } catch (_) {}
     }
+  } else {
+    processDueRecurringExpenses_();
   }
 
   const sheet = readExpenseSheet_();
@@ -643,34 +648,9 @@ function addExpenseEntry(payload) {
     ensureActivityTimestampColumn_(sheet);
     const lastPopulatedRow = findLastPopulatedRow_(sheet);
     const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
-    const entries = [payload];
-
-    if (payload.recurring && payload.recurringUntil) {
-      const startParts = String(payload.date || "").split("-");
-      const untilDate = new Date(String(payload.recurringUntil) + "T23:59:59");
-      if (startParts.length === 3 && !isNaN(untilDate.getTime())) {
-        const startYear = Number(startParts[0]);
-        const startMonth = Number(startParts[1]) - 1;
-        const startDay = Number(startParts[2]);
-        for (let offset = 1; offset <= 60; offset++) {
-          const totalMonths = startYear * 12 + startMonth + offset;
-          const y = Math.floor(totalMonths / 12);
-          const m = totalMonths % 12;
-          const maxDay = new Date(y, m + 1, 0).getDate();
-          const d = Math.min(startDay, maxDay);
-          const candidate = new Date(y, m, d, 0, 0, 0);
-          if (candidate > untilDate) break;
-          const iso = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
-          entries.push(Object.assign({}, payload, { date: iso, status: "Unpaid" }));
-        }
-      }
-    }
-
     const firstNewRow = lastPopulatedRow + 1;
-    const count = entries.length;
-    const lastTargetRow = lastPopulatedRow + count;
-    if (lastTargetRow > sheet.getMaxRows()) {
-      sheet.insertRowsAfter(sheet.getMaxRows(), lastTargetRow - sheet.getMaxRows());
+    if (firstNewRow > sheet.getMaxRows()) {
+      sheet.insertRowAfter(lastPopulatedRow);
     }
 
     const lastExistingDateVal =
@@ -679,36 +659,33 @@ function addExpenseEntry(payload) {
         : null;
 
     const sourceRange = sheet.getRange(templateRow, 1, 1, 12);
-    const targetRange = sheet.getRange(firstNewRow, 1, count, 12);
+    const targetRange = sheet.getRange(firstNewRow, 1, 1, 12);
     sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
 
-    const rowsValues = [];
-    let firstBuilt = null;
-    for (let i = 0; i < count; i++) {
-      const built = buildEntryRowValues_(firstNewRow + i, entries[i]);
-      rowsValues.push(built.rowValues);
-      if (i === 0) firstBuilt = built;
+    const built = buildEntryRowValues_(firstNewRow, payload);
+    targetRange.setValues([built.rowValues]);
+    syncSummaryFormulas_(sheet, firstNewRow);
+
+    if (payload.recurring && payload.recurringUntil) {
+      saveRecurringRule_(payload, built);
     }
-    targetRange.setValues(rowsValues);
-    syncSummaryFormulas_(sheet, lastTargetRow);
 
     const needsSort =
       lastExistingDateVal instanceof Date &&
-      firstBuilt.rowValues[0] instanceof Date &&
-      firstBuilt.rowValues[0].getTime() < lastExistingDateVal.getTime();
+      built.rowValues[0] instanceof Date &&
+      built.rowValues[0].getTime() < lastExistingDateVal.getTime();
 
     if (needsSort) {
-      sortExpensesByDate(sheet, lastTargetRow);
+      sortExpensesByDate(sheet, firstNewRow);
     } else {
       invalidateDataCaches_();
     }
 
     return {
       success: true,
-      row: lastPopulatedRow + 1,
-      count: entries.length,
-      description: firstBuilt.description,
-      amount: firstBuilt.amount,
+      row: firstNewRow,
+      description: built.description,
+      amount: built.amount,
     };
   } finally {
     lock.releaseLock();
@@ -979,4 +956,181 @@ function deleteSource(idOrName) {
   sheet.deleteRow(match.rowNumber);
   invalidateDataCaches_();
   return getHomeDashboardData(true).sources;
+}
+
+function getRecurringSheet_(createIfMissing) {
+  const wb = getWorkbook_();
+  let sheet = wb.getSheetByName(SHEET_RECURRING);
+  if (!sheet && createIfMissing) {
+    sheet = wb.insertSheet(SHEET_RECURRING);
+    sheet
+      .getRange(1, 1, 1, 13)
+      .setValues([[
+        "ID",
+        "Description",
+        "Account",
+        "Category",
+        "Store / Platform",
+        "Type",
+        "Amount",
+        "Quantity",
+        "Notes",
+        "Billing Day",
+        "Repeat Until",
+        "Last Generated Month",
+        "Active",
+      ]]);
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function saveRecurringRule_(payload, built) {
+  const startDate = built && built.rowValues && built.rowValues[0] instanceof Date
+    ? built.rowValues[0]
+    : new Date(String(payload.date || "") + "T00:00:00");
+  if (isNaN(startDate.getTime())) return;
+
+  const tz = getTimeZone_();
+  const startMonthKey = Utilities.formatDate(startDate, tz, "yyyy-MM");
+  const billingDay = startDate.getDate();
+  const sheet = getRecurringSheet_(true);
+  const targetRow = Math.max(sheet.getLastRow() + 1, RECURRING_FIRST_ROW);
+  const id = "rec-" + Date.now().toString(36);
+
+  sheet.getRange(targetRow, 1, 1, 13).setValues([[
+    id,
+    built ? built.description : String(payload.description || "").trim(),
+    String(payload.account || payload.source || "").trim(),
+    normalizeCategory_(payload.category),
+    String(payload.storePlatform || payload.seller || "").trim(),
+    String(payload.type || "Expense"),
+    built ? built.amount : Number(payload.amount) || 0,
+    Number(payload.quantity) || 1,
+    String(payload.notes || "").trim(),
+    billingDay,
+    String(payload.recurringUntil || "").trim(),
+    startMonthKey,
+    true,
+  ]]);
+
+  try {
+    CacheService.getScriptCache().remove("recurring_checked_" + Utilities.formatDate(new Date(), tz, "yyyy-MM"));
+  } catch (_) {}
+}
+
+function processDueRecurringExpenses_() {
+  const tz = getTimeZone_();
+  const now = new Date();
+  const currentMonthKey = Utilities.formatDate(now, tz, "yyyy-MM");
+  const cacheKey = "recurring_checked_" + currentMonthKey;
+  const cache = CacheService.getScriptCache();
+  if (cache.get(cacheKey)) return;
+
+  const recSheet = getRecurringSheet_(false);
+  if (!recSheet || recSheet.getLastRow() < RECURRING_FIRST_ROW) {
+    try { cache.put(cacheKey, "1", 3600); } catch (_) {}
+    return;
+  }
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return;
+
+  try {
+    const lastRow = recSheet.getLastRow();
+    if (lastRow < RECURRING_FIRST_ROW) {
+      try { cache.put(cacheKey, "1", 3600); } catch (_) {}
+      return;
+    }
+
+    const rows = recSheet
+      .getRange(RECURRING_FIRST_ROW, 1, lastRow - RECURRING_FIRST_ROW + 1, 13)
+      .getValues();
+
+    const curParts = currentMonthKey.split("-");
+    const curTotalMonths = Number(curParts[0]) * 12 + (Number(curParts[1]) - 1);
+
+    const toInsert = [];
+    const updatedMonths = [];
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      const active = r[12] === true || String(r[12]).toUpperCase() === "TRUE";
+      if (!active) continue;
+
+      const lastGen = String(r[11] || "").trim();
+      const untilRaw = r[10] instanceof Date
+        ? Utilities.formatDate(r[10], tz, "yyyy-MM-dd")
+        : String(r[10] || "").trim();
+      if (!lastGen || !untilRaw) continue;
+
+      const untilDate = new Date(untilRaw + "T23:59:59");
+      if (isNaN(untilDate.getTime())) continue;
+
+      const genParts = lastGen.split("-");
+      if (genParts.length !== 2) continue;
+      let nextTotalMonths = Number(genParts[0]) * 12 + (Number(genParts[1]) - 1) + 1;
+      const billingDay = Math.min(31, Math.max(1, Number(r[9]) || 1));
+
+      let latestMonthForRule = lastGen;
+      while (nextTotalMonths <= curTotalMonths) {
+        const y = Math.floor(nextTotalMonths / 12);
+        const m = nextTotalMonths % 12;
+        const maxDay = new Date(y, m + 1, 0).getDate();
+        const d = Math.min(billingDay, maxDay);
+        const candidate = new Date(y, m, d, 0, 0, 0);
+        if (candidate > untilDate) break;
+
+        const iso = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+        toInsert.push({
+          date: iso,
+          description: String(r[1] || "").trim(),
+          account: String(r[2] || "").trim(),
+          category: String(r[3] || "").trim(),
+          storePlatform: String(r[4] || "").trim(),
+          type: String(r[5] || "Expense"),
+          status: "Unpaid",
+          amount: Number(r[6]) || 0,
+          quantity: Number(r[7]) || 1,
+          notes: String(r[8] || "").trim(),
+        });
+        latestMonthForRule = y + "-" + String(m + 1).padStart(2, "0");
+        nextTotalMonths++;
+      }
+
+      if (latestMonthForRule !== lastGen) {
+        updatedMonths.push({ row: RECURRING_FIRST_ROW + i, monthKey: latestMonthForRule });
+      }
+    }
+
+    if (toInsert.length > 0) {
+      const expSheet = readExpenseSheet_();
+      ensureActivityTimestampColumn_(expSheet);
+      const lastPopulatedRow = findLastPopulatedRow_(expSheet);
+      const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
+      const firstNewRow = lastPopulatedRow + 1;
+      const lastTargetRow = lastPopulatedRow + toInsert.length;
+
+      if (lastTargetRow > expSheet.getMaxRows()) {
+        expSheet.insertRowsAfter(expSheet.getMaxRows(), lastTargetRow - expSheet.getMaxRows());
+      }
+
+      const sourceRange = expSheet.getRange(templateRow, 1, 1, 12);
+      const targetRange = expSheet.getRange(firstNewRow, 1, toInsert.length, 12);
+      sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
+
+      const rowsValues = toInsert.map((p, idx) => buildEntryRowValues_(firstNewRow + idx, p).rowValues);
+      targetRange.setValues(rowsValues);
+      syncSummaryFormulas_(expSheet, lastTargetRow);
+      sortExpensesByDate(expSheet, lastTargetRow);
+
+      for (let j = 0; j < updatedMonths.length; j++) {
+        recSheet.getRange(updatedMonths[j].row, 12).setValue(updatedMonths[j].monthKey);
+      }
+    }
+
+    try { cache.put(cacheKey, "1", 3600); } catch (_) {}
+  } finally {
+    lock.releaseLock();
+  }
 }
