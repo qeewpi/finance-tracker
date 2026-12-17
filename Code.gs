@@ -405,7 +405,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
     '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
     '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
-    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; use "Unpaid" if the receipt/transaction shows "Posting in Progress", "Pending", "Processing", or is a Credit Card transaction not yet settled/posted; otherwise default "Paid")',
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
@@ -513,7 +513,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
     '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
     '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
-    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; use "Unpaid" if the receipt/transaction shows "Posting in Progress", "Pending", "Processing", or is a Credit Card transaction not yet settled/posted; otherwise default "Paid")',
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
@@ -939,7 +939,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
     '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
     '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
-    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; use "Unpaid" if the receipt/transaction shows "Posting in Progress", "Pending", "Processing", or is a Credit Card transaction not yet settled/posted; otherwise default "Paid")',
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
@@ -1070,7 +1070,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
     '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
     '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
-    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; use "Unpaid" if the receipt/transaction shows "Posting in Progress", "Pending", "Processing", or is a Credit Card transaction not yet settled/posted; otherwise default "Paid")',
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
@@ -1204,7 +1204,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
     '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
     '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
-    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; use "Unpaid" if the receipt/transaction shows "Posting in Progress", "Pending", "Processing", or is a Credit Card transaction not yet settled/posted; otherwise default "Paid")',
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
@@ -1451,7 +1451,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
     '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
     '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
-    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; use "Unpaid" if the receipt/transaction shows "Posting in Progress", "Pending", "Processing", or is a Credit Card transaction not yet settled/posted; otherwise default "Paid")',
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
@@ -1742,7 +1742,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
     '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
     '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
-    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; use "Unpaid" if the receipt/transaction shows "Posting in Progress", "Pending", "Processing", or is a Credit Card transaction not yet settled/posted; otherwise default "Paid")',
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
