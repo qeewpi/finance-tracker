@@ -8,7 +8,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 37;
+const HTML_CACHE_VERSION = 38;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
@@ -74,9 +74,11 @@ function getEvaluatedHtml_(routeKey) {
   const cachedHtml = cache.get(cacheKey);
   if (cachedHtml) return cachedHtml;
 
-  const template = HtmlService.createTemplateFromFile("App");
-  template.initialRoute = normalizedRoute;
-  const html = template.evaluate().getContent();
+  const rawHtml = HtmlService.createHtmlOutputFromFile("App").getContent();
+  const html = rawHtml.replace(
+    'id="root"',
+    'id="root" data-initial-route="' + normalizedRoute + '"',
+  );
   try {
     cache.put(cacheKey, html, CACHE_TTL_HTML);
   } catch (_) {}
