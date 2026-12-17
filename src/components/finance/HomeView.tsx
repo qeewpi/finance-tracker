@@ -361,7 +361,7 @@ export function HomeView({
 
       {/* Today's Transactions */}
       {subView === "home" && todayTransactions.length > 0 && (
-        <Card className="gap-2">
+        <Card className="gap-4">
           <div className="flex items-center justify-between">
             <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
               Today&apos;s transactions
