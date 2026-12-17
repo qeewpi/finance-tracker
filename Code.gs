@@ -430,16 +430,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     },
   };
 
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  const body = res.getContentText();
+  const { code, body } = fetchGeminiWithRetry_(url, payload);
   if (code < 200 || code >= 300) {
+    if (code === 503 || code === 429) {
+      throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
+    }
     throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
   }
 
@@ -538,16 +533,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     },
   };
 
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  const body = res.getContentText();
+  const { code, body } = fetchGeminiWithRetry_(url, payload);
   if (code < 200 || code >= 300) {
+    if (code === 503 || code === 429) {
+      throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
+    }
     throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
   }
 
@@ -964,16 +954,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     },
   };
 
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  const body = res.getContentText();
+  const { code, body } = fetchGeminiWithRetry_(url, payload);
   if (code < 200 || code >= 300) {
+    if (code === 503 || code === 429) {
+      throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
+    }
     throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
   }
 
@@ -1095,16 +1080,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     },
   };
 
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  const body = res.getContentText();
+  const { code, body } = fetchGeminiWithRetry_(url, payload);
   if (code < 200 || code >= 300) {
+    if (code === 503 || code === 429) {
+      throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
+    }
     throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
   }
 
@@ -1229,16 +1209,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     },
   };
 
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  const body = res.getContentText();
+  const { code, body } = fetchGeminiWithRetry_(url, payload);
   if (code < 200 || code >= 300) {
+    if (code === 503 || code === 429) {
+      throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
+    }
     throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
   }
 
@@ -1476,16 +1451,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     },
   };
 
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  const body = res.getContentText();
+  const { code, body } = fetchGeminiWithRetry_(url, payload);
   if (code < 200 || code >= 300) {
+    if (code === 503 || code === 429) {
+      throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
+    }
     throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
   }
 
@@ -1767,16 +1737,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     },
   };
 
-  const res = UrlFetchApp.fetch(url, {
-    method: "post",
-    contentType: "application/json",
-    payload: JSON.stringify(payload),
-    muteHttpExceptions: true,
-  });
-
-  const code = res.getResponseCode();
-  const body = res.getContentText();
+  const { code, body } = fetchGeminiWithRetry_(url, payload);
   if (code < 200 || code >= 300) {
+    if (code === 503 || code === 429) {
+      throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
+    }
     throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
   }
 
@@ -1802,4 +1767,32 @@ function parseExpenseImage(base64Data, mimeType, context) {
     status: String(parsed.status || "Paid"),
     notes: String(parsed.notes || ""),
   };
+}
+
+function fetchGeminiWithRetry_(url, payload) {
+  const retryable = { 429: true, 500: true, 502: true, 503: true, 504: true };
+  const maxAttempts = 3;
+  let lastCode = 0;
+  let lastBody = "";
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const res = UrlFetchApp.fetch(url, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify(payload),
+      muteHttpExceptions: true,
+    });
+    lastCode = res.getResponseCode();
+    lastBody = res.getContentText();
+
+    if (lastCode >= 200 && lastCode < 300) {
+      return { code: lastCode, body: lastBody };
+    }
+    if (!retryable[lastCode] || attempt === maxAttempts) {
+      break;
+    }
+    Utilities.sleep(1000 * attempt);
+  }
+
+  return { code: lastCode, body: lastBody };
 }
