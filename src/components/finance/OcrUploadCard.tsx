@@ -97,8 +97,8 @@ export function OcrUploadCard({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
-            <Sparkles className="size-3.5 text-primary shrink-0" />
-            <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground whitespace-nowrap">
+            <Sparkles className="size-4 text-primary shrink-0" />
+            <span className="text-base font-bold tracking-tight text-foreground whitespace-nowrap">
               Scan Receipt
             </span>
             {parsedSuccess && (
@@ -114,19 +114,18 @@ export function OcrUploadCard({
         <Button
           type="button"
           variant="outline"
-          size="sm"
           disabled={scanning}
           onClick={() => inputRef.current?.click()}
           className="shrink-0"
         >
           {scanning ? (
             <>
-              <Loader2 className="h-4 w-4 mr-1.5 animate-spin" />
+              <Loader2 className="size-4 animate-spin" />
               Scanning...
             </>
           ) : (
             <>
-              <Camera className="h-4 w-4 mr-1.5" />
+              <Camera className="size-4" />
               Upload
             </>
           )}

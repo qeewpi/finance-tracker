@@ -538,8 +538,7 @@ export function HomeView({
         {subView === "all-sources" ? (
           <Button
             type="button"
-            size="lg"
-            className="pointer-events-auto h-12 w-full rounded-full px-6"
+            className="pointer-events-auto w-full"
             onClick={() => onEditSource(null)}
           >
             <Plus className="size-4" />
@@ -548,8 +547,7 @@ export function HomeView({
         ) : (
           <Button
             type="button"
-            size="lg"
-            className="pointer-events-auto h-12 w-full rounded-full px-6"
+            className="pointer-events-auto w-full"
             onClick={onNewEntry}
           >
             <Plus className="size-4" />
