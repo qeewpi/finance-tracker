@@ -13,7 +13,7 @@ import type {
 
 type RouteState =
   | { view: "home"; subView: HomeSubView }
-  | { view: "form"; editingTx: Transaction | null }
+  | { view: "form"; editingTx: Transaction | null; returnTo: HomeSubView }
   | { view: "source-detail"; source: SourceItem | null; returnTo: HomeSubView };
 
 interface ToastState {
@@ -44,7 +44,7 @@ function writeCache(key: string, value: unknown) {
 export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const [route, setRoute] = useState<RouteState>(() =>
     initialRoute === "form"
-      ? { view: "form", editingTx: null }
+      ? { view: "form", editingTx: null, returnTo: "home" }
       : { view: "home", subView: "home" },
   );
 
@@ -150,7 +150,15 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       await runGas("markTransactionPaid", row);
       showToast("Marked as Paid");
       await loadHome(true);
-      setRoute({ view: "home", subView: "home" });
+      setRoute((prev) => ({
+        view: "home",
+        subView:
+          prev.view === "form"
+            ? prev.returnTo
+            : prev.view === "home"
+              ? prev.subView
+              : "home",
+      }));
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to mark as paid",
@@ -176,7 +184,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       }
       await Promise.all([loadHome(true), loadBootstrap(true)]);
       if (!addAnother) {
-        setRoute({ view: "home", subView: "home" });
+        setRoute((prev) => ({
+          view: "home",
+          subView: prev.view === "form" ? prev.returnTo : "home",
+        }));
       }
       return true;
     } catch (err) {
@@ -196,7 +207,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       await runGas("deleteExpenseEntry", row);
       showToast("Entry deleted");
       await Promise.all([loadHome(true), loadBootstrap(true)]);
-      setRoute({ view: "home", subView: "home" });
+      setRoute((prev) => ({
+        view: "home",
+        subView: prev.view === "form" ? prev.returnTo : "home",
+      }));
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to delete entry",
@@ -261,8 +275,12 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onRefresh={() => loadHome(true)}
           onToggleIncludeSavings={handleToggleIncludeSavings}
           onMarkPaid={handleMarkPaid}
-          onNewEntry={() => setRoute({ view: "form", editingTx: null })}
-          onEditTransaction={(tx) => setRoute({ view: "form", editingTx: tx })}
+          onNewEntry={() =>
+            setRoute({ view: "form", editingTx: null, returnTo: route.subView })
+          }
+          onEditTransaction={(tx) =>
+            setRoute({ view: "form", editingTx: tx, returnTo: route.subView })
+          }
           onEditSource={(source) =>
             setRoute({
               view: "source-detail",
@@ -278,7 +296,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           bootstrap={bootstrap}
           editingTx={route.editingTx}
           saving={saving}
-          onBack={() => setRoute({ view: "home", subView: "home" })}
+          onBack={() => setRoute({ view: "home", subView: route.returnTo })}
           onSubmit={handleSaveEntry}
           onDelete={handleDeleteEntry}
           onMarkPaid={handleMarkPaid}
