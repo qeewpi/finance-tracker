@@ -56,6 +56,8 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   );
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
 
   const showToast = useCallback((message: string, isError = false) => {
@@ -272,6 +274,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           loading={loading}
           subView={route.subView}
           onSubViewChange={(subView) => setRoute({ view: "home", subView })}
+          searchOpen={searchOpen}
+          onSearchOpenChange={setSearchOpen}
+          searchQuery={searchQuery}
+          onSearchQueryChange={setSearchQuery}
           onRefresh={() => loadHome(true)}
           onToggleIncludeSavings={handleToggleIncludeSavings}
           onMarkPaid={handleMarkPaid}

@@ -28,6 +28,10 @@ interface HomeViewProps {
   loading: boolean;
   subView: HomeSubView;
   onSubViewChange: (view: HomeSubView) => void;
+  searchOpen: boolean;
+  onSearchOpenChange: (open: boolean | ((prev: boolean) => boolean)) => void;
+  searchQuery: string;
+  onSearchQueryChange: (query: string) => void;
   onRefresh: () => void;
   onToggleIncludeSavings: (next: boolean) => void;
   onMarkPaid: (row: number) => void;
@@ -44,6 +48,10 @@ export function HomeView({
   loading,
   subView,
   onSubViewChange,
+  searchOpen,
+  onSearchOpenChange: setSearchOpen,
+  searchQuery,
+  onSearchQueryChange: setSearchQuery,
   onRefresh,
   onToggleIncludeSavings,
   onMarkPaid,
@@ -51,8 +59,6 @@ export function HomeView({
   onEditTransaction,
   onEditSource,
 }: HomeViewProps) {
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [searchQuery, setSearchQuery] = useState("");
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"All" | "Pending">("All");
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
