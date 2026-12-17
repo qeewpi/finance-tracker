@@ -51,9 +51,9 @@ export function HomeView({
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"All" | "Unpaid" | "Expected">("All");
+  const [statusFilter, setStatusFilter] = useState<"All" | "Pending">("All");
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
-  const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Unpaid" | "Expected">("All");
+  const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
   const [hideFutureDates, setHideFutureDates] = useState(false);
 
@@ -85,7 +85,7 @@ export function HomeView({
   };
 
   const navigateToTransactions = (
-    nextStatus: "All" | "Unpaid" | "Expected",
+    nextStatus: "All" | "Pending",
     nextTypes: string[],
   ) => {
     setAllStatusFilter(nextStatus);
@@ -97,8 +97,12 @@ export function HomeView({
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return transactions.filter((tx) => {
-      if (activeStatusFilter === "Unpaid" && tx.status !== "Unpaid") return false;
-      if (activeStatusFilter === "Expected" && tx.status !== "Expected") return false;
+      if (
+        activeStatusFilter === "Pending" &&
+        tx.status !== "Unpaid" &&
+        tx.status !== "Expected"
+      )
+        return false;
       if (activeTypeFilters.length > 0 && !activeTypeFilters.includes(tx.type)) return false;
       if (subView === "all-transactions" && hideFutureDates && todayIso && tx.dateIso > todayIso) return false;
       if (q) {
@@ -252,11 +256,11 @@ export function HomeView({
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => navigateToTransactions("Expected", ["Income"])}
+              onClick={() => navigateToTransactions("Pending", ["Income"])}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  navigateToTransactions("Expected", ["Income"]);
+                  navigateToTransactions("Pending", ["Income"]);
                 }
               }}
               className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
@@ -275,11 +279,11 @@ export function HomeView({
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => navigateToTransactions("Unpaid", [])}
+              onClick={() => navigateToTransactions("Pending", ["Expense"])}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  navigateToTransactions("Unpaid", []);
+                  navigateToTransactions("Pending", ["Expense"]);
                 }
               }}
               className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
@@ -467,26 +471,21 @@ export function HomeView({
 
           {/* Filter Strip */}
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {(
-              [
-                { value: "All", label: "All" },
-                { value: "Unpaid", label: "Outgoing" },
-                { value: "Expected", label: "Incoming" },
-              ] as const
-            ).map((tab) => (
+            {(["All", "Pending"] as const).map((tab) => (
               <button
-                key={tab.value}
+                key={tab}
                 type="button"
-                onClick={() => setActiveStatusFilter(tab.value)}
+                onClick={() => setActiveStatusFilter(tab)}
                 className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  activeStatusFilter === tab.value
+                  activeStatusFilter === tab
                     ? "bg-foreground text-card"
                     : "bg-secondary text-muted-foreground hover:bg-accent"
                 }`}
               >
-                {tab.label}
+                {tab}
               </button>
             ))}
+            <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
             {(["Expense", "Income", "Savings"] as const).map((t) => {
               const active = activeTypeFilters.includes(t);
               return (
