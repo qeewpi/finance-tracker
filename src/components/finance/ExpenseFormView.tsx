@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -577,12 +577,26 @@ export function ExpenseFormView({
                 Delete
               </Button>
               <Button type="submit" className="w-full" disabled={saving}>
-                {saving ? "Updating..." : "Update Entry"}
+                {saving ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" />
+                    Updating...
+                  </>
+                ) : (
+                  "Update Entry"
+                )}
               </Button>
             </>
           ) : (
             <Button type="submit" className="col-span-2 w-full" disabled={saving}>
-              {saving ? "Saving..." : "Save Entry"}
+              {saving ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                "Save Entry"
+              )}
             </Button>
           )}
         </div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ArrowLeft, RotateCcw } from "lucide-react";
+import { ArrowLeft, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -178,7 +178,14 @@ export function SourceDetailView({
             Reset
           </Button>
           <Button type="submit" className="w-full" disabled={saving}>
-            {saving ? "Saving..." : "Save"}
+            {saving ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              "Save"
+            )}
           </Button>
         </div>
       </form>
