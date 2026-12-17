@@ -470,7 +470,7 @@ export function ExpenseFormView({
             {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
               <Button
                 type="button"
-                className="mt-1.5 w-full bg-[#146c2e] text-white hover:bg-[#0f5423]"
+                className="mt-1.5 w-full bg-[#e9f7ee] text-[#146c2e] hover:bg-[#d8f1e0]"
                 disabled={saving}
                 onClick={() => onMarkPaid(editingTx.row)}
               >
