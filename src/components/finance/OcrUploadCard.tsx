@@ -86,7 +86,7 @@ export function OcrUploadCard({
   };
 
   return (
-    <Card className="p-3.5 border-dashed bg-muted/30">
+    <Card>
       <input
         ref={inputRef}
         type="file"
