@@ -467,18 +467,24 @@ export function HomeView({
 
           {/* Filter Strip */}
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {(["All", "Unpaid", "Expected"] as const).map((tab) => (
+            {(
+              [
+                { value: "All", label: "All" },
+                { value: "Unpaid", label: "Outgoing" },
+                { value: "Expected", label: "Incoming" },
+              ] as const
+            ).map((tab) => (
               <button
-                key={tab}
+                key={tab.value}
                 type="button"
-                onClick={() => setActiveStatusFilter(tab)}
+                onClick={() => setActiveStatusFilter(tab.value)}
                 className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  activeStatusFilter === tab
+                  activeStatusFilter === tab.value
                     ? "bg-foreground text-card"
                     : "bg-secondary text-muted-foreground hover:bg-accent"
                 }`}
               >
-                {tab}
+                {tab.label}
               </button>
             ))}
             {(["Expense", "Income", "Savings"] as const).map((t) => {
