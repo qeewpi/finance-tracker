@@ -409,7 +409,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
   const payload = {
     contents: [
       {
@@ -517,7 +517,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
   const payload = {
     contents: [
       {
@@ -943,7 +943,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
   const payload = {
     contents: [
       {
@@ -1074,7 +1074,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
   const payload = {
     contents: [
       {
@@ -1208,7 +1208,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
   const payload = {
     contents: [
       {
@@ -1455,7 +1455,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
   const payload = {
     contents: [
       {
@@ -1746,7 +1746,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
   const payload = {
     contents: [
       {
