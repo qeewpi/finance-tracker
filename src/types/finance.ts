@@ -16,6 +16,7 @@ export interface Transaction {
   cashBalance: number;
   notes: string;
   activityAt: string | number | null;
+  deadlineIso?: string;
 }
 
 export interface SourceItem {
@@ -92,6 +93,7 @@ export interface ExpenseEntryPayload {
   status: string;
   amount: number;
   notes: string;
+  deadline?: string;
   isRecurring?: boolean;
   recurringUntil?: string;
 }

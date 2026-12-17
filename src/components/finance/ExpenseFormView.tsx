@@ -67,6 +67,7 @@ export function ExpenseFormView({
   const [status, setStatus] = useState(editingTx?.status || "Paid");
   const [date, setDate] = useState(editingTx?.dateIso || today);
   const [time, setTime] = useState(editingTx?.timeIso || "");
+  const [deadline, setDeadline] = useState(editingTx?.deadlineIso || "");
   const [notes, setNotes] = useState(editingTx?.notes || "");
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringUntil, setRecurringUntil] = useState("");
@@ -119,6 +120,7 @@ export function ExpenseFormView({
     setStatus("Paid");
     setDate(today);
     setTime("");
+    setDeadline("");
     setNotes("");
     setIsRecurring(false);
     setRecurringUntil("");
@@ -173,6 +175,7 @@ export function ExpenseFormView({
     status,
     amount: Number(amount) || 0,
     notes: notes.trim(),
+    deadline: type === "Expense" && status === "Unpaid" ? deadline : "",
     isRecurring: !isEditing && isRecurring,
     recurringUntil: !isEditing && isRecurring ? recurringUntil : "",
   });
@@ -502,6 +505,19 @@ export function ExpenseFormView({
               </Button>
             )}
           </div>
+
+          {type === "Expense" && status === "Unpaid" && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="deadlineInput">Deadline (Optional)</Label>
+              <Input
+                id="deadlineInput"
+                type="date"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                className="min-w-0 w-full appearance-none"
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2.5">
             <div className="flex flex-col gap-1.5">

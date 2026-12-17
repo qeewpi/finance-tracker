@@ -8,10 +8,10 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 59;
+const HTML_CACHE_VERSION = 60;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v5";
+const CACHE_KEY_HOME = "home_data_v6";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -197,6 +197,19 @@ function ensureActivityTimestampColumn_(sheet) {
   } catch (_) {}
 }
 
+function ensureDeadlineColumn_(sheet) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("deadline_col_ok")) return;
+  if (!sheet.getRange(HEADER_ROW, 13).getValue()) {
+    sheet.getRange(HEADER_ROW, 13).setValue("Deadline");
+    sheet.getRange(FIRST_DATA_ROW, 13, sheet.getMaxRows() - HEADER_ROW, 1)
+      .setNumberFormat("yyyy-mm-dd");
+  }
+  try {
+    cache.put("deadline_col_ok", "1", 21600);
+  } catch (_) {}
+}
+
 function ensureSourceReconcileColumn_(sheet) {
   if (!sheet.getRange(4, 6).getValue()) {
     sheet.getRange(4, 6).setValue("balanceAsOf");
@@ -310,6 +323,13 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
 
     const account = String(row[2] || "").trim() || "General";
     const storePlatform = String(row[4] || "").trim();
+    const rawDeadline = row[12];
+    let deadlineIso = "";
+    if (rawDeadline instanceof Date && !isNaN(rawDeadline.getTime())) {
+      deadlineIso = fmt.formatRowDate(rawDeadline).iso;
+    } else if (rawDeadline !== "" && rawDeadline != null) {
+      deadlineIso = String(rawDeadline).trim();
+    }
 
     transactions.push({
       row: startRow + idx,
@@ -329,6 +349,7 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
       cashBalance: Number(row[8]) || 0,
       notes: String(row[10] || "").trim(),
       activityAt: parseSheetTimestamp_(row[11]),
+      deadlineIso: deadlineIso,
     });
   }
 
@@ -351,9 +372,11 @@ function getHomeDashboardData(forceRefresh) {
   }
 
   const sheet = readExpenseSheet_();
+  ensureActivityTimestampColumn_(sheet);
+  ensureDeadlineColumn_(sheet);
   const fmt = createBatchDateFormatter_(getTimeZone_());
   const lastRow = Math.max(sheet.getLastRow(), FIRST_DATA_ROW);
-  const allValues = sheet.getRange(5, 1, lastRow - 4, 12).getValues();
+  const allValues = sheet.getRange(5, 1, lastRow - 4, 13).getValues();
   const summaryVals = allValues[0] || [];
   const toggleRow = allValues[1] || [];
   const dataRows = allValues.slice(FIRST_DATA_ROW - 5);
@@ -369,13 +392,25 @@ function getHomeDashboardData(forceRefresh) {
   const expected = Number(summaryVals[7]) || 0;
   const unpaid = Math.abs(Number(summaryVals[9]) || 0);
   const includeSavings = Boolean(toggleRow[10]);
-  const projectedMonthEnd =
-    (includeSavings ? availableCash + savings : availableCash) + expected - unpaid;
 
   const now = new Date();
+  const todayIso = fmt.formatRowDate(now).iso;
+  const currentMonthPrefix = todayIso.slice(0, 7);
+  const projectedUnpaid = transactions
+    .filter(
+      (tx) =>
+        tx.type === "Expense" &&
+        tx.status === "Unpaid" &&
+        (!tx.deadlineIso || tx.deadlineIso.slice(0, 7) === currentMonthPrefix),
+    )
+    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+
+  const projectedMonthEnd =
+    (includeSavings ? availableCash + savings : availableCash) + expected - projectedUnpaid;
+
   const result = {
     monthLabel: fmt.formatMonthYear(now),
-    todayIso: fmt.formatRowDate(now).iso,
+    todayIso: todayIso,
     kpis: {
       availableCash: availableCash,
       savings: savings,
@@ -515,11 +550,13 @@ function markTransactionPaid(rowNumber) {
   try {
     const sheet = readExpenseSheet_();
     ensureActivityTimestampColumn_(sheet);
+    ensureDeadlineColumn_(sheet);
     const row = Number(rowNumber);
     if (row < FIRST_DATA_ROW) throw new Error("Invalid row");
 
     sheet.getRange(row, 7).setValue("Paid");
     sheet.getRange(row, 12).setValue(new Date());
+    sheet.getRange(row, 13).clearContent();
     invalidateDataCaches_();
     return { success: true, row: row };
   } finally {
@@ -858,6 +895,24 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
   const runningCashFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Savings", $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
   const runningTotalFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
 
+  let deadlineVal = "";
+  if (entryType === "Expense" && entryStatus === "Unpaid" && payload.deadline) {
+    const dParts = String(payload.deadline).trim().split("-");
+    if (dParts.length === 3) {
+      const parsedDeadline = new Date(
+        Number(dParts[0]),
+        Number(dParts[1]) - 1,
+        Number(dParts[2]),
+        0,
+        0,
+        0,
+      );
+      if (!isNaN(parsedDeadline.getTime())) {
+        deadlineVal = parsedDeadline;
+      }
+    }
+  }
+
   return {
     description: description,
     amount: rawAmount,
@@ -874,6 +929,7 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
       runningTotalFormula,
       notes,
       activityAt === undefined ? new Date() : activityAt,
+      deadlineVal,
     ],
   };
 }
@@ -903,6 +959,7 @@ function addExpenseEntry(payload) {
   try {
     const sheet = readExpenseSheet_();
     ensureActivityTimestampColumn_(sheet);
+    ensureDeadlineColumn_(sheet);
     const lastInfo = findLastPopulatedRowInfo_(sheet);
     const lastPopulatedRow = lastInfo.row;
     const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
@@ -914,8 +971,8 @@ function addExpenseEntry(payload) {
     const lastExistingDateVal =
       lastPopulatedRow >= FIRST_DATA_ROW ? lastInfo.lastDate : null;
 
-    const sourceRange = sheet.getRange(templateRow, 1, 1, 12);
-    const targetRange = sheet.getRange(firstNewRow, 1, 1, 12);
+    const sourceRange = sheet.getRange(templateRow, 1, 1, 13);
+    const targetRange = sheet.getRange(firstNewRow, 1, 1, 13);
     sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
 
     const built = buildEntryRowValues_(firstNewRow, payload);
@@ -1047,13 +1104,14 @@ function updateExpenseEntry(payload) {
 
     const sheet = readExpenseSheet_();
     ensureActivityTimestampColumn_(sheet);
-    const previousRow = sheet.getRange(row, 1, 1, 12).getValues()[0];
+    ensureDeadlineColumn_(sheet);
+    const previousRow = sheet.getRange(row, 1, 1, 13).getValues()[0];
     const previousStatus = String(previousRow[6] || "");
     const previousActivityAt = previousRow[11];
     const nextStatus = String(payload.status || "Paid");
     const activityAt = previousStatus !== nextStatus ? new Date() : previousActivityAt;
     const built = buildEntryRowValues_(row, payload, activityAt);
-    sheet.getRange(row, 1, 1, 12).setValues([built.rowValues]);
+    sheet.getRange(row, 1, 1, 13).setValues([built.rowValues]);
 
     const prevDate = previousRow[0] instanceof Date ? previousRow[0].getTime() : null;
     const nextDate = built.rowValues[0] instanceof Date ? built.rowValues[0].getTime() : null;
@@ -1176,8 +1234,7 @@ function deleteExpenseEntry(rowNumber) {
 
     if (row === FIRST_DATA_ROW && lastPopulatedRow <= FIRST_DATA_ROW) {
       sheet.getRange(row, 1, 1, 8).clearContent();
-      sheet.getRange(row, 11).clearContent();
-      sheet.getRange(row, 12).clearContent();
+      sheet.getRange(row, 11, 1, 3).clearContent();
     } else {
       sheet.deleteRow(row);
       const newLast = findLastPopulatedRow_(sheet);
@@ -1296,7 +1353,7 @@ function sortExpensesByDate(existingSheet, lastPopulatedRow) {
   );
   if (lastRow > FIRST_DATA_ROW) {
     sheet
-      .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 12)
+      .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 13)
       .sort({ column: 1, ascending: true });
   }
   invalidateDataCaches_();
@@ -1702,6 +1759,7 @@ function processDueRecurringExpenses_() {
     if (toInsert.length > 0) {
       const expSheet = readExpenseSheet_();
       ensureActivityTimestampColumn_(expSheet);
+      ensureDeadlineColumn_(expSheet);
       const lastPopulatedRow = findLastPopulatedRow_(expSheet);
       const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
       const firstNewRow = lastPopulatedRow + 1;
@@ -1711,8 +1769,8 @@ function processDueRecurringExpenses_() {
         expSheet.insertRowsAfter(expSheet.getMaxRows(), lastTargetRow - expSheet.getMaxRows());
       }
 
-      const sourceRange = expSheet.getRange(templateRow, 1, 1, 12);
-      const targetRange = expSheet.getRange(firstNewRow, 1, toInsert.length, 12);
+      const sourceRange = expSheet.getRange(templateRow, 1, 1, 13);
+      const targetRange = expSheet.getRange(firstNewRow, 1, toInsert.length, 13);
       sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
 
       const rowsValues = toInsert.map((p, idx) => buildEntryRowValues_(firstNewRow + idx, p).rowValues);
