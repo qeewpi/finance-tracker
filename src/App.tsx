@@ -14,7 +14,7 @@ import type {
 type RouteState =
   | { view: "home"; subView: HomeSubView }
   | { view: "form"; editingTx: Transaction | null }
-  | { view: "source-detail"; source: SourceItem | null };
+  | { view: "source-detail"; source: SourceItem | null; returnTo: HomeSubView };
 
 interface ToastState {
   message: string;
@@ -211,12 +211,14 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     currentBalance: number;
     type: "Spendable" | "Savings";
   }) => {
+    const returnTo =
+      route.view === "source-detail" ? route.returnTo : "all-sources";
     setSaving(true);
     try {
       await runGas("upsertSource", payload);
       showToast("Source saved");
       await Promise.all([loadHome(true), loadBootstrap(true)]);
-      setRoute({ view: "home", subView: "all-sources" });
+      setRoute({ view: "home", subView: returnTo });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to save source",
@@ -228,12 +230,14 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   };
 
   const handleDeleteSource = async (idOrName: string) => {
+    const returnTo =
+      route.view === "source-detail" ? route.returnTo : "all-sources";
     setSaving(true);
     try {
       await runGas("deleteSource", idOrName);
       showToast("Source deleted");
       await Promise.all([loadHome(true), loadBootstrap(true)]);
-      setRoute({ view: "home", subView: "all-sources" });
+      setRoute({ view: "home", subView: returnTo });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to delete source",
@@ -257,7 +261,13 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onMarkPaid={handleMarkPaid}
           onNewEntry={() => setRoute({ view: "form", editingTx: null })}
           onEditTransaction={(tx) => setRoute({ view: "form", editingTx: tx })}
-          onEditSource={(source) => setRoute({ view: "source-detail", source })}
+          onEditSource={(source) =>
+            setRoute({
+              view: "source-detail",
+              source,
+              returnTo: route.subView,
+            })
+          }
         />
       )}
 
@@ -276,7 +286,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         <SourceDetailView
           source={route.source}
           saving={saving}
-          onBack={() => setRoute({ view: "home", subView: "all-sources" })}
+          onBack={() => setRoute({ view: "home", subView: route.returnTo })}
           onSave={handleSaveSource}
           onDelete={handleDeleteSource}
         />
