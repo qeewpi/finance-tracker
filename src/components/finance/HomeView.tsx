@@ -97,8 +97,9 @@ export function HomeView({
   }, [transactions, statusFilter, typeFilters, hideFutureDates, todayIso, searchQuery]);
 
   const todayTransactions = useMemo(
-    () => transactions.filter((tx) => todayIso && tx.dateIso === todayIso),
-    [transactions, todayIso],
+    () =>
+      filteredTransactions.filter((tx) => todayIso && tx.dateIso === todayIso),
+    [filteredTransactions, todayIso],
   );
 
   const visibleRecent = useMemo(
