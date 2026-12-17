@@ -887,7 +887,8 @@
           if (!toast) return;
           toast.textContent = message;
           toast.className = isError ? "snackbar error show" : "snackbar show";
-          setTimeout(() => toast.classList.remove("show"), 3200);
+          clearTimeout(this._toastTimer);
+          this._toastTimer = setTimeout(() => toast.classList.remove("show"), 3200);
         },
       };
 
@@ -1444,10 +1445,6 @@
             .deleteSource(id || name);
         },
 
-        closeSourceEditor() {
-          HomeUI.el("sourceEditModal").classList.remove("open");
-        },
-
         saveSourceEditor() {
           const id = HomeUI.el("editSourceId").value;
           const name = HomeUI.el("editSourceName").value;
@@ -1513,7 +1510,8 @@
               this.renderSummary();
               this.renderSources();
               HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
-              this.closeSourceEditor();
+              if (this.state.view === "source-detail") this.closeSourceEditor();
+              HomeUI.toast(`Saved "${optimisticSource.name}"`);
             })
             .withFailureHandler((err) => {
               btn.disabled = false;
@@ -1523,7 +1521,7 @@
               this.renderSummary();
               this.renderSources();
               HomeCache.set("home_data_v5", { ts: Date.now(), data: this.state.data });
-              alert("Failed to save source: " + (err && err.message ? err.message : err));
+              HomeUI.toast("Failed to save source: " + (err && err.message ? err.message : err), true);
             })
             .upsertSource({ id, name, currentBalance, type });
         },
