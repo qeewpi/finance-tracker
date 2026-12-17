@@ -95,3 +95,16 @@ export interface ExpenseEntryPayload {
   isRecurring?: boolean;
   recurringUntil?: string;
 }
+
+export interface ParsedExpenseResult {
+  amount: number;
+  date: string;
+  time: string;
+  description: string;
+  account: string;
+  category: string;
+  storePlatform: string;
+  type: string;
+  status: string;
+  notes: string;
+}

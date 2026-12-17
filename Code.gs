@@ -8,7 +8,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 54;
+const HTML_CACHE_VERSION = 55;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
@@ -377,6 +377,96 @@ function setIncludeSavings(includeSavings) {
   }
 }
 
+/**
+ * Parses an uploaded transaction/receipt screenshot using Gemini Vision API.
+ * Reads GEMINI_API_KEY from Apps Script Script Properties.
+ */
+function parseExpenseImage(base64Data, mimeType, context) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set in Apps Script Script Properties.");
+  }
+  if (!base64Data) {
+    throw new Error("No image data provided.");
+  }
+
+  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const categories = (context && Array.isArray(context.categories)) ? context.categories : [];
+  const today = (context && context.today) ? context.today : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const promptText = [
+    "Extract transaction details from this payment/receipt screenshot into a single JSON object.",
+    "Return ONLY valid JSON with these exact keys:",
+    '- "amount": number (positive numeric amount, no currency symbol)',
+    '- "date": string (YYYY-MM-DD, fallback to "' + today + '" if not visible)',
+    '- "time": string (HH:mm 24-hour format, or "" if not visible)',
+    '- "description": string (concise description, e.g. "Transfer to <Recipient>" or merchant/store name)',
+    '- "account": string (source bank/wallet/account used to pay; prefer matching one of: ' + JSON.stringify(accounts) + ')',
+    '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
+    '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
+    '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
+  ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: promptText },
+          {
+            inlineData: {
+              mimeType: mimeType || "image/jpeg",
+              data: base64Data,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+    },
+  };
+
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  const code = res.getResponseCode();
+  const body = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
+  }
+
+  const json = JSON.parse(body);
+  const rawText = json && json.candidates && json.candidates[0] &&
+    json.candidates[0].content && json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(rawText);
+  return {
+    amount: Number(parsed.amount) || 0,
+    date: String(parsed.date || today),
+    time: String(parsed.time || ""),
+    description: String(parsed.description || ""),
+    account: String(parsed.account || ""),
+    category: String(parsed.category || ""),
+    storePlatform: String(parsed.storePlatform || ""),
+    type: String(parsed.type || "Expense"),
+    status: String(parsed.status || "Paid"),
+    notes: String(parsed.notes || ""),
+  };
+}
+
 function markTransactionPaid(rowNumber) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
@@ -393,6 +483,96 @@ function markTransactionPaid(rowNumber) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Parses an uploaded transaction/receipt screenshot using Gemini Vision API.
+ * Reads GEMINI_API_KEY from Apps Script Script Properties.
+ */
+function parseExpenseImage(base64Data, mimeType, context) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set in Apps Script Script Properties.");
+  }
+  if (!base64Data) {
+    throw new Error("No image data provided.");
+  }
+
+  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const categories = (context && Array.isArray(context.categories)) ? context.categories : [];
+  const today = (context && context.today) ? context.today : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const promptText = [
+    "Extract transaction details from this payment/receipt screenshot into a single JSON object.",
+    "Return ONLY valid JSON with these exact keys:",
+    '- "amount": number (positive numeric amount, no currency symbol)',
+    '- "date": string (YYYY-MM-DD, fallback to "' + today + '" if not visible)',
+    '- "time": string (HH:mm 24-hour format, or "" if not visible)',
+    '- "description": string (concise description, e.g. "Transfer to <Recipient>" or merchant/store name)',
+    '- "account": string (source bank/wallet/account used to pay; prefer matching one of: ' + JSON.stringify(accounts) + ')',
+    '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
+    '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
+    '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
+  ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: promptText },
+          {
+            inlineData: {
+              mimeType: mimeType || "image/jpeg",
+              data: base64Data,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+    },
+  };
+
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  const code = res.getResponseCode();
+  const body = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
+  }
+
+  const json = JSON.parse(body);
+  const rawText = json && json.candidates && json.candidates[0] &&
+    json.candidates[0].content && json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(rawText);
+  return {
+    amount: Number(parsed.amount) || 0,
+    date: String(parsed.date || today),
+    time: String(parsed.time || ""),
+    description: String(parsed.description || ""),
+    account: String(parsed.account || ""),
+    category: String(parsed.category || ""),
+    storePlatform: String(parsed.storePlatform || ""),
+    type: String(parsed.type || "Expense"),
+    status: String(parsed.status || "Paid"),
+    notes: String(parsed.notes || ""),
+  };
 }
 
 function getAppBootstrapData(forceRefresh) {
@@ -731,6 +911,96 @@ function addExpenseEntry(payload) {
   }
 }
 
+/**
+ * Parses an uploaded transaction/receipt screenshot using Gemini Vision API.
+ * Reads GEMINI_API_KEY from Apps Script Script Properties.
+ */
+function parseExpenseImage(base64Data, mimeType, context) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set in Apps Script Script Properties.");
+  }
+  if (!base64Data) {
+    throw new Error("No image data provided.");
+  }
+
+  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const categories = (context && Array.isArray(context.categories)) ? context.categories : [];
+  const today = (context && context.today) ? context.today : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const promptText = [
+    "Extract transaction details from this payment/receipt screenshot into a single JSON object.",
+    "Return ONLY valid JSON with these exact keys:",
+    '- "amount": number (positive numeric amount, no currency symbol)',
+    '- "date": string (YYYY-MM-DD, fallback to "' + today + '" if not visible)',
+    '- "time": string (HH:mm 24-hour format, or "" if not visible)',
+    '- "description": string (concise description, e.g. "Transfer to <Recipient>" or merchant/store name)',
+    '- "account": string (source bank/wallet/account used to pay; prefer matching one of: ' + JSON.stringify(accounts) + ')',
+    '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
+    '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
+    '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
+  ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: promptText },
+          {
+            inlineData: {
+              mimeType: mimeType || "image/jpeg",
+              data: base64Data,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+    },
+  };
+
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  const code = res.getResponseCode();
+  const body = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
+  }
+
+  const json = JSON.parse(body);
+  const rawText = json && json.candidates && json.candidates[0] &&
+    json.candidates[0].content && json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(rawText);
+  return {
+    amount: Number(parsed.amount) || 0,
+    date: String(parsed.date || today),
+    time: String(parsed.time || ""),
+    description: String(parsed.description || ""),
+    account: String(parsed.account || ""),
+    category: String(parsed.category || ""),
+    storePlatform: String(parsed.storePlatform || ""),
+    type: String(parsed.type || "Expense"),
+    status: String(parsed.status || "Paid"),
+    notes: String(parsed.notes || ""),
+  };
+}
+
 function updateExpenseEntry(payload) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) {
@@ -770,6 +1040,96 @@ function updateExpenseEntry(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Parses an uploaded transaction/receipt screenshot using Gemini Vision API.
+ * Reads GEMINI_API_KEY from Apps Script Script Properties.
+ */
+function parseExpenseImage(base64Data, mimeType, context) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set in Apps Script Script Properties.");
+  }
+  if (!base64Data) {
+    throw new Error("No image data provided.");
+  }
+
+  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const categories = (context && Array.isArray(context.categories)) ? context.categories : [];
+  const today = (context && context.today) ? context.today : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const promptText = [
+    "Extract transaction details from this payment/receipt screenshot into a single JSON object.",
+    "Return ONLY valid JSON with these exact keys:",
+    '- "amount": number (positive numeric amount, no currency symbol)',
+    '- "date": string (YYYY-MM-DD, fallback to "' + today + '" if not visible)',
+    '- "time": string (HH:mm 24-hour format, or "" if not visible)',
+    '- "description": string (concise description, e.g. "Transfer to <Recipient>" or merchant/store name)',
+    '- "account": string (source bank/wallet/account used to pay; prefer matching one of: ' + JSON.stringify(accounts) + ')',
+    '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
+    '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
+    '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
+  ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: promptText },
+          {
+            inlineData: {
+              mimeType: mimeType || "image/jpeg",
+              data: base64Data,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+    },
+  };
+
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  const code = res.getResponseCode();
+  const body = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
+  }
+
+  const json = JSON.parse(body);
+  const rawText = json && json.candidates && json.candidates[0] &&
+    json.candidates[0].content && json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(rawText);
+  return {
+    amount: Number(parsed.amount) || 0,
+    date: String(parsed.date || today),
+    time: String(parsed.time || ""),
+    description: String(parsed.description || ""),
+    account: String(parsed.account || ""),
+    category: String(parsed.category || ""),
+    storePlatform: String(parsed.storePlatform || ""),
+    type: String(parsed.type || "Expense"),
+    status: String(parsed.status || "Paid"),
+    notes: String(parsed.notes || ""),
+  };
 }
 
 function deleteExpenseEntry(rowNumber) {
@@ -814,6 +1174,96 @@ function deleteExpenseEntry(rowNumber) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Parses an uploaded transaction/receipt screenshot using Gemini Vision API.
+ * Reads GEMINI_API_KEY from Apps Script Script Properties.
+ */
+function parseExpenseImage(base64Data, mimeType, context) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set in Apps Script Script Properties.");
+  }
+  if (!base64Data) {
+    throw new Error("No image data provided.");
+  }
+
+  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const categories = (context && Array.isArray(context.categories)) ? context.categories : [];
+  const today = (context && context.today) ? context.today : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const promptText = [
+    "Extract transaction details from this payment/receipt screenshot into a single JSON object.",
+    "Return ONLY valid JSON with these exact keys:",
+    '- "amount": number (positive numeric amount, no currency symbol)',
+    '- "date": string (YYYY-MM-DD, fallback to "' + today + '" if not visible)',
+    '- "time": string (HH:mm 24-hour format, or "" if not visible)',
+    '- "description": string (concise description, e.g. "Transfer to <Recipient>" or merchant/store name)',
+    '- "account": string (source bank/wallet/account used to pay; prefer matching one of: ' + JSON.stringify(accounts) + ')',
+    '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
+    '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
+    '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
+  ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: promptText },
+          {
+            inlineData: {
+              mimeType: mimeType || "image/jpeg",
+              data: base64Data,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+    },
+  };
+
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  const code = res.getResponseCode();
+  const body = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
+  }
+
+  const json = JSON.parse(body);
+  const rawText = json && json.candidates && json.candidates[0] &&
+    json.candidates[0].content && json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(rawText);
+  return {
+    amount: Number(parsed.amount) || 0,
+    date: String(parsed.date || today),
+    time: String(parsed.time || ""),
+    description: String(parsed.description || ""),
+    account: String(parsed.account || ""),
+    category: String(parsed.category || ""),
+    storePlatform: String(parsed.storePlatform || ""),
+    type: String(parsed.type || "Expense"),
+    status: String(parsed.status || "Paid"),
+    notes: String(parsed.notes || ""),
+  };
 }
 
 function sortExpensesByDate(existingSheet, lastPopulatedRow) {
@@ -971,6 +1421,96 @@ function upsertSource(payload) {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Parses an uploaded transaction/receipt screenshot using Gemini Vision API.
+ * Reads GEMINI_API_KEY from Apps Script Script Properties.
+ */
+function parseExpenseImage(base64Data, mimeType, context) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set in Apps Script Script Properties.");
+  }
+  if (!base64Data) {
+    throw new Error("No image data provided.");
+  }
+
+  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const categories = (context && Array.isArray(context.categories)) ? context.categories : [];
+  const today = (context && context.today) ? context.today : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const promptText = [
+    "Extract transaction details from this payment/receipt screenshot into a single JSON object.",
+    "Return ONLY valid JSON with these exact keys:",
+    '- "amount": number (positive numeric amount, no currency symbol)',
+    '- "date": string (YYYY-MM-DD, fallback to "' + today + '" if not visible)',
+    '- "time": string (HH:mm 24-hour format, or "" if not visible)',
+    '- "description": string (concise description, e.g. "Transfer to <Recipient>" or merchant/store name)',
+    '- "account": string (source bank/wallet/account used to pay; prefer matching one of: ' + JSON.stringify(accounts) + ')',
+    '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
+    '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
+    '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
+  ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: promptText },
+          {
+            inlineData: {
+              mimeType: mimeType || "image/jpeg",
+              data: base64Data,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+    },
+  };
+
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  const code = res.getResponseCode();
+  const body = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
+  }
+
+  const json = JSON.parse(body);
+  const rawText = json && json.candidates && json.candidates[0] &&
+    json.candidates[0].content && json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(rawText);
+  return {
+    amount: Number(parsed.amount) || 0,
+    date: String(parsed.date || today),
+    time: String(parsed.time || ""),
+    description: String(parsed.description || ""),
+    account: String(parsed.account || ""),
+    category: String(parsed.category || ""),
+    storePlatform: String(parsed.storePlatform || ""),
+    type: String(parsed.type || "Expense"),
+    status: String(parsed.status || "Paid"),
+    notes: String(parsed.notes || ""),
+  };
 }
 
 function deleteSource(idOrName) {
@@ -1172,4 +1712,94 @@ function processDueRecurringExpenses_() {
   } finally {
     lock.releaseLock();
   }
+}
+
+/**
+ * Parses an uploaded transaction/receipt screenshot using Gemini Vision API.
+ * Reads GEMINI_API_KEY from Apps Script Script Properties.
+ */
+function parseExpenseImage(base64Data, mimeType, context) {
+  const apiKey = PropertiesService.getScriptProperties().getProperty("GEMINI_API_KEY");
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set in Apps Script Script Properties.");
+  }
+  if (!base64Data) {
+    throw new Error("No image data provided.");
+  }
+
+  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const categories = (context && Array.isArray(context.categories)) ? context.categories : [];
+  const today = (context && context.today) ? context.today : Utilities.formatDate(new Date(), Session.getScriptTimeZone(), "yyyy-MM-dd");
+
+  const promptText = [
+    "Extract transaction details from this payment/receipt screenshot into a single JSON object.",
+    "Return ONLY valid JSON with these exact keys:",
+    '- "amount": number (positive numeric amount, no currency symbol)',
+    '- "date": string (YYYY-MM-DD, fallback to "' + today + '" if not visible)',
+    '- "time": string (HH:mm 24-hour format, or "" if not visible)',
+    '- "description": string (concise description, e.g. "Transfer to <Recipient>" or merchant/store name)',
+    '- "account": string (source bank/wallet/account used to pay; prefer matching one of: ' + JSON.stringify(accounts) + ')',
+    '- "category": string (best match from: ' + JSON.stringify(categories) + ', or "" if unsure)',
+    '- "storePlatform": string (destination bank/e-wallet/platform/store, e.g. "GCash", "Shopee", or "")',
+    '- "type": string ("Expense", "Income", or "Savings"; default "Expense")',
+    '- "status": string ("Paid", "Unpaid", or "Expected"; default "Paid")',
+    '- "notes": string (include reference number, transfer method, recipient account/number if visible, e.g. "Ref: 599908 | InstaPay to Ashley Manalo (GCash 09995240285)")',
+  ].join("\n");
+
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(apiKey);
+  const payload = {
+    contents: [
+      {
+        parts: [
+          { text: promptText },
+          {
+            inlineData: {
+              mimeType: mimeType || "image/jpeg",
+              data: base64Data,
+            },
+          },
+        ],
+      },
+    ],
+    generationConfig: {
+      responseMimeType: "application/json",
+      temperature: 0.1,
+    },
+  };
+
+  const res = UrlFetchApp.fetch(url, {
+    method: "post",
+    contentType: "application/json",
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  const code = res.getResponseCode();
+  const body = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error("Gemini API error (" + code + "): " + body.slice(0, 300));
+  }
+
+  const json = JSON.parse(body);
+  const rawText = json && json.candidates && json.candidates[0] &&
+    json.candidates[0].content && json.candidates[0].content.parts &&
+    json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text;
+
+  if (!rawText) {
+    throw new Error("Gemini returned an empty response.");
+  }
+
+  const parsed = JSON.parse(rawText);
+  return {
+    amount: Number(parsed.amount) || 0,
+    date: String(parsed.date || today),
+    time: String(parsed.time || ""),
+    description: String(parsed.description || ""),
+    account: String(parsed.account || ""),
+    category: String(parsed.category || ""),
+    storePlatform: String(parsed.storePlatform || ""),
+    type: String(parsed.type || "Expense"),
+    status: String(parsed.status || "Paid"),
+    notes: String(parsed.notes || ""),
+  };
 }

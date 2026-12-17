@@ -15,11 +15,13 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { TypeStatusIcon } from "@/components/finance/Icons";
+import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
 import { formatPesoCompact } from "@/lib/gas";
 import type {
   AppBootstrapData,
   CatalogItem,
   ExpenseEntryPayload,
+  ParsedExpenseResult,
   RecentExpenseItem,
   Transaction,
 } from "@/types/finance";
@@ -270,6 +272,27 @@ export function ExpenseFormView({
             </Select>
           </div>
         </Card>
+
+        {/* OCR Screenshot Upload (New entries only) */}
+        {!isEditing && (
+          <OcrUploadCard
+            accounts={bootstrap?.accounts ?? []}
+            categories={bootstrap?.categories ?? []}
+            today={today}
+            onParsed={(res: ParsedExpenseResult) => {
+              if (res.amount > 0) setAmount(String(res.amount));
+              if (res.date) setDate(res.date);
+              if (res.time) setTime(res.time);
+              if (res.description) setDescription(res.description);
+              if (res.account) setAccount(res.account);
+              if (res.category) setCategory(res.category);
+              if (res.storePlatform) setStorePlatform(res.storePlatform);
+              if (res.type) setType(res.type);
+              if (res.status) setStatus(res.status);
+              if (res.notes) setNotes(res.notes);
+            }}
+          />
+        )}
 
         {/* Quick-Fill (New entries only) */}
         {!isEditing && (
