@@ -54,12 +54,60 @@ function getTimeZone_() {
   return cachedTz_;
 }
 
+const CACHE_CHUNK_SIZE_ = 90000;
+
+function getChunkedCache_(cache, key) {
+  const raw = cache.get(key);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.__chunks === "number" && parsed.__chunks > 0) {
+      const chunkKeys = [];
+      for (let i = 0; i < parsed.__chunks; i++) {
+        chunkKeys.push(key + "_chunk_" + i);
+      }
+      const chunks = cache.getAll(chunkKeys);
+      let joined = "";
+      for (let i = 0; i < chunkKeys.length; i++) {
+        if (!chunks[chunkKeys[i]]) return null;
+        joined += chunks[chunkKeys[i]];
+      }
+      return JSON.parse(joined);
+    }
+    return parsed;
+  } catch (_) {
+    return null;
+  }
+}
+
+function putChunkedCache_(cache, key, obj, ttl) {
+  try {
+    const json = JSON.stringify(obj);
+    if (json.length <= CACHE_CHUNK_SIZE_) {
+      cache.put(key, json, ttl);
+      return;
+    }
+    const count = Math.ceil(json.length / CACHE_CHUNK_SIZE_);
+    const entries = {};
+    entries[key] = JSON.stringify({ __chunks: count });
+    for (let i = 0; i < count; i++) {
+      entries[key + "_chunk_" + i] = json.slice(
+        i * CACHE_CHUNK_SIZE_,
+        (i + 1) * CACHE_CHUNK_SIZE_,
+      );
+    }
+    cache.putAll(entries, ttl);
+  } catch (_) {}
+}
+
 function invalidateDataCaches_() {
   try {
-    CacheService.getScriptCache().removeAll([
-      CACHE_KEY_HOME,
-      CACHE_KEY_BOOTSTRAP,
-    ]);
+    const keys = [CACHE_KEY_HOME, CACHE_KEY_BOOTSTRAP];
+    for (let i = 0; i < 8; i++) {
+      keys.push(CACHE_KEY_HOME + "_chunk_" + i);
+      keys.push(CACHE_KEY_BOOTSTRAP + "_chunk_" + i);
+    }
+    CacheService.getScriptCache().removeAll(keys);
   } catch (_) {}
 }
 
@@ -137,11 +185,16 @@ function onEdit(e) {
 }
 
 function ensureActivityTimestampColumn_(sheet) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("activity_col_ok")) return;
   if (!sheet.getRange(HEADER_ROW, 12).getValue()) {
     sheet.getRange(HEADER_ROW, 12).setValue("Activity Updated At");
     sheet.getRange(FIRST_DATA_ROW, 12, sheet.getMaxRows() - HEADER_ROW, 1)
       .setNumberFormat("yyyy-mm-dd hh:mm:ss");
   }
+  try {
+    cache.put("activity_col_ok", "1", 21600);
+  } catch (_) {}
 }
 
 function ensureSourceReconcileColumn_(sheet) {
@@ -291,12 +344,8 @@ function getHomeDashboardData(forceRefresh) {
   const cache = CacheService.getScriptCache();
   if (!forceRefresh) {
     processDueRecurringExpenses_();
-    const cached = cache.get(CACHE_KEY_HOME);
-    if (cached) {
-      try {
-        return JSON.parse(cached);
-      } catch (_) {}
-    }
+    const cached = getChunkedCache_(cache, CACHE_KEY_HOME);
+    if (cached) return cached;
   } else {
     processDueRecurringExpenses_();
   }
@@ -340,9 +389,7 @@ function getHomeDashboardData(forceRefresh) {
     transactions: transactions,
   };
 
-  try {
-    cache.put(CACHE_KEY_HOME, JSON.stringify(result), CACHE_TTL_HOME);
-  } catch (_) {}
+  putChunkedCache_(cache, CACHE_KEY_HOME, result, CACHE_TTL_HOME);
 
   return result;
 }
@@ -571,13 +618,10 @@ function getAppBootstrapData(forceRefresh) {
   const cache = CacheService.getScriptCache();
 
   if (!forceRefresh) {
-    const cached = cache.get(CACHE_KEY_BOOTSTRAP);
+    const cached = getChunkedCache_(cache, CACHE_KEY_BOOTSTRAP);
     if (cached) {
-      try {
-        const parsed = JSON.parse(cached);
-        parsed.today = todayStr;
-        return parsed;
-      } catch (_) {}
+      cached.today = todayStr;
+      return cached;
     }
   }
 
@@ -743,29 +787,33 @@ function getAppBootstrapData(forceRefresh) {
     statuses: statuses,
   };
 
-  try {
-    cache.put(CACHE_KEY_BOOTSTRAP, JSON.stringify(result), CACHE_TTL_BOOTSTRAP);
-  } catch (_) {}
+  putChunkedCache_(cache, CACHE_KEY_BOOTSTRAP, result, CACHE_TTL_BOOTSTRAP);
 
   return result;
 }
 
-function findLastPopulatedRow_(sheet) {
+function findLastPopulatedRowInfo_(sheet) {
   const maxCheckRow = Math.max(sheet.getLastRow(), 50);
   const colABValues = sheet
     .getRange(FIRST_DATA_ROW, 1, maxCheckRow - FIRST_DATA_ROW + 1, 2)
     .getValues();
 
-  let lastPopulatedRow = HEADER_ROW;
-  for (let i = 0; i < colABValues.length; i++) {
+  for (let i = colABValues.length - 1; i >= 0; i--) {
     if (
       String(colABValues[i][0] || "").trim() !== "" ||
       String(colABValues[i][1] || "").trim() !== ""
     ) {
-      lastPopulatedRow = FIRST_DATA_ROW + i;
+      return {
+        row: FIRST_DATA_ROW + i,
+        lastDate: colABValues[i][0],
+      };
     }
   }
-  return lastPopulatedRow;
+  return { row: HEADER_ROW, lastDate: null };
+}
+
+function findLastPopulatedRow_(sheet) {
+  return findLastPopulatedRowInfo_(sheet).row;
 }
 
 function buildEntryRowValues_(targetRow, payload, activityAt) {
@@ -855,7 +903,8 @@ function addExpenseEntry(payload) {
   try {
     const sheet = readExpenseSheet_();
     ensureActivityTimestampColumn_(sheet);
-    const lastPopulatedRow = findLastPopulatedRow_(sheet);
+    const lastInfo = findLastPopulatedRowInfo_(sheet);
+    const lastPopulatedRow = lastInfo.row;
     const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
     const firstNewRow = lastPopulatedRow + 1;
     if (firstNewRow > sheet.getMaxRows()) {
@@ -863,9 +912,7 @@ function addExpenseEntry(payload) {
     }
 
     const lastExistingDateVal =
-      lastPopulatedRow >= FIRST_DATA_ROW
-        ? sheet.getRange(lastPopulatedRow, 1).getValue()
-        : null;
+      lastPopulatedRow >= FIRST_DATA_ROW ? lastInfo.lastDate : null;
 
     const sourceRange = sheet.getRange(templateRow, 1, 1, 12);
     const targetRange = sheet.getRange(firstNewRow, 1, 1, 12);

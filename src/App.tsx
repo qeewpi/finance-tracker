@@ -184,13 +184,13 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         await runGas("addExpenseEntry", payload);
         showToast("Entry saved");
       }
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
       if (!addAnother) {
         setRoute((prev) => ({
           view: "home",
           subView: prev.view === "form" ? prev.returnTo : "home",
         }));
       }
+      void Promise.all([loadHome(true), loadBootstrap(true)]);
       return true;
     } catch (err) {
       showToast(
@@ -208,11 +208,11 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     try {
       await runGas("deleteExpenseEntry", row);
       showToast("Entry deleted");
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
       setRoute((prev) => ({
         view: "home",
         subView: prev.view === "form" ? prev.returnTo : "home",
       }));
+      void Promise.all([loadHome(true), loadBootstrap(true)]);
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to delete entry",
