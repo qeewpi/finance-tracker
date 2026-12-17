@@ -73,6 +73,16 @@ export function HomeView({
     );
   };
 
+  const navigateToTransactions = (
+    nextStatus: "All" | "Unpaid",
+    nextTypes: string[],
+  ) => {
+    setStatusFilter(nextStatus);
+    setTypeFilters(nextTypes);
+    setHideFutureDates(false);
+    onSubViewChange("all-transactions");
+  };
+
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return transactions.filter((tx) => {
@@ -204,7 +214,18 @@ export function HomeView({
           </div>
 
           <div className="grid grid-cols-3 gap-2">
-            <Card className="items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center">
+            <Card
+              role="button"
+              tabIndex={0}
+              onClick={() => navigateToTransactions("All", ["Savings"])}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigateToTransactions("All", ["Savings"]);
+                }
+              }}
+              className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
+            >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <Landmark className="size-3.5" />
               </span>
@@ -216,7 +237,18 @@ export function HomeView({
               </div>
             </Card>
 
-            <Card className="items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center">
+            <Card
+              role="button"
+              tabIndex={0}
+              onClick={() => navigateToTransactions("Unpaid", ["Income"])}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigateToTransactions("Unpaid", ["Income"]);
+                }
+              }}
+              className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
+            >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <ArrowDownLeft className="size-3.5" />
               </span>
@@ -228,7 +260,18 @@ export function HomeView({
               </div>
             </Card>
 
-            <Card className="items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center">
+            <Card
+              role="button"
+              tabIndex={0}
+              onClick={() => navigateToTransactions("Unpaid", [])}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  navigateToTransactions("Unpaid", []);
+                }
+              }}
+              className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
+            >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[#ffecee] text-[#e0192d]">
                 <AlertCircle className="size-3.5" />
               </span>
