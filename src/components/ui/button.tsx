@@ -8,7 +8,7 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-[#bf1124] shadow-xs",
+        default: "bg-primary text-primary-foreground hover:bg-[#bf1124]",
         destructive: "bg-[#ffecee] text-[#d70015] hover:bg-[#ffd3d9]",
         outline: "border border-border bg-card hover:bg-accent hover:text-accent-foreground",
         secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
@@ -19,7 +19,7 @@ const buttonVariants = cva(
         default: "h-11 px-5 py-2.5",
         sm: "h-8 px-3 text-xs",
         lg: "h-12 px-6 text-base",
-        icon: "size-9 rounded-full bg-card border border-border/60 shadow-2xs",
+        icon: "size-9 rounded-full bg-card border border-border/60",
       },
     },
     defaultVariants: {

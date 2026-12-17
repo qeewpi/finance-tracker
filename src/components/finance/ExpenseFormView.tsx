@@ -294,7 +294,7 @@ export function ExpenseFormView({
               />
 
               {quickOpen && quickResults.length > 0 && (
-                <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 shadow-lg">
+                <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5">
                   {quickResults.map((entry, idx) =>
                     entry.kind === "catalog" ? (
                       <button

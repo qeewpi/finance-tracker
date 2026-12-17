@@ -295,7 +295,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-lg ${
+          className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-xs font-semibold text-white ${
             toast.isError ? "bg-destructive" : "bg-foreground"
           }`}
         >

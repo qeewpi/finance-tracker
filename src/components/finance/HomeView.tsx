@@ -184,7 +184,7 @@ export function HomeView({
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Search description, source, category, store..."
-          className="bg-card shadow-2xs"
+          className="bg-card"
           autoFocus
         />
       )}
@@ -478,7 +478,7 @@ export function HomeView({
       <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 mx-auto flex max-w-[432px] items-center justify-center gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5">
         <nav
           aria-label="Navigation"
-          className="pointer-events-auto flex items-center rounded-full bg-card p-1 shadow-md border border-border/50"
+          className="pointer-events-auto flex items-center rounded-full bg-card p-1 border border-border/50"
         >
           <button
             type="button"
@@ -507,7 +507,7 @@ export function HomeView({
           <Button
             type="button"
             size="lg"
-            className="pointer-events-auto h-12 rounded-full px-5 shadow-md"
+            className="pointer-events-auto h-12 rounded-full px-5"
             onClick={() => onEditSource(null)}
           >
             <Plus className="size-4" />
@@ -517,7 +517,7 @@ export function HomeView({
           <Button
             type="button"
             size="lg"
-            className="pointer-events-auto h-12 rounded-full px-5 shadow-md"
+            className="pointer-events-auto h-12 rounded-full px-5"
             onClick={onNewEntry}
           >
             <Plus className="size-4" />
