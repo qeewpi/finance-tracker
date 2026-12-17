@@ -955,11 +955,11 @@
           if (this.state.prefetchStarted) return;
           this.state.prefetchStarted = true;
           setTimeout(() => {
-            if (!this.state.prefetchedFormHtml && !HomeCache.get("page_html_form_v6")) {
+            if (!this.state.prefetchedFormHtml && !HomeCache.get("page_html_form_v7")) {
               HomeRPC.run("getPageHtml", "form")
                 .then((html) => {
                   this.state.prefetchedFormHtml = html;
-                  HomeCache.set("page_html_form_v6", html);
+                  HomeCache.set("page_html_form_v7", html);
                 })
                 .catch(() => {});
             }
@@ -1565,7 +1565,7 @@
         },
 
         async openExpenseForm() {
-          const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form_v6");
+          const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form_v7");
           if (cachedHtml) {
             document.open();
             document.write(cachedHtml);
@@ -1575,7 +1575,7 @@
           HomeUI.setLoading(true, "Opening form...");
           try {
             const html = await HomeRPC.run("getPageHtml", "form");
-            HomeCache.set("page_html_form_v6", html);
+            HomeCache.set("page_html_form_v7", html);
             document.open();
             document.write(html);
             document.close();
