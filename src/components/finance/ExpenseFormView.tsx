@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, RotateCcw, Sparkles, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -470,11 +470,11 @@ export function ExpenseFormView({
             {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
               <Button
                 type="button"
-                variant="secondary"
-                className="mt-1 w-full"
+                className="mt-1.5 w-full bg-[#146c2e] text-white hover:bg-[#0f5423]"
                 disabled={saving}
                 onClick={() => onMarkPaid(editingTx.row)}
               >
+                <CheckCircle2 className="size-4" />
                 Mark as Paid
               </Button>
             )}
@@ -556,20 +556,9 @@ export function ExpenseFormView({
               </Button>
             </>
           ) : (
-            <>
-              <Button
-                type="button"
-                variant="secondary"
-                className="w-full"
-                disabled={saving}
-                onClick={(e) => handleFormSubmit(e, true)}
-              >
-                Save &amp; Add Another
-              </Button>
-              <Button type="submit" className="w-full" disabled={saving}>
-                {saving ? "Saving..." : "Save Entry"}
-              </Button>
-            </>
+            <Button type="submit" className="col-span-2 w-full" disabled={saving}>
+              {saving ? "Saving..." : "Save Entry"}
+            </Button>
           )}
         </div>
       </form>
