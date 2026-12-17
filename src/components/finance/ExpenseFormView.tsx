@@ -31,6 +31,7 @@ interface ExpenseFormViewProps {
   onBack: () => void;
   onSubmit: (payload: ExpenseEntryPayload, addAnother: boolean) => Promise<boolean>;
   onDelete: (row: number) => void;
+  onMarkPaid?: (row: number) => void;
 }
 
 export function ExpenseFormView({
@@ -40,6 +41,7 @@ export function ExpenseFormView({
   onBack,
   onSubmit,
   onDelete,
+  onMarkPaid,
 }: ExpenseFormViewProps) {
   const isEditing = Boolean(editingTx);
   const today = bootstrap?.today || new Date().toISOString().slice(0, 10);
@@ -537,6 +539,16 @@ export function ExpenseFormView({
               >
                 Delete
               </Button>
+              {editingTx.status === "Unpaid" && onMarkPaid && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={saving}
+                  onClick={() => onMarkPaid(editingTx.row)}
+                >
+                  Mark as Paid
+                </Button>
+              )}
               <Button type="submit" className="flex-1" disabled={saving}>
                 {saving ? "Updating..." : "Update Entry"}
               </Button>

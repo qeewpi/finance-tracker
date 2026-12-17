@@ -145,17 +145,19 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   };
 
   const handleMarkPaid = async (row: number) => {
-    setLoading(true);
+    setSaving(true);
     try {
       await runGas("markTransactionPaid", row);
       showToast("Marked as Paid");
       await loadHome(true);
+      setRoute({ view: "home", subView: "home" });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to mark as paid",
         true,
       );
-      setLoading(false);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -279,6 +281,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onBack={() => setRoute({ view: "home", subView: "home" })}
           onSubmit={handleSaveEntry}
           onDelete={handleDeleteEntry}
+          onMarkPaid={handleMarkPaid}
         />
       )}
 

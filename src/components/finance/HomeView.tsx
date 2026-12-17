@@ -577,17 +577,9 @@ function TransactionRow({
               {tx.dateLabel} · {tx.account}
             </span>
             {isUnpaid ? (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMarkPaid(tx.row);
-                }}
-                className="shrink-0 cursor-pointer rounded-full bg-[#ffecee] px-2 py-0.5 text-[11px] font-semibold text-[#e0192d] hover:bg-[#ffd3d9]"
-                title="Mark as Paid"
-              >
-                Unpaid · Pay
-              </button>
+              <Badge variant="primary" className="px-2 py-0.5 text-[11px]">
+                Unpaid
+              </Badge>
             ) : tx.status !== "Paid" ? (
               <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
                 {tx.status}
