@@ -16,8 +16,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
+import {
+  HomeDashboardSkeleton,
+  SourcesListSkeleton,
+  TransactionsListSkeleton,
+} from "@/components/finance/Skeletons";
 import { formatPesoCompact, formatPesoParts } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
@@ -168,6 +174,8 @@ export function HomeView({
       ? `${sources.length} ${sources.length === 1 ? "account" : "accounts"}`
       : data?.monthLabel || "Monthly Cashflow";
 
+  const isInitialLoading = !data && loading;
+
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
       {/* Top App Bar */}
@@ -176,9 +184,13 @@ export function HomeView({
           <h1 className="text-[22px] font-bold tracking-tight text-foreground">
             {headerTitle}
           </h1>
-          <p className="text-xs font-semibold text-muted-foreground">
-            {headerSubtitle}
-          </p>
+          {isInitialLoading ? (
+            <Skeleton className="mt-1 h-3.5 w-24 rounded-md" />
+          ) : (
+            <p className="text-xs font-semibold text-muted-foreground">
+              {headerSubtitle}
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-2">
           {subView !== "home" && (
@@ -231,8 +243,15 @@ export function HomeView({
         />
       )}
 
+      {/* Initial Cold-Start Skeletons */}
+      {isInitialLoading && subView === "home" && <HomeDashboardSkeleton />}
+      {isInitialLoading && subView === "all-transactions" && (
+        <TransactionsListSkeleton />
+      )}
+      {isInitialLoading && subView === "all-sources" && <SourcesListSkeleton />}
+
       {/* Home Hero & KPIs */}
-      {subView === "home" && (
+      {!isInitialLoading && subView === "home" && (
         <section className="flex flex-col gap-3">
           <div className="py-1 text-center">
             <div className="mb-1.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-muted-foreground">
@@ -356,7 +375,7 @@ export function HomeView({
       )}
 
       {/* Sources Drawer (Home) or Full Sources List */}
-      {(subView === "home" || subView === "all-sources") && (
+      {!isInitialLoading && (subView === "home" || subView === "all-sources") && (
         <Card className="gap-3 px-5 py-4">
           {subView === "home" && (
             <button
@@ -455,7 +474,7 @@ export function HomeView({
       )}
 
       {/* Today's Transactions */}
-      {subView === "home" && todayTransactions.length > 0 && (
+      {!isInitialLoading && subView === "home" && todayTransactions.length > 0 && (
         <Card className="gap-4">
           <div className="flex items-center justify-between">
             <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
@@ -480,7 +499,7 @@ export function HomeView({
       )}
 
       {/* Recent / All Transactions */}
-      {subView !== "all-sources" && (
+      {!isInitialLoading && subView !== "all-sources" && (
         <Card className="gap-3">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">

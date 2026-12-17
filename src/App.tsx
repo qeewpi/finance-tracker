@@ -71,7 +71,12 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const [bootstrap, setBootstrap] = useState<AppBootstrapData | null>(() =>
     readCache<AppBootstrapData>(CACHE_KEY_BOOTSTRAP),
   );
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(
+    () => !readCache<HomeDashboardData>(CACHE_KEY_HOME),
+  );
+  const [bootstrapLoading, setBootstrapLoading] = useState(
+    () => !readCache<AppBootstrapData>(CACHE_KEY_BOOTSTRAP),
+  );
   const [saving, setSaving] = useState(false);
   const [hideAmounts, setHideAmounts] = useState<boolean>(
     () => homeData?.hideAmounts ?? readHideAmountsFallback(),
@@ -138,6 +143,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
 
   const loadBootstrap = useCallback(
     async (forceRefresh = false) => {
+      setBootstrapLoading(true);
       try {
         const fresh = await runGas<AppBootstrapData>(
           "getAppBootstrapData",
@@ -150,6 +156,8 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           err instanceof Error ? err.message : "Failed to load form options",
           true,
         );
+      } finally {
+        setBootstrapLoading(false);
       }
     },
     [showToast],
@@ -369,6 +377,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       {route.view === "form" && (
         <ExpenseFormView
           bootstrap={bootstrap}
+          bootstrapLoading={!bootstrap && bootstrapLoading}
           editingTx={route.editingTx}
           saving={saving}
           onBack={() => setRoute({ view: "home", subView: route.returnTo })}

@@ -13,6 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { TypeStatusIcon } from "@/components/finance/Icons";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
@@ -28,6 +29,7 @@ import type {
 
 interface ExpenseFormViewProps {
   bootstrap: AppBootstrapData | null;
+  bootstrapLoading?: boolean;
   editingTx: Transaction | null;
   saving: boolean;
   onBack: () => void;
@@ -38,6 +40,7 @@ interface ExpenseFormViewProps {
 
 export function ExpenseFormView({
   bootstrap,
+  bootstrapLoading = false,
   editingTx,
   saving,
   onBack,
@@ -310,63 +313,67 @@ export function ExpenseFormView({
               </span>
             </div>
 
-            <div className="relative">
-              <Input
-                value={quickQuery}
-                onFocus={() => setQuickOpen(true)}
-                onChange={(e) => {
-                  setQuickQuery(e.target.value);
-                  setQuickOpen(true);
-                }}
-                placeholder="Search catalog or recent expenses..."
-              />
+            {bootstrapLoading ? (
+              <Skeleton className="h-11 w-full rounded-2xl" />
+            ) : (
+              <div className="relative">
+                <Input
+                  value={quickQuery}
+                  onFocus={() => setQuickOpen(true)}
+                  onChange={(e) => {
+                    setQuickQuery(e.target.value);
+                    setQuickOpen(true);
+                  }}
+                  placeholder="Search catalog or recent expenses..."
+                />
 
-              {quickOpen && quickResults.length > 0 && (
-                <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5">
-                  {quickResults.map((entry, idx) =>
-                    entry.kind === "catalog" ? (
-                      <button
-                        key={`cat-${idx}-${entry.item.name}`}
-                        type="button"
-                        onClick={() => applyCatalogItem(entry.item)}
-                        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-foreground">
-                            {entry.item.name}
+                {quickOpen && quickResults.length > 0 && (
+                  <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5">
+                    {quickResults.map((entry, idx) =>
+                      entry.kind === "catalog" ? (
+                        <button
+                          key={`cat-${idx}-${entry.item.name}`}
+                          type="button"
+                          onClick={() => applyCatalogItem(entry.item)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-foreground">
+                              {entry.item.name}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              Catalog · {entry.item.category || "Uncategorized"}
+                            </div>
                           </div>
-                          <div className="truncate text-xs text-muted-foreground">
-                            Catalog · {entry.item.category || "Uncategorized"}
+                          <Badge variant="primary">
+                            {formatPesoCompact(entry.item.unitPrice)}
+                          </Badge>
+                        </button>
+                      ) : (
+                        <button
+                          key={`rec-${idx}-${entry.item.name}`}
+                          type="button"
+                          onClick={() => applyRecentItem(entry.item)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-foreground">
+                              {entry.item.name}
+                            </div>
+                            <div className="truncate text-xs text-muted-foreground">
+                              Recent · {entry.item.account || "General"}
+                            </div>
                           </div>
-                        </div>
-                        <Badge variant="primary">
-                          {formatPesoCompact(entry.item.unitPrice)}
-                        </Badge>
-                      </button>
-                    ) : (
-                      <button
-                        key={`rec-${idx}-${entry.item.name}`}
-                        type="button"
-                        onClick={() => applyRecentItem(entry.item)}
-                        className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-semibold text-foreground">
-                            {entry.item.name}
-                          </div>
-                          <div className="truncate text-xs text-muted-foreground">
-                            Recent · {entry.item.account || "General"}
-                          </div>
-                        </div>
-                        <Badge variant="default">
-                          {formatPesoCompact(entry.item.amount)}
-                        </Badge>
-                      </button>
-                    ),
-                  )}
-                </div>
-              )}
-            </div>
+                          <Badge variant="default">
+                            {formatPesoCompact(entry.item.amount)}
+                          </Badge>
+                        </button>
+                      ),
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
 
             {selectedCatalog && (
               <div className="flex flex-col gap-3 rounded-2xl bg-secondary p-3">
@@ -428,36 +435,48 @@ export function ExpenseFormView({
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="accountInput">Source</Label>
-            <Input
-              id="accountInput"
-              list="accountOptions"
-              placeholder="e.g. Maya, MariBank, Cash on Hand"
-              value={account}
-              onChange={(e) => setAccount(e.target.value)}
-              required
-            />
-            <datalist id="accountOptions">
-              {(bootstrap?.accounts ?? []).map((opt) => (
-                <option key={opt} value={opt} />
-              ))}
-            </datalist>
+            {!isEditing && bootstrapLoading ? (
+              <Skeleton className="h-11 w-full rounded-2xl" />
+            ) : (
+              <>
+                <Input
+                  id="accountInput"
+                  list="accountOptions"
+                  placeholder="e.g. Maya, MariBank, Cash on Hand"
+                  value={account}
+                  onChange={(e) => setAccount(e.target.value)}
+                  required
+                />
+                <datalist id="accountOptions">
+                  {(bootstrap?.accounts ?? []).map((opt) => (
+                    <option key={opt} value={opt} />
+                  ))}
+                </datalist>
+              </>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="categoryInput">Category</Label>
-            <Input
-              id="categoryInput"
-              list="categoryOptions"
-              placeholder="e.g. Household Items, Laundry, Food"
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              required
-            />
-            <datalist id="categoryOptions">
-              {(bootstrap?.categories ?? []).map((opt) => (
-                <option key={opt} value={opt} />
-              ))}
-            </datalist>
+            {!isEditing && bootstrapLoading ? (
+              <Skeleton className="h-11 w-full rounded-2xl" />
+            ) : (
+              <>
+                <Input
+                  id="categoryInput"
+                  list="categoryOptions"
+                  placeholder="e.g. Household Items, Laundry, Food"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  required
+                />
+                <datalist id="categoryOptions">
+                  {(bootstrap?.categories ?? []).map((opt) => (
+                    <option key={opt} value={opt} />
+                  ))}
+                </datalist>
+              </>
+            )}
           </div>
 
           <div className="flex flex-col gap-1.5">
