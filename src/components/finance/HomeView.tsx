@@ -441,13 +441,13 @@ export function HomeView({
 
               {subView === "home" && (
                 <div className="flex justify-end">
-                  <Button
+                  <button
                     type="button"
-                    variant="secondary"
                     onClick={() => onSubViewChange("all-sources")}
+                    className="cursor-pointer rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent"
                   >
                     See all
-                  </Button>
+                  </button>
                 </div>
               )}
             </div>
@@ -495,13 +495,13 @@ export function HomeView({
                 {filteredTransactions.length === 1 ? "entry" : "entries"}
               </span>
               {subView === "home" && (
-                <Button
+                <button
                   type="button"
-                  variant="secondary"
                   onClick={() => navigateToTransactions("All", [])}
+                  className="cursor-pointer rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent"
                 >
                   See all
-                </Button>
+                </button>
               )}
             </div>
           </div>
