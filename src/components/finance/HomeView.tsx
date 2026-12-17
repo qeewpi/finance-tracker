@@ -4,6 +4,7 @@ import {
   ArrowDownLeft,
   ArrowLeft,
   ChevronDown,
+  ChevronRight,
   Eye,
   EyeOff,
   Landmark,
@@ -441,13 +442,15 @@ export function HomeView({
 
               {subView === "home" && (
                 <div className="flex justify-end">
-                  <button
+                  <Button
                     type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="View all sources"
                     onClick={() => onSubViewChange("all-sources")}
-                    className="cursor-pointer rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent"
                   >
-                    See all
-                  </button>
+                    <ChevronRight className="size-4" />
+                  </Button>
                 </div>
               )}
             </div>
@@ -495,13 +498,15 @@ export function HomeView({
                 {filteredTransactions.length === 1 ? "entry" : "entries"}
               </span>
               {subView === "home" && (
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label="View all transactions"
                   onClick={() => navigateToTransactions("All", [])}
-                  className="cursor-pointer rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-muted-foreground transition-colors hover:bg-accent"
                 >
-                  See all
-                </button>
+                  <ChevronRight className="size-4" />
+                </Button>
               )}
             </div>
           </div>
