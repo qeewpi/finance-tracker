@@ -4,6 +4,8 @@ import {
   ArrowDownLeft,
   ArrowLeft,
   ChevronDown,
+  Eye,
+  EyeOff,
   Landmark,
   Plus,
   RefreshCw,
@@ -56,6 +58,25 @@ export function HomeView({
   const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
   const [hideFutureDates, setHideFutureDates] = useState(false);
+  const [hideAmounts, setHideAmounts] = useState(() => {
+    try {
+      return localStorage.getItem("ft_hide_amounts") === "1";
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleHideAmounts = () => {
+    setHideAmounts((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("ft_hide_amounts", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   const activeStatusFilter =
     subView === "all-transactions" ? allStatusFilter : statusFilter;
@@ -218,14 +239,30 @@ export function HomeView({
       {subView === "home" && (
         <section className="flex flex-col gap-3">
           <div className="py-1 text-center">
-            <div className="mb-1.5 text-[15px] font-semibold text-muted-foreground">
-              Total Balance
+            <div className="mb-1.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-muted-foreground">
+              <span>Total Balance</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={toggleHideAmounts}
+                aria-label={hideAmounts ? "Show amounts" : "Hide amounts"}
+                title={hideAmounts ? "Show amounts" : "Hide amounts"}
+              >
+                {hideAmounts ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </Button>
             </div>
             <div className="tabular-nums text-[44px] font-bold leading-[1.05] tracking-[-0.055em] text-foreground">
-              {heroParts.sign}₱{heroParts.whole}
-              <span className="text-[26.5px] text-muted-foreground">
-                .{heroParts.cents}
-              </span>
+              {hideAmounts ? (
+                "•••••"
+              ) : (
+                <>
+                  {heroParts.sign}₱{heroParts.whole}
+                  <span className="text-[26.5px] text-muted-foreground">
+                    .{heroParts.cents}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -246,7 +283,7 @@ export function HomeView({
                 <Landmark className="size-3.5" />
               </span>
               <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
-                {formatPesoCompact(kpis.savings)}
+                {hideAmounts ? "•••••" : formatPesoCompact(kpis.savings)}
               </div>
               <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
                 Savings
@@ -269,7 +306,7 @@ export function HomeView({
                 <ArrowDownLeft className="size-3.5" />
               </span>
               <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
-                {formatPesoCompact(kpis.expected)}
+                {hideAmounts ? "•••••" : formatPesoCompact(kpis.expected)}
               </div>
               <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
                 Expected
@@ -292,7 +329,7 @@ export function HomeView({
                 <AlertCircle className="size-3.5" />
               </span>
               <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
-                {formatPesoCompact(kpis.unpaid)}
+                {hideAmounts ? "•••••" : formatPesoCompact(kpis.unpaid)}
               </div>
               <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
                 Unpaid
@@ -306,7 +343,9 @@ export function HomeView({
                 Projected Month-End
               </span>
               <span className="tabular-nums text-[18px] font-bold leading-[1.2] text-foreground">
-                {projectedParts.sign}₱{projectedParts.whole}.{projectedParts.cents}
+                {hideAmounts
+                  ? "•••••"
+                  : `${projectedParts.sign}₱${projectedParts.whole}.${projectedParts.cents}`}
               </span>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-muted-foreground">
