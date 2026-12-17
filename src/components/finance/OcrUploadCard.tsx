@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import { Camera, Loader2, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardTitle } from "@/components/ui/card";
 import { runGas } from "@/lib/gas";
 import type { ParsedExpenseResult } from "@/types/finance";
 
@@ -98,9 +98,7 @@ export function OcrUploadCard({
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <Sparkles className="size-4 text-primary shrink-0" />
-            <span className="text-base font-bold tracking-tight text-foreground whitespace-nowrap">
-              Scan Receipt
-            </span>
+            <CardTitle className="whitespace-nowrap">Scan Receipt</CardTitle>
             {parsedSuccess && (
               <Badge variant="success" className="text-[10px] shrink-0">
                 Auto-filled

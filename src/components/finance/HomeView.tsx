@@ -405,7 +405,6 @@ export function HomeView({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
                     onClick={() => onSubViewChange("all-sources")}
                   >
                     See all
@@ -460,7 +459,6 @@ export function HomeView({
                 <Button
                   type="button"
                   variant="secondary"
-                  size="sm"
                   onClick={() => navigateToTransactions("All", [])}
                 >
                   See all
