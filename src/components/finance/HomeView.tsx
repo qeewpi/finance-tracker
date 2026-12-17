@@ -446,6 +446,7 @@ export function HomeView({
                     type="button"
                     variant="ghost"
                     size="icon"
+                    className="-mr-2.5"
                     aria-label="View all sources"
                     onClick={() => onSubViewChange("all-sources")}
                   >
@@ -502,6 +503,7 @@ export function HomeView({
                   type="button"
                   variant="ghost"
                   size="icon"
+                  className="-mr-2.5"
                   aria-label="View all transactions"
                   onClick={() => navigateToTransactions("All", [])}
                 >
