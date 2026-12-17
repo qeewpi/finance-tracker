@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ExpenseFormView } from "@/components/finance/ExpenseFormView";
 import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
 import { SourceDetailView } from "@/components/finance/SourceDetailView";
@@ -23,6 +23,23 @@ interface ToastState {
 
 const CACHE_KEY_HOME = "home_dashboard_v2";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
+const STORAGE_KEY_HIDE_AMOUNTS = "ft_hide_amounts";
+
+function readHideAmountsFallback(): boolean {
+  try {
+    return localStorage.getItem(STORAGE_KEY_HIDE_AMOUNTS) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeHideAmountsFallback(next: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY_HIDE_AMOUNTS, next ? "1" : "0");
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function readCache<T>(key: string): T | null {
   try {
@@ -56,6 +73,11 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   );
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [hideAmounts, setHideAmounts] = useState<boolean>(
+    () => homeData?.hideAmounts ?? readHideAmountsFallback(),
+  );
+  const hideAmountsRef = useRef(hideAmounts);
+  const hideAmountsVersionRef = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -67,16 +89,41 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     }, 3200);
   }, []);
 
+  const applyHideAmountsState = useCallback((value: boolean, syncHomeData = true) => {
+    hideAmountsRef.current = value;
+    setHideAmounts(value);
+    writeHideAmountsFallback(value);
+    if (!syncHomeData) return;
+    setHomeData((curr) => {
+      if (!curr) return curr;
+      const updated = { ...curr, hideAmounts: value };
+      writeCache(CACHE_KEY_HOME, updated);
+      return updated;
+    });
+  }, []);
+
   const loadHome = useCallback(
     async (forceRefresh = false) => {
       setLoading(true);
+      const hideVerAtStart = hideAmountsVersionRef.current;
       try {
         const fresh = await runGas<HomeDashboardData>(
           "getHomeDashboardData",
           forceRefresh,
         );
-        setHomeData(fresh);
-        writeCache(CACHE_KEY_HOME, fresh);
+        let resolvedFresh = fresh;
+        if (hideVerAtStart === hideAmountsVersionRef.current) {
+          if (typeof fresh.hideAmounts === "boolean") {
+            applyHideAmountsState(fresh.hideAmounts, false);
+          }
+        } else {
+          resolvedFresh = {
+            ...fresh,
+            hideAmounts: hideAmountsRef.current,
+          };
+        }
+        setHomeData(resolvedFresh);
+        writeCache(CACHE_KEY_HOME, resolvedFresh);
       } catch (err) {
         showToast(
           err instanceof Error ? err.message : "Failed to load expenses",
@@ -86,7 +133,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         setLoading(false);
       }
     },
-    [showToast],
+    [applyHideAmountsState, showToast],
   );
 
   const loadBootstrap = useCallback(
@@ -139,6 +186,26 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       );
     } catch (err) {
       setHomeData(prev);
+      showToast(
+        err instanceof Error ? err.message : "Failed to update setting",
+        true,
+      );
+    }
+  };
+
+  const handleToggleHideAmounts = async (next: boolean) => {
+    const prev = hideAmountsRef.current;
+    const toggleVersion = ++hideAmountsVersionRef.current;
+    applyHideAmountsState(next);
+    try {
+      const res = await runGas<{ hideAmounts: boolean }>("setHideAmounts", next);
+      if (hideAmountsVersionRef.current === toggleVersion) {
+        applyHideAmountsState(Boolean(res.hideAmounts));
+      }
+    } catch (err) {
+      if (hideAmountsVersionRef.current === toggleVersion) {
+        applyHideAmountsState(prev);
+      }
       showToast(
         err instanceof Error ? err.message : "Failed to update setting",
         true,
@@ -279,6 +346,8 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
           onRefresh={() => loadHome(true)}
+          hideAmounts={hideAmounts}
+          onToggleHideAmounts={handleToggleHideAmounts}
           onToggleIncludeSavings={handleToggleIncludeSavings}
           onMarkPaid={handleMarkPaid}
           onNewEntry={() =>

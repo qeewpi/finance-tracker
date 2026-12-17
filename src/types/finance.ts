@@ -41,6 +41,7 @@ export interface HomeKPIs {
 export interface HomeDashboardData {
   monthLabel: string;
   todayIso: string;
+  hideAmounts?: boolean;
   kpis: HomeKPIs;
   balances: unknown[];
   sources: SourceItem[];

@@ -33,6 +33,8 @@ interface HomeViewProps {
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
   onRefresh: () => void;
+  hideAmounts: boolean;
+  onToggleHideAmounts: (next: boolean) => void;
   onToggleIncludeSavings: (next: boolean) => void;
   onMarkPaid: (row: number) => void;
   onNewEntry: () => void;
@@ -53,6 +55,8 @@ export function HomeView({
   searchQuery,
   onSearchQueryChange: setSearchQuery,
   onRefresh,
+  hideAmounts,
+  onToggleHideAmounts,
   onToggleIncludeSavings,
   onMarkPaid,
   onNewEntry,
@@ -65,24 +69,9 @@ export function HomeView({
   const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
   const [hideFutureDates, setHideFutureDates] = useState(false);
-  const [hideAmounts, setHideAmounts] = useState(() => {
-    try {
-      return localStorage.getItem("ft_hide_amounts") === "1";
-    } catch {
-      return false;
-    }
-  });
 
   const toggleHideAmounts = () => {
-    setHideAmounts((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem("ft_hide_amounts", next ? "1" : "0");
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
+    onToggleHideAmounts(!hideAmounts);
   };
 
   const activeStatusFilter =

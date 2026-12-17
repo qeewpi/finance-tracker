@@ -8,11 +8,12 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 60;
+const HTML_CACHE_VERSION = 61;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v7";
+const CACHE_KEY_HOME = "home_data_v8";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
+const PROP_HIDE_AMOUNTS = "HIDE_AMOUNTS";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -361,12 +362,19 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
   return transactions;
 }
 
+function getHideAmountsPreference_() {
+  return PropertiesService.getUserProperties().getProperty(PROP_HIDE_AMOUNTS) === "1";
+}
+
 function getHomeDashboardData(forceRefresh) {
   const cache = CacheService.getScriptCache();
   if (!forceRefresh) {
     processDueRecurringExpenses_();
     const cached = getChunkedCache_(cache, CACHE_KEY_HOME);
-    if (cached) return cached;
+    if (cached) {
+      cached.hideAmounts = getHideAmountsPreference_();
+      return cached;
+    }
   } else {
     processDueRecurringExpenses_();
   }
@@ -414,6 +422,7 @@ function getHomeDashboardData(forceRefresh) {
   const result = {
     monthLabel: fmt.formatMonthYear(now),
     todayIso: todayIso,
+    hideAmounts: getHideAmountsPreference_(),
     kpis: {
       availableCash: availableCash,
       savings: savings,
@@ -460,6 +469,15 @@ function setIncludeSavings(includeSavings) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function setHideAmounts(hideAmounts) {
+  const flag = Boolean(hideAmounts);
+  PropertiesService.getUserProperties().setProperty(PROP_HIDE_AMOUNTS, flag ? "1" : "0");
+  invalidateDataCaches_();
+  return {
+    hideAmounts: flag,
+  };
 }
 
 /**
