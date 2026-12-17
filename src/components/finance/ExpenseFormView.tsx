@@ -467,6 +467,17 @@ export function ExpenseFormView({
                 ))}
               </SelectContent>
             </Select>
+            {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-1 w-full"
+                disabled={saving}
+                onClick={() => onMarkPaid(editingTx.row)}
+              >
+                Mark as Paid
+              </Button>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2.5">
@@ -528,28 +539,19 @@ export function ExpenseFormView({
         </Card>
 
         {/* Bottom Action Bar */}
-        <div className="fixed right-0 bottom-0 left-0 z-40 mx-auto flex max-w-[432px] items-center gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5">
+        <div className="fixed right-0 bottom-0 left-0 z-40 mx-auto grid max-w-[432px] grid-cols-2 gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5">
           {isEditing && editingTx ? (
             <>
               <Button
                 type="button"
                 variant="destructive"
+                className="w-full"
                 disabled={saving}
                 onClick={() => onDelete(editingTx.row)}
               >
                 Delete
               </Button>
-              {editingTx.status === "Unpaid" && onMarkPaid && (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={saving}
-                  onClick={() => onMarkPaid(editingTx.row)}
-                >
-                  Mark as Paid
-                </Button>
-              )}
-              <Button type="submit" className="flex-1" disabled={saving}>
+              <Button type="submit" className="w-full" disabled={saving}>
                 {saving ? "Updating..." : "Update Entry"}
               </Button>
             </>
@@ -558,13 +560,13 @@ export function ExpenseFormView({
               <Button
                 type="button"
                 variant="secondary"
-                className="flex-1"
+                className="w-full"
                 disabled={saving}
                 onClick={(e) => handleFormSubmit(e, true)}
               >
                 Save &amp; Add Another
               </Button>
-              <Button type="submit" className="flex-1" disabled={saving}>
+              <Button type="submit" className="w-full" disabled={saving}>
                 {saving ? "Saving..." : "Save Entry"}
               </Button>
             </>

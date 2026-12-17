@@ -152,11 +152,16 @@ export function SourceDetailView({
           </div>
         </Card>
 
-        <div className="fixed right-0 bottom-0 left-0 z-40 mx-auto flex max-w-[432px] items-center gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5">
+        <div
+          className={`fixed right-0 bottom-0 left-0 z-40 mx-auto grid max-w-[432px] gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5 ${
+            isNew ? "grid-cols-2" : "grid-cols-3"
+          }`}
+        >
           {!isNew && (
             <Button
               type="button"
               variant="destructive"
+              className="w-full"
               disabled={saving}
               onClick={() => onDelete(source.id || source.name)}
             >
@@ -166,14 +171,14 @@ export function SourceDetailView({
           <Button
             type="button"
             variant="secondary"
-            className="flex-1"
+            className="w-full"
             disabled={saving}
             onClick={handleReset}
           >
             Reset
           </Button>
-          <Button type="submit" className="flex-[1.4]" disabled={saving}>
-            {saving ? "Saving..." : "Save Changes"}
+          <Button type="submit" className="w-full" disabled={saving}>
+            {saving ? "Saving..." : "Save"}
           </Button>
         </div>
       </form>
