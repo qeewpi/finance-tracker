@@ -511,6 +511,7 @@ export function ExpenseFormView({
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
+                className="min-w-0 w-full appearance-none"
                 required
               />
             </div>
@@ -521,6 +522,7 @@ export function ExpenseFormView({
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
+                className="min-w-0 w-full appearance-none"
               />
             </div>
           </div>

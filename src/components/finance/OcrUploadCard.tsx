@@ -96,11 +96,11 @@ export function OcrUploadCard({
       />
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Sparkles className="h-4 w-4 text-primary shrink-0" />
-            <span className="text-sm font-medium">Scan Receipt / Screenshot</span>
+            <span className="text-sm font-medium whitespace-nowrap">Scan Receipt</span>
             {parsedSuccess && (
-              <Badge variant="success" className="text-[10px]">
+              <Badge variant="success" className="text-[10px] shrink-0">
                 Auto-filled
               </Badge>
             )}
