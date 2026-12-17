@@ -1,0 +1,97 @@
+export interface Transaction {
+  row: number;
+  dateIso: string;
+  dateLabel: string;
+  timeIso: string;
+  timeLabel: string;
+  description: string;
+  account: string;
+  source: string;
+  category: string;
+  storePlatform: string;
+  seller: string;
+  type: "Expense" | "Income" | "Savings" | "Starting Cash" | string;
+  status: "Paid" | "Unpaid" | "Expected" | "On Hand" | string;
+  amount: number;
+  cashBalance: number;
+  notes: string;
+  activityAt: string | number | null;
+}
+
+export interface SourceItem {
+  rowNumber?: number;
+  id: string;
+  name: string;
+  currentBalance: number;
+  type: "Spendable" | "Savings";
+  updatedAt?: string;
+  balanceAsOf?: string | number | null;
+}
+
+export interface HomeKPIs {
+  availableCash: number;
+  savings: number;
+  expected: number;
+  unpaid: number;
+  projectedMonthEnd: number;
+  includeSavings: boolean;
+}
+
+export interface HomeDashboardData {
+  monthLabel: string;
+  todayIso: string;
+  kpis: HomeKPIs;
+  balances: unknown[];
+  sources: SourceItem[];
+  transactions: Transaction[];
+}
+
+export interface CatalogItem {
+  name: string;
+  unitPrice: number;
+  category: string;
+  storePlatform: string;
+  seller: string;
+  notes: string;
+}
+
+export interface RecentExpenseItem {
+  name: string;
+  account: string;
+  category: string;
+  storePlatform: string;
+  type: string;
+  status: string;
+  amount: number;
+  notes: string;
+  dateLabel: string;
+}
+
+export interface AppBootstrapData {
+  today: string;
+  catalog: CatalogItem[];
+  recentExpenses: RecentExpenseItem[];
+  accounts: string[];
+  sources: string[];
+  categories: string[];
+  storePlatforms: string[];
+  sellers: string[];
+  types: string[];
+  statuses: string[];
+}
+
+export interface ExpenseEntryPayload {
+  row?: number;
+  date: string;
+  time: string;
+  description: string;
+  account: string;
+  category: string;
+  storePlatform: string;
+  type: string;
+  status: string;
+  amount: number;
+  notes: string;
+  isRecurring?: boolean;
+  recurringUntil?: string;
+}

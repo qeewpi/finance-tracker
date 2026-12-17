@@ -1,0 +1,16 @@
+node_modules/**
+src/**
+dist/**
+package.json
+package-lock.json
+tsconfig.json
+vite.config.ts
+components.json
+README.md
+TODO.md
+index.html
+Home.html
+ExpenseForm.html
+Theme.html
+UIComponents.html
+AppClient.html

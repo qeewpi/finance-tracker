@@ -1,0 +1,615 @@
+import { useMemo, useState } from "react";
+import {
+  AlertCircle,
+  ArrowDownLeft,
+  ArrowLeft,
+  ChevronDown,
+  Home as HomeIcon,
+  Landmark,
+  Plus,
+  RefreshCw,
+  Search,
+  Table2,
+} from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
+import { SourceAvatar } from "@/components/finance/Icons";
+import { formatPesoCompact, formatPesoParts } from "@/lib/gas";
+import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
+
+export type HomeSubView = "home" | "all-transactions" | "all-sources";
+
+interface HomeViewProps {
+  data: HomeDashboardData | null;
+  loading: boolean;
+  subView: HomeSubView;
+  onSubViewChange: (view: HomeSubView) => void;
+  onRefresh: () => void;
+  onToggleIncludeSavings: (next: boolean) => void;
+  onMarkPaid: (row: number) => void;
+  onNewEntry: () => void;
+  onEditTransaction: (tx: Transaction) => void;
+  onEditSource: (source: SourceItem | null) => void;
+}
+
+const SHEET_URL =
+  "https://docs.google.com/spreadsheets/d/1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA/edit#gid=728913347";
+
+export function HomeView({
+  data,
+  loading,
+  subView,
+  onSubViewChange,
+  onRefresh,
+  onToggleIncludeSavings,
+  onMarkPaid,
+  onNewEntry,
+  onEditTransaction,
+  onEditSource,
+}: HomeViewProps) {
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"All" | "Unpaid">("All");
+  const [typeFilters, setTypeFilters] = useState<string[]>([]);
+  const [hideFutureDates, setHideFutureDates] = useState(false);
+
+  const transactions = data?.transactions ?? [];
+  const sources = data?.sources ?? [];
+  const todayIso = data?.todayIso ?? "";
+  const kpis = data?.kpis ?? {
+    availableCash: 0,
+    savings: 0,
+    expected: 0,
+    unpaid: 0,
+    projectedMonthEnd: 0,
+    includeSavings: false,
+  };
+
+  const toggleTypeFilter = (t: string) => {
+    setTypeFilters((prev) =>
+      prev.includes(t) ? prev.filter((item) => item !== t) : [...prev, t],
+    );
+  };
+
+  const filteredTransactions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return transactions.filter((tx) => {
+      if (statusFilter === "Unpaid" && tx.status !== "Unpaid") return false;
+      if (typeFilters.length > 0 && !typeFilters.includes(tx.type)) return false;
+      if (hideFutureDates && todayIso && tx.dateIso > todayIso) return false;
+      if (q) {
+        const hay = [
+          tx.description,
+          tx.account,
+          tx.category,
+          tx.storePlatform,
+          tx.status,
+          tx.type,
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [transactions, statusFilter, typeFilters, hideFutureDates, todayIso, searchQuery]);
+
+  const todayTransactions = useMemo(
+    () => transactions.filter((tx) => todayIso && tx.dateIso === todayIso),
+    [transactions, todayIso],
+  );
+
+  const visibleRecent = useMemo(
+    () =>
+      subView === "all-transactions"
+        ? filteredTransactions
+        : filteredTransactions.slice(0, 12),
+    [filteredTransactions, subView],
+  );
+
+  const heroParts = formatPesoParts(kpis.availableCash);
+  const projectedParts = formatPesoParts(kpis.projectedMonthEnd);
+
+  const headerTitle =
+    subView === "all-transactions"
+      ? "All Transactions"
+      : subView === "all-sources"
+        ? "Sources"
+        : "Expenses";
+
+  const headerSubtitle =
+    subView === "all-sources"
+      ? `${sources.length} ${sources.length === 1 ? "account" : "accounts"}`
+      : data?.monthLabel || "Monthly Cashflow";
+
+  return (
+    <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
+      {/* Top App Bar */}
+      <header className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-bold tracking-tight text-foreground">
+            {headerTitle}
+          </h1>
+          <p className="text-xs font-semibold text-muted-foreground">
+            {headerSubtitle}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {subView !== "home" && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => onSubViewChange("home")}
+              title="Back to Home"
+              aria-label="Back to Home"
+            >
+              <ArrowLeft className="size-4" />
+            </Button>
+          )}
+          {subView !== "all-sources" && (
+            <Button
+              type="button"
+              variant={searchOpen ? "default" : "outline"}
+              size="icon"
+              onClick={() => setSearchOpen((v) => !v)}
+              title="Search transactions"
+              aria-label="Search transactions"
+            >
+              <Search className="size-4" />
+            </Button>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onRefresh}
+            disabled={loading}
+            title="Refresh"
+            aria-label="Refresh"
+          >
+            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+          </Button>
+        </div>
+      </header>
+
+      {/* Collapsible Search */}
+      {searchOpen && subView !== "all-sources" && (
+        <Input
+          type="search"
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Search description, source, category, store..."
+          className="bg-card shadow-2xs"
+          autoFocus
+        />
+      )}
+
+      {/* Home Hero & KPIs */}
+      {subView === "home" && (
+        <section className="flex flex-col gap-3">
+          <div className="py-1 text-center">
+            <div className="mb-1.5 text-[15px] font-semibold text-muted-foreground">
+              Total Balance
+            </div>
+            <div className="tabular-nums text-[44px] font-bold leading-[1.05] tracking-[-0.055em] text-foreground">
+              {heroParts.sign}₱{heroParts.whole}
+              <span className="text-[26.5px] text-muted-foreground">
+                .{heroParts.cents}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <Card className="items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center">
+              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
+                <Landmark className="size-3.5" />
+              </span>
+              <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
+                {formatPesoCompact(kpis.savings)}
+              </div>
+              <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+                Savings
+              </div>
+            </Card>
+
+            <Card className="items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center">
+              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
+                <ArrowDownLeft className="size-3.5" />
+              </span>
+              <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
+                {formatPesoCompact(kpis.expected)}
+              </div>
+              <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+                Expected
+              </div>
+            </Card>
+
+            <Card className="items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center">
+              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[#ffecee] text-[#e0192d]">
+                <AlertCircle className="size-3.5" />
+              </span>
+              <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
+                {formatPesoCompact(kpis.unpaid)}
+              </div>
+              <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+                Unpaid
+              </div>
+            </Card>
+          </div>
+
+          <Card className="flex-row items-center justify-between rounded-[28px] px-5 py-4">
+            <div className="flex flex-col gap-1">
+              <span className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+                Projected Month-End
+              </span>
+              <span className="tabular-nums text-[18px] font-bold leading-[1.2] text-foreground">
+                {projectedParts.sign}₱{projectedParts.whole}.{projectedParts.cents}
+              </span>
+            </div>
+            <label className="flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-muted-foreground">
+              <span>+ Savings</span>
+              <Switch
+                checked={kpis.includeSavings}
+                onCheckedChange={onToggleIncludeSavings}
+              />
+            </label>
+          </Card>
+        </section>
+      )}
+
+      {/* Sources Drawer (Home) or Full Sources List */}
+      {(subView === "home" || subView === "all-sources") && (
+        <Card className="gap-3 px-5 py-4">
+          {subView === "home" && (
+            <button
+              type="button"
+              onClick={() => setSourcesOpen((v) => !v)}
+              className="flex w-full cursor-pointer items-center justify-between text-left"
+            >
+              <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+                Sources
+              </span>
+              <div className="flex items-center gap-1.5">
+                <div className="flex items-center -space-x-1">
+                  {sources.slice(0, 4).map((src) => (
+                    <SourceAvatar key={src.id} name={src.name} size="sm" />
+                  ))}
+                </div>
+                <ChevronDown
+                  className={`size-4 text-muted-foreground transition-transform ${
+                    sourcesOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </div>
+            </button>
+          )}
+
+          {(subView === "all-sources" || sourcesOpen) && (
+            <div className="flex flex-col gap-3">
+              <div
+                className={
+                  subView === "all-sources"
+                    ? "flex flex-col gap-2.5"
+                    : "no-scrollbar flex snap-x snap-proximity gap-2.5 overflow-x-auto pb-1"
+                }
+              >
+                {sources.map((src) => {
+                  const parts = formatPesoParts(src.currentBalance);
+                  return (
+                    <button
+                      key={src.id}
+                      type="button"
+                      onClick={() => onEditSource(src)}
+                      className={`flex cursor-pointer flex-col justify-between gap-2 rounded-[20px] bg-secondary p-3.5 text-left transition-colors hover:bg-accent ${
+                        subView === "all-sources"
+                          ? "w-full"
+                          : "min-w-[80%] shrink-0 snap-start"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <SourceAvatar name={src.name} size="sm" />
+                          <span className="text-sm font-semibold text-muted-foreground">
+                            {src.name}
+                          </span>
+                        </div>
+                        <Badge
+                          variant={src.type === "Savings" ? "default" : "primary"}
+                        >
+                          {src.type}
+                        </Badge>
+                      </div>
+                      <div className="tabular-nums text-2xl font-bold tracking-tight text-foreground">
+                        {parts.sign}₱{parts.whole}
+                        <span className="text-sm text-muted-foreground">
+                          .{parts.cents}
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+                {sources.length === 0 && (
+                  <p className="py-2 text-center text-sm text-muted-foreground">
+                    No sources yet.
+                  </p>
+                )}
+              </div>
+
+              {subView === "home" && (
+                <div className="flex justify-end">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => onSubViewChange("all-sources")}
+                  >
+                    See all
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* Today's Transactions */}
+      {subView === "home" && todayTransactions.length > 0 && (
+        <Card className="gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+              Today&apos;s transactions
+            </span>
+            <span className="text-xs font-semibold text-muted-foreground">
+              {todayTransactions.length}{" "}
+              {todayTransactions.length === 1 ? "entry" : "entries"}
+            </span>
+          </div>
+          <div className="divide-y divide-border/50">
+            {todayTransactions.map((tx) => (
+              <TransactionRow
+                key={`today-${tx.row}`}
+                tx={tx}
+                onSelect={onEditTransaction}
+                onMarkPaid={onMarkPaid}
+              />
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {/* Recent / All Transactions */}
+      {subView !== "all-sources" && (
+        <Card className="gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+              {subView === "all-transactions"
+                ? "Transactions"
+                : "Recent transactions"}
+            </span>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-muted-foreground">
+                {filteredTransactions.length}{" "}
+                {filteredTransactions.length === 1 ? "entry" : "entries"}
+              </span>
+              {subView === "home" && (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => onSubViewChange("all-transactions")}
+                >
+                  See all
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {/* Filter Strip */}
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {(["All", "Unpaid"] as const).map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatusFilter(tab)}
+                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                  statusFilter === tab
+                    ? "bg-foreground text-card"
+                    : "bg-secondary text-muted-foreground hover:bg-accent"
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+            {(["Expense", "Income", "Savings"] as const).map((t) => {
+              const active = typeFilters.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => toggleTypeFilter(t)}
+                  className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                    active
+                      ? "bg-[#ffecee] text-[#e0192d]"
+                      : "bg-secondary text-muted-foreground hover:bg-accent"
+                  }`}
+                >
+                  {t === "Expense" ? "Expenses" : t}
+                </button>
+              );
+            })}
+          </div>
+
+          {subView === "all-transactions" && (
+            <label className="flex cursor-pointer items-center justify-between px-0.5 text-xs font-semibold text-muted-foreground">
+              <span>Hide future dates</span>
+              <Switch
+                checked={hideFutureDates}
+                onCheckedChange={setHideFutureDates}
+              />
+            </label>
+          )}
+
+          <div className="divide-y divide-border/50">
+            {visibleRecent.map((tx) => (
+              <TransactionRow
+                key={tx.row}
+                tx={tx}
+                onSelect={onEditTransaction}
+                onMarkPaid={onMarkPaid}
+              />
+            ))}
+            {visibleRecent.length === 0 && (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                No matching transactions.
+              </p>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* Floating Bottom Dock */}
+      <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-40 mx-auto flex max-w-[432px] items-center justify-center gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5">
+        <nav
+          aria-label="Navigation"
+          className="pointer-events-auto flex items-center rounded-full bg-card p-1 shadow-md border border-border/50"
+        >
+          <button
+            type="button"
+            onClick={() => onSubViewChange("home")}
+            className={`inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors ${
+              subView === "home"
+                ? "bg-secondary text-foreground"
+                : "text-muted-foreground hover:text-foreground"
+            }`}
+          >
+            <HomeIcon className="size-4" />
+            Home
+          </button>
+          <a
+            href={SHEET_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <Table2 className="size-4" />
+            Sheet
+          </a>
+        </nav>
+
+        {subView === "all-sources" ? (
+          <Button
+            type="button"
+            size="lg"
+            className="pointer-events-auto h-12 rounded-full px-5 shadow-md"
+            onClick={() => onEditSource(null)}
+          >
+            <Plus className="size-4" />
+            Add Source
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            className="pointer-events-auto h-12 rounded-full px-5 shadow-md"
+            onClick={onNewEntry}
+          >
+            <Plus className="size-4" />
+            New Entry
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TransactionRow({
+  tx,
+  onSelect,
+  onMarkPaid,
+}: {
+  tx: Transaction;
+  onSelect: (tx: Transaction) => void;
+  onMarkPaid: (row: number) => void;
+}) {
+  const isInflow = tx.type === "Income" || tx.type === "Starting Cash";
+  const isUnpaid = tx.status === "Unpaid";
+  const initial = (tx.description || "?").charAt(0).toUpperCase();
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelect(tx)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(tx);
+        }
+      }}
+      className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-secondary/60 rounded-xl px-1.5 -mx-1.5"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <span
+          className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
+            isInflow
+              ? "bg-[#e9f7ee] text-[#146c2e]"
+              : isUnpaid
+                ? "bg-[#ffecee] text-[#e0192d]"
+                : "bg-secondary text-foreground"
+          }`}
+        >
+          {initial}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[15px] font-semibold text-foreground">
+            {tx.description}
+          </div>
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <span className="truncate">
+              {tx.dateLabel} · {tx.account}
+            </span>
+            {isUnpaid ? (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMarkPaid(tx.row);
+                }}
+                className="shrink-0 cursor-pointer rounded-full bg-[#ffecee] px-2 py-0.5 text-[11px] font-semibold text-[#e0192d] hover:bg-[#ffd3d9]"
+                title="Mark as Paid"
+              >
+                Unpaid · Pay
+              </button>
+            ) : tx.status !== "Paid" ? (
+              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
+                {tx.status}
+              </Badge>
+            ) : null}
+          </div>
+        </div>
+      </div>
+
+      <div className="shrink-0 text-right">
+        <div
+          className={`tabular-nums text-[15px] font-semibold ${
+            isInflow ? "text-[#146c2e]" : "text-foreground"
+          }`}
+        >
+          {isInflow ? "+" : "-"}
+          {formatPesoCompact(tx.amount)}
+        </div>
+        {tx.category && (
+          <div className="mt-0.5 text-[11px] font-medium text-[#a1a1a6]">
+            {tx.category}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

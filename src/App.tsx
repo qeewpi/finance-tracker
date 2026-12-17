@@ -1,0 +1,298 @@
+import { useCallback, useEffect, useState } from "react";
+import { ExpenseFormView } from "@/components/finance/ExpenseFormView";
+import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
+import { SourceDetailView } from "@/components/finance/SourceDetailView";
+import { runGas } from "@/lib/gas";
+import type {
+  AppBootstrapData,
+  ExpenseEntryPayload,
+  HomeDashboardData,
+  SourceItem,
+  Transaction,
+} from "@/types/finance";
+
+type RouteState =
+  | { view: "home"; subView: HomeSubView }
+  | { view: "form"; editingTx: Transaction | null }
+  | { view: "source-detail"; source: SourceItem | null };
+
+interface ToastState {
+  message: string;
+  isError: boolean;
+}
+
+const CACHE_KEY_HOME = "home_dashboard_v2";
+const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
+
+function readCache<T>(key: string): T | null {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCache(key: string, value: unknown) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function App({ initialRoute = "home" }: { initialRoute?: string }) {
+  const [route, setRoute] = useState<RouteState>(() =>
+    initialRoute === "form"
+      ? { view: "form", editingTx: null }
+      : { view: "home", subView: "home" },
+  );
+
+  const [homeData, setHomeData] = useState<HomeDashboardData | null>(() =>
+    readCache<HomeDashboardData>(CACHE_KEY_HOME),
+  );
+  const [bootstrap, setBootstrap] = useState<AppBootstrapData | null>(() =>
+    readCache<AppBootstrapData>(CACHE_KEY_BOOTSTRAP),
+  );
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+
+  const showToast = useCallback((message: string, isError = false) => {
+    setToast({ message, isError });
+    window.setTimeout(() => {
+      setToast((curr) => (curr?.message === message ? null : curr));
+    }, 3200);
+  }, []);
+
+  const loadHome = useCallback(
+    async (forceRefresh = false) => {
+      setLoading(true);
+      try {
+        const fresh = await runGas<HomeDashboardData>(
+          "getHomeDashboardData",
+          forceRefresh,
+        );
+        setHomeData(fresh);
+        writeCache(CACHE_KEY_HOME, fresh);
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : "Failed to load expenses",
+          true,
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [showToast],
+  );
+
+  const loadBootstrap = useCallback(
+    async (forceRefresh = false) => {
+      try {
+        const fresh = await runGas<AppBootstrapData>(
+          "getAppBootstrapData",
+          forceRefresh,
+        );
+        setBootstrap(fresh);
+        writeCache(CACHE_KEY_BOOTSTRAP, fresh);
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : "Failed to load form options",
+          true,
+        );
+      }
+    },
+    [showToast],
+  );
+
+  useEffect(() => {
+    loadHome(false);
+    loadBootstrap(false);
+  }, [loadHome, loadBootstrap]);
+
+  const handleToggleIncludeSavings = async (next: boolean) => {
+    if (!homeData) return;
+    const prev = homeData;
+    setHomeData({
+      ...homeData,
+      kpis: { ...homeData.kpis, includeSavings: next },
+    });
+    try {
+      const res = await runGas<{
+        includeSavings: boolean;
+        projectedMonthEnd: number;
+      }>("setIncludeSavings", next);
+      setHomeData((curr) =>
+        curr
+          ? {
+              ...curr,
+              kpis: {
+                ...curr.kpis,
+                includeSavings: res.includeSavings,
+                projectedMonthEnd: res.projectedMonthEnd,
+              },
+            }
+          : curr,
+      );
+    } catch (err) {
+      setHomeData(prev);
+      showToast(
+        err instanceof Error ? err.message : "Failed to update setting",
+        true,
+      );
+    }
+  };
+
+  const handleMarkPaid = async (row: number) => {
+    setLoading(true);
+    try {
+      await runGas("markTransactionPaid", row);
+      showToast("Marked as Paid");
+      await loadHome(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to mark as paid",
+        true,
+      );
+      setLoading(false);
+    }
+  };
+
+  const handleSaveEntry = async (
+    payload: ExpenseEntryPayload,
+    addAnother: boolean,
+  ): Promise<boolean> => {
+    setSaving(true);
+    try {
+      if (payload.row) {
+        await runGas("updateExpenseEntry", payload);
+        showToast("Entry updated");
+      } else {
+        await runGas("addExpenseEntry", payload);
+        showToast("Entry saved");
+      }
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      if (!addAnother) {
+        setRoute({ view: "home", subView: "home" });
+      }
+      return true;
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to save entry",
+        true,
+      );
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteEntry = async (row: number) => {
+    setSaving(true);
+    try {
+      await runGas("deleteExpenseEntry", row);
+      showToast("Entry deleted");
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      setRoute({ view: "home", subView: "home" });
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to delete entry",
+        true,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveSource = async (payload: {
+    id?: string;
+    name: string;
+    currentBalance: number;
+    type: "Spendable" | "Savings";
+  }) => {
+    setSaving(true);
+    try {
+      await runGas("upsertSource", payload);
+      showToast("Source saved");
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      setRoute({ view: "home", subView: "all-sources" });
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to save source",
+        true,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteSource = async (idOrName: string) => {
+    setSaving(true);
+    try {
+      await runGas("deleteSource", idOrName);
+      showToast("Source deleted");
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      setRoute({ view: "home", subView: "all-sources" });
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Failed to delete source",
+        true,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <>
+      {route.view === "home" && (
+        <HomeView
+          data={homeData}
+          loading={loading}
+          subView={route.subView}
+          onSubViewChange={(subView) => setRoute({ view: "home", subView })}
+          onRefresh={() => loadHome(true)}
+          onToggleIncludeSavings={handleToggleIncludeSavings}
+          onMarkPaid={handleMarkPaid}
+          onNewEntry={() => setRoute({ view: "form", editingTx: null })}
+          onEditTransaction={(tx) => setRoute({ view: "form", editingTx: tx })}
+          onEditSource={(source) => setRoute({ view: "source-detail", source })}
+        />
+      )}
+
+      {route.view === "form" && (
+        <ExpenseFormView
+          bootstrap={bootstrap}
+          editingTx={route.editingTx}
+          saving={saving}
+          onBack={() => setRoute({ view: "home", subView: "home" })}
+          onSubmit={handleSaveEntry}
+          onDelete={handleDeleteEntry}
+        />
+      )}
+
+      {route.view === "source-detail" && (
+        <SourceDetailView
+          source={route.source}
+          saving={saving}
+          onBack={() => setRoute({ view: "home", subView: "all-sources" })}
+          onSave={handleSaveSource}
+          onDelete={handleDeleteSource}
+        />
+      )}
+
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-lg ${
+            toast.isError ? "bg-destructive" : "bg-foreground"
+          }`}
+        >
+          {toast.message}
+        </div>
+      )}
+    </>
+  );
+}
+export default App;

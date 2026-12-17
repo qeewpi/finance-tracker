@@ -8,7 +8,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 36;
+const HTML_CACHE_VERSION = 37;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
@@ -67,21 +67,24 @@ function include(filename) {
   return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
-function getEvaluatedHtml_(file) {
+function getEvaluatedHtml_(routeKey) {
+  const normalizedRoute = routeKey === "form" || routeKey === "ExpenseForm" ? "form" : "home";
   const cache = CacheService.getScriptCache();
-  const cacheKey = "page_html_v" + HTML_CACHE_VERSION + "_" + file;
+  const cacheKey = "page_html_v" + HTML_CACHE_VERSION + "_" + normalizedRoute;
   const cachedHtml = cache.get(cacheKey);
   if (cachedHtml) return cachedHtml;
 
-  const html = HtmlService.createTemplateFromFile(file).evaluate().getContent();
+  const template = HtmlService.createTemplateFromFile("App");
+  template.initialRoute = normalizedRoute;
+  const html = template.evaluate().getContent();
   try {
     cache.put(cacheKey, html, CACHE_TTL_HTML);
   } catch (_) {}
   return html;
 }
 
-function renderPage(templateName, title) {
-  return HtmlService.createHtmlOutput(getEvaluatedHtml_(templateName))
+function renderPage(routeKey, title) {
+  return HtmlService.createHtmlOutput(getEvaluatedHtml_(routeKey))
     .setTitle(title)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag(
@@ -169,16 +172,15 @@ function openExpenseModal() {
 function doGet(e) {
   const page = (e && e.parameter && e.parameter.page) || "home";
   const routes = {
-    home: { file: "Home", title: "Expenses" },
-    form: { file: "ExpenseForm", title: "New Entry" },
+    home: { route: "home", title: "Expenses" },
+    form: { route: "form", title: "New Entry" },
   };
-  const route = routes[page] || routes.home;
-  return renderPage(route.file, route.title);
+  const target = routes[page] || routes.home;
+  return renderPage(target.route, target.title);
 }
 
 function getPageHtml(pageName) {
-  const allowed = { home: "Home", form: "ExpenseForm" };
-  return getEvaluatedHtml_(allowed[pageName] || "Home");
+  return getEvaluatedHtml_(pageName === "form" ? "form" : "home");
 }
 
 function createBatchDateFormatter_(tz) {
