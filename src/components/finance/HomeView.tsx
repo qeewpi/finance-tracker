@@ -53,7 +53,16 @@ export function HomeView({
   const [sourcesOpen, setSourcesOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"All" | "Unpaid">("All");
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
+  const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Unpaid">("All");
+  const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
   const [hideFutureDates, setHideFutureDates] = useState(false);
+
+  const activeStatusFilter =
+    subView === "all-transactions" ? allStatusFilter : statusFilter;
+  const activeTypeFilters =
+    subView === "all-transactions" ? allTypeFilters : typeFilters;
+  const setActiveStatusFilter =
+    subView === "all-transactions" ? setAllStatusFilter : setStatusFilter;
 
   const transactions = data?.transactions ?? [];
   const sources = data?.sources ?? [];
@@ -68,7 +77,9 @@ export function HomeView({
   };
 
   const toggleTypeFilter = (t: string) => {
-    setTypeFilters((prev) =>
+    const setter =
+      subView === "all-transactions" ? setAllTypeFilters : setTypeFilters;
+    setter((prev) =>
       prev.includes(t) ? prev.filter((item) => item !== t) : [...prev, t],
     );
   };
@@ -77,8 +88,8 @@ export function HomeView({
     nextStatus: "All" | "Unpaid",
     nextTypes: string[],
   ) => {
-    setStatusFilter(nextStatus);
-    setTypeFilters(nextTypes);
+    setAllStatusFilter(nextStatus);
+    setAllTypeFilters(nextTypes);
     setHideFutureDates(false);
     onSubViewChange("all-transactions");
   };
@@ -86,9 +97,9 @@ export function HomeView({
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return transactions.filter((tx) => {
-      if (statusFilter === "Unpaid" && tx.status !== "Unpaid") return false;
-      if (typeFilters.length > 0 && !typeFilters.includes(tx.type)) return false;
-      if (hideFutureDates && todayIso && tx.dateIso > todayIso) return false;
+      if (activeStatusFilter === "Unpaid" && tx.status !== "Unpaid") return false;
+      if (activeTypeFilters.length > 0 && !activeTypeFilters.includes(tx.type)) return false;
+      if (subView === "all-transactions" && hideFutureDates && todayIso && tx.dateIso > todayIso) return false;
       if (q) {
         const hay = [
           tx.description,
@@ -104,7 +115,7 @@ export function HomeView({
       }
       return true;
     });
-  }, [transactions, statusFilter, typeFilters, hideFutureDates, todayIso, searchQuery]);
+  }, [transactions, activeStatusFilter, activeTypeFilters, subView, hideFutureDates, todayIso, searchQuery]);
 
   const todayTransactions = useMemo(
     () =>
@@ -445,7 +456,7 @@ export function HomeView({
                   type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => onSubViewChange("all-transactions")}
+                  onClick={() => navigateToTransactions("All", [])}
                 >
                   See all
                 </Button>
@@ -459,9 +470,9 @@ export function HomeView({
               <button
                 key={tab}
                 type="button"
-                onClick={() => setStatusFilter(tab)}
+                onClick={() => setActiveStatusFilter(tab)}
                 className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  statusFilter === tab
+                  activeStatusFilter === tab
                     ? "bg-foreground text-card"
                     : "bg-secondary text-muted-foreground hover:bg-accent"
                 }`}
@@ -470,7 +481,7 @@ export function HomeView({
               </button>
             ))}
             {(["Expense", "Income", "Savings"] as const).map((t) => {
-              const active = typeFilters.includes(t);
+              const active = activeTypeFilters.includes(t);
               return (
                 <button
                   key={t}
