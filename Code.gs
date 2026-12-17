@@ -8,7 +8,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 34;
+const HTML_CACHE_VERSION = 35;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v5";
@@ -198,9 +198,23 @@ function createBatchDateFormatter_(tz) {
       const year = shifted.getUTCFullYear();
       const month = shifted.getUTCMonth();
       const day = shifted.getUTCDate();
+      const hours = shifted.getUTCHours();
+      const minutes = shifted.getUTCMinutes();
+      const seconds = shifted.getUTCSeconds();
+      const hasTime = hours !== 0 || minutes !== 0 || seconds !== 0;
+      let timeIso = "";
+      let timeLabel = "";
+      if (hasTime) {
+        timeIso = String(hours).padStart(2, "0") + ":" + String(minutes).padStart(2, "0");
+        const period = hours >= 12 ? "PM" : "AM";
+        const hour12 = hours % 12 || 12;
+        timeLabel = hour12 + ":" + String(minutes).padStart(2, "0") + " " + period;
+      }
       return {
         iso: year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0"),
         label: MONTH_SHORT[month] + " " + day,
+        timeIso: timeIso,
+        timeLabel: timeLabel,
       };
     },
   };
@@ -224,10 +238,14 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
 
     let sortDate = "";
     let dateLabel = "";
+    let timeIso = "";
+    let timeLabel = "";
     if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
       const formatted = fmt.formatRowDate(rawDate);
       sortDate = formatted.iso;
       dateLabel = formatted.label;
+      timeIso = formatted.timeIso;
+      timeLabel = formatted.timeLabel;
     } else if (rawDate !== "" && rawDate != null) {
       sortDate = String(rawDate).trim();
       dateLabel = sortDate;
@@ -240,6 +258,8 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
       row: startRow + idx,
       dateIso: sortDate,
       dateLabel: dateLabel,
+      timeIso: timeIso,
+      timeLabel: timeLabel,
       description: description || "(Untitled)",
       account: account,
       source: account,
@@ -256,8 +276,9 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
   }
 
   transactions.sort((a, b) => {
-    if (a.dateIso === b.dateIso) return b.row - a.row;
-    return a.dateIso < b.dateIso ? 1 : -1;
+    if (a.dateIso !== b.dateIso) return a.dateIso < b.dateIso ? 1 : -1;
+    if (a.timeIso !== b.timeIso) return (a.timeIso || "") < (b.timeIso || "") ? 1 : -1;
+    return b.row - a.row;
   });
   return transactions;
 }
@@ -575,9 +596,23 @@ function findLastPopulatedRow_(sheet) {
 
 function buildEntryRowValues_(targetRow, payload, activityAt) {
   const parts = String(payload.date || "").split("-");
+  const timeParts = String(payload.time || "").trim().split(":");
+  const hasTime =
+    timeParts.length >= 2 &&
+    timeParts[0] !== "" &&
+    timeParts[1] !== "" &&
+    !isNaN(Number(timeParts[0])) &&
+    !isNaN(Number(timeParts[1]));
   const entryDate =
     parts.length === 3
-      ? new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
+      ? new Date(
+          Number(parts[0]),
+          Number(parts[1]) - 1,
+          Number(parts[2]),
+          hasTime ? Number(timeParts[0]) : 0,
+          hasTime ? Number(timeParts[1]) : 0,
+          0,
+        )
       : new Date();
 
   const description = String(payload.description || "").trim();

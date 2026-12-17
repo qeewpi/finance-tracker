@@ -100,9 +100,9 @@
 
       prefetchHome() {
         setTimeout(() => {
-          if (!AppCache.get("page_html_home_v27")) {
+          if (!AppCache.get("page_html_home_v28")) {
             RPC.run("getPageHtml", "home")
-              .then((html) => AppCache.set("page_html_home_v27", html))
+              .then((html) => AppCache.set("page_html_home_v28", html))
               .catch(() => {});
           }
         }, 120);
@@ -353,6 +353,7 @@
 
         const payload = {
           date: UI.el("dateInput").value,
+          time: UI.el("timestampCheck")?.checked ? UI.el("timeInput").value : "",
           description: desc,
           account: accountVal,
           source: accountVal,
@@ -423,6 +424,10 @@
         UI.el("categoryInput").value = tx.category || "";
         UI.el("storePlatformInput").value = tx.storePlatform || tx.seller || "";
         UI.el("dateInput").value = tx.dateIso || this.state.bootstrap.today || "";
+        const hasTime = Boolean(tx.timeIso);
+        if (UI.el("timestampCheck")) UI.el("timestampCheck").checked = hasTime;
+        if (UI.el("timeInput")) UI.el("timeInput").value = tx.timeIso || "";
+        if (this.timestampToggle) this.timestampToggle.sync();
         UI.el("notesInput").value = tx.notes || "";
 
         if (tx.type) UI.el("typeSelect").value = tx.type;
@@ -455,7 +460,7 @@
 
       async goHome() {
         AppCache.remove("editing_transaction_v1");
-        const cachedHtml = AppCache.get("page_html_home_v27");
+        const cachedHtml = AppCache.get("page_html_home_v28");
         if (cachedHtml) {
           document.open();
           document.write(cachedHtml);
@@ -465,7 +470,7 @@
         UI.setLoading(true, "Loading expenses...");
         try {
           const html = await RPC.run("getPageHtml", "home");
-          AppCache.set("page_html_home_v27", html);
+          AppCache.set("page_html_home_v28", html);
           document.open();
           document.write(html);
           document.close();
@@ -520,6 +525,9 @@
         this.clearCatalogLink();
         UI.el("dateInput").value = keepDate || this.state.bootstrap.today;
         this.setType("Expense");
+        if (UI.el("timestampCheck")) UI.el("timestampCheck").checked = false;
+        if (UI.el("timeInput")) UI.el("timeInput").value = "";
+        if (this.timestampToggle) this.timestampToggle.sync();
         UI.el("recurringCheck").checked = false;
         if (this.recurringToggle) this.recurringToggle.sync();
       },
@@ -536,6 +544,21 @@
         }
 
         if (window.FinanceComponents && window.FinanceComponents.bindConditionalGroup) {
+          this.timestampToggle = window.FinanceComponents.bindConditionalGroup(
+            "timestampCheck",
+            "timeInputWrap",
+            () => {
+              const timeInput = UI.el("timeInput");
+              if (timeInput && !timeInput.value) {
+                const now = new Date();
+                timeInput.value =
+                  String(now.getHours()).padStart(2, "0") +
+                  ":" +
+                  String(now.getMinutes()).padStart(2, "0");
+              }
+            },
+          );
+
           this.recurringToggle = window.FinanceComponents.bindConditionalGroup(
             "recurringCheck",
             "recurringUntilWrap",

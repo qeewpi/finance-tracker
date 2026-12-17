@@ -955,11 +955,11 @@
           if (this.state.prefetchStarted) return;
           this.state.prefetchStarted = true;
           setTimeout(() => {
-            if (!this.state.prefetchedFormHtml && !HomeCache.get("page_html_form_v5")) {
+            if (!this.state.prefetchedFormHtml && !HomeCache.get("page_html_form_v6")) {
               HomeRPC.run("getPageHtml", "form")
                 .then((html) => {
                   this.state.prefetchedFormHtml = html;
-                  HomeCache.set("page_html_form_v5", html);
+                  HomeCache.set("page_html_form_v6", html);
                 })
                 .catch(() => {});
             }
@@ -1084,7 +1084,8 @@
 
               const accountName = tx.account || tx.source || "";
               const storeName = tx.storePlatform || tx.seller || "";
-              const metaParts = [tx.dateLabel, accountName, tx.category].filter(Boolean);
+              const dateText = tx.timeLabel ? `${tx.dateLabel}, ${tx.timeLabel}` : tx.dateLabel;
+              const metaParts = [dateText, accountName, tx.category].filter(Boolean);
               const sellerSuffix = storeName ? ` (${storeName})` : "";
               const subtitleText = metaParts.join(" · ") + sellerSuffix;
 
@@ -1564,7 +1565,7 @@
         },
 
         async openExpenseForm() {
-          const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form_v5");
+          const cachedHtml = this.state.prefetchedFormHtml || HomeCache.get("page_html_form_v6");
           if (cachedHtml) {
             document.open();
             document.write(cachedHtml);
@@ -1574,7 +1575,7 @@
           HomeUI.setLoading(true, "Opening form...");
           try {
             const html = await HomeRPC.run("getPageHtml", "form");
-            HomeCache.set("page_html_form_v5", html);
+            HomeCache.set("page_html_form_v6", html);
             document.open();
             document.write(html);
             document.close();
