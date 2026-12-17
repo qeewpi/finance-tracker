@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { SourceAvatar } from "@/components/finance/Icons";
+import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
 import { formatPesoCompact, formatPesoParts } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
@@ -305,7 +305,9 @@ export function HomeView({
                       key={src.id}
                       type="button"
                       onClick={() => onEditSource(src)}
-                      className={`flex cursor-pointer flex-col justify-between gap-2 rounded-[20px] bg-secondary p-3.5 text-left transition-colors hover:bg-accent ${
+                      className={`flex cursor-pointer flex-col justify-between gap-2 rounded-[22px] p-3.5 text-left transition-colors ${getSourceCardClass(
+                        src.name,
+                      )} ${
                         subView === "all-sources"
                           ? "w-full"
                           : "min-w-[80%] shrink-0 snap-start"
@@ -551,7 +553,7 @@ function TransactionRow({
           onSelect(tx);
         }
       }}
-      className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-secondary/60 rounded-xl px-1.5 -mx-1.5"
+      className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-secondary/60 px-2 -mx-2"
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
