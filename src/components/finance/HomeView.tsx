@@ -251,11 +251,11 @@ export function HomeView({
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => navigateToTransactions("Unpaid", ["Income"])}
+              onClick={() => navigateToTransactions("All", ["Income"])}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  navigateToTransactions("Unpaid", ["Income"]);
+                  navigateToTransactions("All", ["Income"]);
                 }
               }}
               className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
