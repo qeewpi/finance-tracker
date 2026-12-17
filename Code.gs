@@ -11,7 +11,7 @@ const CACHE_TTL_HTML = 300;
 const HTML_CACHE_VERSION = 60;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v6";
+const CACHE_KEY_HOME = "home_data_v7";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -386,6 +386,9 @@ function getHomeDashboardData(forceRefresh) {
   const availableCash = sources
     .filter((source) => source.type === "Spendable")
     .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
+  if (Math.abs((Number(summaryVals[0]) || 0) - availableCash) > 0.005) {
+    sheet.getRange("A5").setValue(availableCash);
+  }
   const savings = sources
     .filter((source) => source.type === "Savings")
     .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
@@ -936,9 +939,6 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
 
 function syncSummaryFormulas_(sheet, lastRow) {
   if (lastRow <= 117) return;
-  sheet.getRange("A5").setFormula(
-    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "<>Savings", F9:F${lastRow}, "<>Expense", G9:G${lastRow}, "On Hand") + SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "<>Savings", F9:F${lastRow}, "<>Expense", G9:G${lastRow}, "Paid") - SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Expense", G9:G${lastRow}, "Paid")`,
-  );
   sheet.getRange("C5").setFormula(
     `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Savings", G9:G${lastRow}, "On Hand") + SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Savings", G9:G${lastRow}, "Paid")`,
   );
