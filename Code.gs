@@ -8,12 +8,13 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 71;
+const HTML_CACHE_VERSION = 72;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v8";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
 const PROP_HIDE_AMOUNTS = "HIDE_AMOUNTS";
+const PROP_DARK_MODE = "DARK_MODE";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -366,6 +367,10 @@ function getHideAmountsPreference_() {
   return PropertiesService.getUserProperties().getProperty(PROP_HIDE_AMOUNTS) === "1";
 }
 
+function getDarkModePreference_() {
+  return PropertiesService.getUserProperties().getProperty(PROP_DARK_MODE) === "1";
+}
+
 function getHomeDashboardData(forceRefresh) {
   const cache = CacheService.getScriptCache();
   if (!forceRefresh) {
@@ -373,6 +378,7 @@ function getHomeDashboardData(forceRefresh) {
     const cached = getChunkedCache_(cache, CACHE_KEY_HOME);
     if (cached) {
       cached.hideAmounts = getHideAmountsPreference_();
+      cached.darkMode = getDarkModePreference_();
       return cached;
     }
   } else {
@@ -423,6 +429,7 @@ function getHomeDashboardData(forceRefresh) {
     monthLabel: fmt.formatMonthYear(now),
     todayIso: todayIso,
     hideAmounts: getHideAmountsPreference_(),
+    darkMode: getDarkModePreference_(),
     kpis: {
       availableCash: availableCash,
       savings: savings,
@@ -477,6 +484,15 @@ function setHideAmounts(hideAmounts) {
   invalidateDataCaches_();
   return {
     hideAmounts: flag,
+  };
+}
+
+function setDarkMode(darkMode) {
+  const flag = Boolean(darkMode);
+  PropertiesService.getUserProperties().setProperty(PROP_DARK_MODE, flag ? "1" : "0");
+  invalidateDataCaches_();
+  return {
+    darkMode: flag,
   };
 }
 

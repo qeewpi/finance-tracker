@@ -20,18 +20,19 @@ type RouteState =
 const CACHE_KEY_HOME = "home_dashboard_v2";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
 const STORAGE_KEY_HIDE_AMOUNTS = "ft_hide_amounts";
+const STORAGE_KEY_DARK_MODE = "ft_dark_mode";
 
-function readHideAmountsFallback(): boolean {
+function readBoolStorage(key: string): boolean {
   try {
-    return localStorage.getItem(STORAGE_KEY_HIDE_AMOUNTS) === "1";
+    return localStorage.getItem(key) === "1";
   } catch {
     return false;
   }
 }
 
-function writeHideAmountsFallback(next: boolean) {
+function writeBoolStorage(key: string, next: boolean) {
   try {
-    localStorage.setItem(STORAGE_KEY_HIDE_AMOUNTS, next ? "1" : "0");
+    localStorage.setItem(key, next ? "1" : "0");
   } catch {
     // Ignore storage errors
   }
@@ -75,17 +76,26 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   );
   const [saving, setSaving] = useState(false);
   const [hideAmounts, setHideAmounts] = useState<boolean>(
-    () => homeData?.hideAmounts ?? readHideAmountsFallback(),
+    () => homeData?.hideAmounts ?? readBoolStorage(STORAGE_KEY_HIDE_AMOUNTS),
   );
   const hideAmountsRef = useRef(hideAmounts);
   const hideAmountsVersionRef = useRef(0);
+  const [darkMode, setDarkMode] = useState<boolean>(
+    () => homeData?.darkMode ?? readBoolStorage(STORAGE_KEY_DARK_MODE),
+  );
+  const darkModeRef = useRef(darkMode);
+  const darkModeVersionRef = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    document.documentElement.classList.toggle("dark", darkMode);
+  }, [darkMode]);
 
   const applyHideAmountsState = useCallback((value: boolean, syncHomeData = true) => {
     hideAmountsRef.current = value;
     setHideAmounts(value);
-    writeHideAmountsFallback(value);
+    writeBoolStorage(STORAGE_KEY_HIDE_AMOUNTS, value);
     if (!syncHomeData) return;
     setHomeData((curr) => {
       if (!curr) return curr;
@@ -95,10 +105,25 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     });
   }, []);
 
+  const applyDarkModeState = useCallback((value: boolean, syncHomeData = true) => {
+    darkModeRef.current = value;
+    setDarkMode(value);
+    writeBoolStorage(STORAGE_KEY_DARK_MODE, value);
+    document.documentElement.classList.toggle("dark", value);
+    if (!syncHomeData) return;
+    setHomeData((curr) => {
+      if (!curr) return curr;
+      const updated = { ...curr, darkMode: value };
+      writeCache(CACHE_KEY_HOME, updated);
+      return updated;
+    });
+  }, []);
+
   const loadHome = useCallback(
     async (forceRefresh = false) => {
       setLoading(true);
       const hideVerAtStart = hideAmountsVersionRef.current;
+      const darkVerAtStart = darkModeVersionRef.current;
       try {
         const fresh = await runGas<HomeDashboardData>(
           "getHomeDashboardData",
@@ -111,8 +136,18 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           }
         } else {
           resolvedFresh = {
-            ...fresh,
+            ...resolvedFresh,
             hideAmounts: hideAmountsRef.current,
+          };
+        }
+        if (darkVerAtStart === darkModeVersionRef.current) {
+          if (typeof fresh.darkMode === "boolean") {
+            applyDarkModeState(fresh.darkMode, false);
+          }
+        } else {
+          resolvedFresh = {
+            ...resolvedFresh,
+            darkMode: darkModeRef.current,
           };
         }
         setHomeData(resolvedFresh);
@@ -126,7 +161,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         setLoading(false);
       }
     },
-    [applyHideAmountsState],
+    [applyHideAmountsState, applyDarkModeState],
   );
 
   const loadBootstrap = useCallback(
@@ -204,6 +239,26 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       }
       showToast(
         err instanceof Error ? err.message : "Failed to update setting",
+        true,
+      );
+    }
+  };
+
+  const handleToggleDarkMode = async (next: boolean) => {
+    const prev = darkModeRef.current;
+    const toggleVersion = ++darkModeVersionRef.current;
+    applyDarkModeState(next);
+    try {
+      const res = await runGas<{ darkMode: boolean }>("setDarkMode", next);
+      if (darkModeVersionRef.current === toggleVersion) {
+        applyDarkModeState(Boolean(res.darkMode));
+      }
+    } catch (err) {
+      if (darkModeVersionRef.current === toggleVersion) {
+        applyDarkModeState(prev);
+      }
+      showToast(
+        err instanceof Error ? err.message : "Failed to update theme",
         true,
       );
     }
@@ -344,6 +399,8 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onRefresh={() => loadHome(true)}
           hideAmounts={hideAmounts}
           onToggleHideAmounts={handleToggleHideAmounts}
+          darkMode={darkMode}
+          onToggleDarkMode={handleToggleDarkMode}
           onToggleIncludeSavings={handleToggleIncludeSavings}
           onMarkPaid={handleMarkPaid}
           onNewEntry={() =>

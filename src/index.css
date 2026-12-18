@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
+  color-scheme: light;
   /* Core palette preserved from Theme.html: red on white */
   --background: #f6f6f8;
   --foreground: #222222;
@@ -29,6 +32,36 @@
   --brand-red-tint: #ffecee;
   --brand-red-tint-2: #ffd3d9;
   --ink-3: #a1a1a6;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #111113;
+  --foreground: #f4f4f5;
+  --card: #18181b;
+  --card-foreground: #f4f4f5;
+  --popover: #18181b;
+  --popover-foreground: #f4f4f5;
+  --primary: #e0192d;
+  --primary-foreground: #ffffff;
+  --secondary: #222226;
+  --secondary-foreground: #f4f4f5;
+  --muted: #222226;
+  --muted-foreground: #a1a1aa;
+  --accent: #27272a;
+  --accent-foreground: #f4f4f5;
+  --destructive: #ef4444;
+  --destructive-foreground: #ffffff;
+  --border: #2e2e32;
+  --input: #18181b;
+  --ring: #e0192d;
+
+  /* App-specific semantic tokens */
+  --brand-red: #ff4d5e;
+  --brand-red-press: #e0192d;
+  --brand-red-tint: rgba(224, 25, 45, 0.16);
+  --brand-red-tint-2: rgba(224, 25, 45, 0.32);
+  --ink-3: #71717a;
 }
 
 @theme inline {

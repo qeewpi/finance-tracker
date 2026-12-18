@@ -299,7 +299,7 @@ export function ExpenseFormView({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
-                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[#a1a1a6]"
+                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[var(--ink-3)]"
               />
             </div>
           </div>
@@ -531,7 +531,7 @@ export function ExpenseFormView({
             {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
               <Button
                 type="button"
-                className="mt-1.5 w-full bg-[#e9f7ee] text-[#146c2e] hover:bg-[#d8f1e0]"
+                className="mt-1.5 w-full bg-[#e9f7ee] text-[#146c2e] hover:bg-[#d8f1e0] dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70"
                 disabled={saving}
                 onClick={() => onMarkPaid(editingTx.row)}
               >

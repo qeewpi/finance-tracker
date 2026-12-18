@@ -7,9 +7,11 @@ import {
   Eye,
   EyeOff,
   Landmark,
+  Moon,
   Plus,
   RefreshCw,
   Search,
+  Sun,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -42,6 +44,8 @@ interface HomeViewProps {
   onRefresh: () => void;
   hideAmounts: boolean;
   onToggleHideAmounts: (next: boolean) => void;
+  darkMode: boolean;
+  onToggleDarkMode: (next: boolean) => void;
   onToggleIncludeSavings: (next: boolean) => void;
   onMarkPaid: (row: number) => void;
   onNewEntry: () => void;
@@ -64,6 +68,8 @@ export function HomeView({
   onRefresh,
   hideAmounts,
   onToggleHideAmounts,
+  darkMode,
+  onToggleDarkMode,
   onToggleIncludeSavings,
   onMarkPaid,
   onNewEntry,
@@ -216,6 +222,16 @@ export function HomeView({
             type="button"
             variant="outline"
             size="icon"
+            onClick={() => onToggleDarkMode(!darkMode)}
+            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+          >
+            {darkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
             onClick={onRefresh}
             disabled={loading}
             title="Refresh"
@@ -335,7 +351,7 @@ export function HomeView({
               }}
               className="cursor-pointer items-center gap-0.5 rounded-xl px-2.5 py-3 text-center transition-colors hover:bg-secondary/60"
             >
-              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[#ffecee] text-[#e0192d]">
+              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[var(--brand-red-tint)] text-[var(--brand-red)]">
                 <AlertCircle className="size-3.5" />
               </span>
               <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
@@ -623,9 +639,9 @@ function TransactionRow({
         <span
           className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
             isInflow
-              ? "bg-[#e9f7ee] text-[#146c2e]"
+              ? "bg-[#e9f7ee] text-[#146c2e] dark:bg-emerald-950/60 dark:text-emerald-400"
               : isUnpaid
-                ? "bg-[#ffecee] text-[#e0192d]"
+                ? "bg-[var(--brand-red-tint)] text-[var(--brand-red)]"
                 : "bg-secondary text-foreground"
           }`}
         >
@@ -652,14 +668,14 @@ function TransactionRow({
       <div className="shrink-0 text-right">
         <div
           className={`tabular-nums text-sm font-semibold ${
-            isInflow ? "text-[#146c2e]" : "text-foreground"
+            isInflow ? "text-[#146c2e] dark:text-emerald-400" : "text-foreground"
           }`}
         >
           {isInflow ? "+" : "-"}
           {formatPesoCompact(tx.amount)}
         </div>
         {tx.category && (
-          <div className="mt-0.5 text-[11px] font-medium text-[#a1a1a6]">
+          <div className="mt-0.5 text-[11px] font-medium text-[var(--ink-3)]">
             {tx.category}
           </div>
         )}
