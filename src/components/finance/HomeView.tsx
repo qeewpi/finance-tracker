@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowDownLeft,
   ArrowLeft,
-  ChevronDown,
   ChevronRight,
   Eye,
   EyeOff,
@@ -15,11 +14,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Collapsible,
-  CollapsiblePanel,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -76,7 +70,6 @@ export function HomeView({
   onEditTransaction,
   onEditSource,
 }: HomeViewProps) {
-  const [sourcesOpen, setSourcesOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"All" | "Pending">("All");
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
   const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
@@ -376,39 +369,17 @@ export function HomeView({
         </section>
       )}
 
-      {/* Sources Drawer (Home) or Full Sources List */}
+      {/* Sources Carousel (Home) or Full Sources List */}
       {!isInitialLoading && (subView === "home" || subView === "all-sources") && (
         <Card className="gap-3">
-          <Collapsible
-            open={subView === "all-sources" || sourcesOpen}
-            onOpenChange={(open) => {
-              if (subView === "home") setSourcesOpen(open);
-            }}
-            className="flex flex-col gap-3"
-          >
-            {subView === "home" && (
-              <div
-                className={
-                  sourcesOpen
-                    ? "-mx-4 flex items-center justify-between gap-2 border-b border-border px-4 pb-3"
-                    : "flex items-center justify-between gap-2"
-                }
-              >
-                <CollapsibleTrigger className="flex-1">
-                  <CardTitle>Sources</CardTitle>
-                  <div className="flex items-center gap-1.5">
-                    <div className="flex items-center -space-x-1">
-                      {sources.slice(0, 4).map((src) => (
-                        <SourceAvatar key={src.id} name={src.name} size="sm" />
-                      ))}
-                    </div>
-                    <ChevronDown
-                      className={`size-4 text-muted-foreground transition-transform ${
-                        sourcesOpen ? "rotate-180" : ""
-                      }`}
-                    />
-                  </div>
-                </CollapsibleTrigger>
+          {subView === "home" && (
+            <CardHeader>
+              <CardTitle>Sources</CardTitle>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {sources.length}{" "}
+                  {sources.length === 1 ? "account" : "accounts"}
+                </span>
                 <Button
                   type="button"
                   variant="ghost"
@@ -420,63 +391,59 @@ export function HomeView({
                   <ChevronRight className="size-4" />
                 </Button>
               </div>
-            )}
+            </CardHeader>
+          )}
 
-            <CollapsiblePanel>
-              <div className="flex flex-col gap-3">
-                <div
-                  className={
+          <div
+            className={
+              subView === "all-sources"
+                ? "flex flex-col gap-2.5"
+                : "no-scrollbar flex snap-x snap-proximity gap-2.5 overflow-x-auto pb-1"
+            }
+          >
+            {sources.map((src) => {
+              const parts = formatPesoParts(src.currentBalance);
+              return (
+                <button
+                  key={src.id}
+                  type="button"
+                  onClick={() => onEditSource(src)}
+                  className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg border border-border p-3.5 text-left transition-colors ${getSourceCardClass(
+                    src.name,
+                  )} ${
                     subView === "all-sources"
-                      ? "flex flex-col gap-2.5"
-                      : "no-scrollbar flex snap-x snap-proximity gap-2.5 overflow-x-auto pb-1"
-                  }
+                      ? "w-full"
+                      : "min-w-[80%] shrink-0 snap-start"
+                  }`}
                 >
-                  {sources.map((src) => {
-                    const parts = formatPesoParts(src.currentBalance);
-                    return (
-                      <button
-                        key={src.id}
-                        type="button"
-                        onClick={() => onEditSource(src)}
-                        className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg border border-border p-3.5 text-left transition-colors ${getSourceCardClass(
-                          src.name,
-                        )} ${
-                          subView === "all-sources"
-                            ? "w-full"
-                            : "min-w-[80%] shrink-0 snap-start"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <SourceAvatar name={src.name} size="sm" />
-                            <span className="text-sm font-semibold text-muted-foreground">
-                              {src.name}
-                            </span>
-                          </div>
-                          <Badge
-                            variant={src.type === "Savings" ? "default" : "primary"}
-                          >
-                            {src.type}
-                          </Badge>
-                        </div>
-                        <div className="tabular-nums text-2xl font-semibold tracking-tight text-foreground">
-                          {parts.sign}₱{parts.whole}
-                          <span className="text-sm text-muted-foreground">
-                            .{parts.cents}
-                          </span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                  {sources.length === 0 && (
-                    <p className="py-2 text-center text-sm text-muted-foreground">
-                      No sources yet.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </CollapsiblePanel>
-          </Collapsible>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <SourceAvatar name={src.name} size="sm" />
+                      <span className="text-sm font-semibold text-muted-foreground">
+                        {src.name}
+                      </span>
+                    </div>
+                    <Badge
+                      variant={src.type === "Savings" ? "default" : "primary"}
+                    >
+                      {src.type}
+                    </Badge>
+                  </div>
+                  <div className="tabular-nums text-2xl font-semibold tracking-tight text-foreground">
+                    {parts.sign}₱{parts.whole}
+                    <span className="text-sm text-muted-foreground">
+                      .{parts.cents}
+                    </span>
+                  </div>
+                </button>
+              );
+            })}
+            {sources.length === 0 && (
+              <p className="py-2 text-center text-sm text-muted-foreground">
+                No sources yet.
+              </p>
+            )}
+          </div>
         </Card>
       )}
 
