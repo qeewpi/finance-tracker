@@ -1,4 +1,4 @@
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
 export function TransactionRowSkeleton() {
@@ -65,10 +65,10 @@ export function HomeDashboardSkeleton() {
       </Card>
 
       <Card className="gap-3">
-        <div className="flex items-center justify-between gap-2">
+        <CardHeader>
           <Skeleton className="h-5 w-36 rounded-md" />
           <Skeleton className="h-4 w-14 rounded-md" />
-        </div>
+        </CardHeader>
 
         <div className="flex items-center gap-1.5">
           <Skeleton className="h-7 w-12 rounded-md" />
@@ -90,10 +90,10 @@ export function HomeDashboardSkeleton() {
 export function TransactionsListSkeleton() {
   return (
     <Card className="gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <CardHeader>
         <Skeleton className="h-5 w-28 rounded-md" />
         <Skeleton className="h-4 w-14 rounded-md" />
-      </div>
+      </CardHeader>
 
       <div className="flex items-center gap-1.5">
         <Skeleton className="h-7 w-12 rounded-md" />

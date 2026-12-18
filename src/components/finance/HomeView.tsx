@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -378,7 +378,7 @@ export function HomeView({
 
       {/* Sources Drawer (Home) or Full Sources List */}
       {!isInitialLoading && (subView === "home" || subView === "all-sources") && (
-        <Card className="gap-3 px-5 py-4">
+        <Card className="gap-3">
           <Collapsible
             open={subView === "all-sources" || sourcesOpen}
             onOpenChange={(open) => {
@@ -387,10 +387,14 @@ export function HomeView({
             className="flex flex-col gap-3"
           >
             {subView === "home" && (
-              <CollapsibleTrigger>
-                <span className="text-sm font-semibold text-foreground">
-                  Sources
-                </span>
+              <CollapsibleTrigger
+                className={
+                  sourcesOpen
+                    ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-b border-border px-4 pb-3"
+                    : ""
+                }
+              >
+                <CardTitle>Sources</CardTitle>
                 <div className="flex items-center gap-1.5">
                   <div className="flex items-center -space-x-1">
                     {sources.slice(0, 4).map((src) => (
@@ -481,16 +485,14 @@ export function HomeView({
 
       {/* Today's Transactions */}
       {!isInitialLoading && subView === "home" && todayTransactions.length > 0 && (
-        <Card className="gap-4">
-          <div className="flex items-center justify-between">
-            <span className="text-sm font-semibold text-foreground">
-              Today&apos;s transactions
-            </span>
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle>Today&apos;s transactions</CardTitle>
             <span className="text-xs font-semibold text-muted-foreground">
               {todayTransactions.length}{" "}
               {todayTransactions.length === 1 ? "entry" : "entries"}
             </span>
-          </div>
+          </CardHeader>
           <div className="flex flex-col gap-0.5">
             {todayTransactions.map((tx) => (
               <TransactionRow
@@ -507,12 +509,12 @@ export function HomeView({
       {/* Recent / All Transactions */}
       {!isInitialLoading && subView !== "all-sources" && (
         <Card className="gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-semibold text-foreground">
+          <CardHeader>
+            <CardTitle>
               {subView === "all-transactions"
                 ? "Transactions"
                 : "Recent transactions"}
-            </span>
+            </CardTitle>
             <div className="flex items-center gap-2">
               <span className="text-xs font-semibold text-muted-foreground">
                 {filteredTransactions.length}{" "}
@@ -523,7 +525,7 @@ export function HomeView({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="-mr-2.5"
+                  className="-my-1.5 -mr-2"
                   aria-label="View all transactions"
                   onClick={() => navigateToTransactions("All", [])}
                 >
@@ -531,7 +533,7 @@ export function HomeView({
                 </Button>
               )}
             </div>
-          </div>
+          </CardHeader>
 
           {/* Filter Strip */}
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">

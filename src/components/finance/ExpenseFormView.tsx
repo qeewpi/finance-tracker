@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/autocomplete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -348,15 +348,15 @@ export function ExpenseFormView({
         {/* Quick-Fill (New entries only) */}
         {!isEditing && (
           <Card>
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-1.5">
                 <Sparkles className="size-3.5 text-primary" />
                 Quick-Fill
-              </span>
+              </CardTitle>
               <span className="text-xs font-semibold text-muted-foreground">
                 Optional
               </span>
-            </div>
+            </CardHeader>
 
             {bootstrapLoading ? (
               <Skeleton className="h-10 w-full rounded-md" />
@@ -457,9 +457,9 @@ export function ExpenseFormView({
 
         {/* Details */}
         <Card>
-          <div className="text-sm font-semibold text-foreground">
-            Details
-          </div>
+          <CardHeader>
+            <CardTitle>Details</CardTitle>
+          </CardHeader>
 
           <Field>
             <FieldLabel>Description</FieldLabel>
