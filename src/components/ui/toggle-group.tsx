@@ -29,7 +29,7 @@ function ToggleGroup<Value extends string>({
     <BaseToggleGroup
       data-slot="toggle-group"
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-2xs",
+        "inline-flex items-center gap-0.5 rounded-md border border-border bg-card p-0.5",
         className,
       )}
       {...props}

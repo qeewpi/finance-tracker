@@ -287,7 +287,7 @@ export function ExpenseFormView({
         <Card>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="amountInput">Amount</Label>
-            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 shadow-2xs focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
+            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
               <span className="text-2xl font-semibold text-muted-foreground">₱</span>
               <input
                 id="amountInput"
