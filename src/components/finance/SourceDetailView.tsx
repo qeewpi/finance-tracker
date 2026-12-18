@@ -101,7 +101,7 @@ export function SourceDetailView({
         <Card>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="editSourceBalance">Current Balance</Label>
-            <div className="flex items-center gap-2 rounded-2xl bg-input px-4 py-2.5 focus-within:ring-2 focus-within:ring-ring/30">
+            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 shadow-2xs focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
               <span className="text-2xl font-bold text-muted-foreground">₱</span>
               <input
                 id="editSourceBalance"
@@ -138,7 +138,7 @@ export function SourceDetailView({
         </Card>
 
         <Card>
-          <div className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+          <div className="text-sm font-semibold text-foreground">
             Details
           </div>
           <Field>

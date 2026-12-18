@@ -4,20 +4,25 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full text-sm font-semibold transition-all disabled:pointer-events-none disabled:opacity-50 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-ring/40 cursor-pointer active:scale-[0.98]",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors select-none disabled:pointer-events-none disabled:opacity-50 data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring cursor-pointer",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-[#bf1124]",
-        destructive: "bg-[#ffecee] text-[#d70015] hover:bg-[#ffd3d9]",
-        outline: "border border-border bg-card hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-accent",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
+        default:
+          "bg-primary text-primary-foreground shadow-2xs hover:bg-[#bf1124] active:bg-[#a60e1f]",
+        destructive:
+          "border border-[#ffd3d9] bg-[#ffecee] text-[#d70015] shadow-2xs hover:bg-[#ffd3d9]",
+        outline:
+          "border border-border bg-card text-foreground shadow-2xs hover:bg-secondary active:bg-accent",
+        secondary:
+          "border border-border bg-secondary text-secondary-foreground hover:bg-accent",
+        ghost:
+          "text-foreground hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
       },
       size: {
-        default: "h-11 px-5 py-2.5",
-        icon: "size-9 rounded-full",
+        default: "h-10 px-4 py-2",
+        icon: "size-9 rounded-md",
       },
     },
     defaultVariants: {

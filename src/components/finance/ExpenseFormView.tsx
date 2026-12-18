@@ -258,7 +258,7 @@ export function ExpenseFormView({
         <Card>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="amountInput">Amount</Label>
-            <div className="flex items-center gap-2 rounded-2xl bg-input px-4 py-2.5 focus-within:ring-2 focus-within:ring-ring/30">
+            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 shadow-2xs focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
               <span className="text-2xl font-bold text-muted-foreground">₱</span>
               <input
                 id="amountInput"
@@ -320,7 +320,7 @@ export function ExpenseFormView({
         {!isEditing && (
           <Card>
             <div className="flex items-center justify-between">
-              <span className="flex items-center gap-1.5 text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+              <span className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
                 <Sparkles className="size-3.5 text-primary" />
                 Quick-Fill
               </span>
@@ -330,7 +330,7 @@ export function ExpenseFormView({
             </div>
 
             {bootstrapLoading ? (
-              <Skeleton className="h-11 w-full rounded-2xl" />
+              <Skeleton className="h-10 w-full rounded-md" />
             ) : (
               <Autocomplete
                 items={quickResults}
@@ -388,7 +388,7 @@ export function ExpenseFormView({
             )}
 
             {selectedCatalog && (
-              <div className="flex flex-col gap-3 rounded-2xl bg-secondary p-3">
+              <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary p-3">
                 <div className="flex items-center justify-between gap-2">
                   <Badge variant="primary">{selectedCatalog.name}</Badge>
                   <button
@@ -428,7 +428,7 @@ export function ExpenseFormView({
 
         {/* Details */}
         <Card>
-          <div className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+          <div className="text-sm font-semibold text-foreground">
             Details
           </div>
 
@@ -445,7 +445,7 @@ export function ExpenseFormView({
           <Field>
             <FieldLabel>Source</FieldLabel>
             {!isEditing && bootstrapLoading ? (
-              <Skeleton className="h-11 w-full rounded-2xl" />
+              <Skeleton className="h-10 w-full rounded-md" />
             ) : (
               <>
                 <Input
@@ -467,7 +467,7 @@ export function ExpenseFormView({
           <Field>
             <FieldLabel>Category</FieldLabel>
             {!isEditing && bootstrapLoading ? (
-              <Skeleton className="h-11 w-full rounded-2xl" />
+              <Skeleton className="h-10 w-full rounded-md" />
             ) : (
               <>
                 <Input
@@ -576,7 +576,7 @@ export function ExpenseFormView({
           </div>
 
           {!isEditing && (
-            <div className="flex flex-col gap-3 rounded-2xl bg-secondary p-3.5">
+            <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary p-3.5">
               <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground">
                 <Checkbox
                   checked={isRecurring}

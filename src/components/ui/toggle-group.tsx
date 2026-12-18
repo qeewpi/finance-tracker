@@ -5,14 +5,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const toggleChipVariants = cva(
-  "cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+  "inline-flex h-7 cursor-pointer items-center justify-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap transition-colors select-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
   {
     variants: {
       variant: {
         default:
-          "bg-secondary text-muted-foreground hover:bg-accent data-[pressed]:bg-foreground data-[pressed]:text-card",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-foreground data-[pressed]:text-card",
         primary:
-          "bg-secondary text-muted-foreground hover:bg-accent data-[pressed]:bg-[#ffecee] data-[pressed]:text-[#e0192d]",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#ffecee] data-[pressed]:text-[#e0192d]",
       },
     },
     defaultVariants: {
@@ -28,7 +28,10 @@ function ToggleGroup<Value extends string>({
   return (
     <BaseToggleGroup
       data-slot="toggle-group"
-      className={cn("inline-flex items-center gap-1.5", className)}
+      className={cn(
+        "inline-flex items-center gap-0.5 rounded-md border border-border bg-card p-0.5 shadow-2xs",
+        className,
+      )}
       {...props}
     />
   );

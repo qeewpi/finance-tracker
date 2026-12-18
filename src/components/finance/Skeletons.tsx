@@ -25,14 +25,14 @@ export function HomeDashboardSkeleton() {
       <section className="flex flex-col gap-3">
         <div className="flex flex-col items-center gap-2 py-2">
           <Skeleton className="h-4 w-24 rounded-md" />
-          <Skeleton className="h-11 w-48 rounded-2xl" />
+          <Skeleton className="h-11 w-48 rounded-lg" />
         </div>
 
         <div className="grid grid-cols-3 gap-2">
           {[0, 1, 2].map((idx) => (
             <Card
               key={idx}
-              className="items-center gap-1.5 rounded-[28px] px-2.5 py-3 text-center"
+              className="items-center gap-1.5 rounded-xl px-2.5 py-3 text-center"
             >
               <Skeleton className="mb-0.5 size-7 rounded-full" />
               <Skeleton className="h-4 w-12 rounded-md" />
@@ -41,7 +41,7 @@ export function HomeDashboardSkeleton() {
           ))}
         </div>
 
-        <Card className="flex-row items-center justify-between rounded-[28px] px-5 py-4">
+        <Card className="flex-row items-center justify-between rounded-xl px-4 py-3.5">
           <div className="flex flex-col gap-1.5">
             <Skeleton className="h-3 w-28 rounded-md" />
             <Skeleton className="h-5 w-24 rounded-md" />
@@ -118,7 +118,7 @@ export function SourcesListSkeleton() {
         {[0, 1, 2, 3].map((idx) => (
           <div
             key={idx}
-            className="flex w-full flex-col justify-between gap-3 rounded-[22px] bg-secondary p-3.5"
+            className="flex w-full flex-col justify-between gap-3 rounded-lg border border-border bg-secondary p-3.5"
           >
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">

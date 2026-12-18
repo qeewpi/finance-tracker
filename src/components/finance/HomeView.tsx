@@ -294,7 +294,7 @@ export function HomeView({
                   navigateToTransactions("All", ["Savings"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
+              className="cursor-pointer items-center gap-0.5 rounded-xl px-2.5 py-3 text-center transition-colors hover:bg-secondary/60"
             >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <Landmark className="size-3.5" />
@@ -317,7 +317,7 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Income"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
+              className="cursor-pointer items-center gap-0.5 rounded-xl px-2.5 py-3 text-center transition-colors hover:bg-secondary/60"
             >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <ArrowDownLeft className="size-3.5" />
@@ -340,7 +340,7 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Expense"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 rounded-[28px] px-2.5 py-3 text-center transition-all hover:bg-accent/50 active:scale-[0.98]"
+              className="cursor-pointer items-center gap-0.5 rounded-xl px-2.5 py-3 text-center transition-colors hover:bg-secondary/60"
             >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[#ffecee] text-[#e0192d]">
                 <AlertCircle className="size-3.5" />
@@ -354,7 +354,7 @@ export function HomeView({
             </Card>
           </div>
 
-          <Card className="flex-row items-center justify-between rounded-[28px] px-5 py-4">
+          <Card className="flex-row items-center justify-between rounded-xl px-4 py-3.5">
             <div className="flex flex-col gap-1">
               <span className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
                 Projected Month-End
@@ -388,7 +388,7 @@ export function HomeView({
           >
             {subView === "home" && (
               <CollapsibleTrigger>
-                <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+                <span className="text-sm font-semibold text-foreground">
                   Sources
                 </span>
                 <div className="flex items-center gap-1.5">
@@ -422,7 +422,7 @@ export function HomeView({
                         key={src.id}
                         type="button"
                         onClick={() => onEditSource(src)}
-                        className={`flex cursor-pointer flex-col justify-between gap-2 rounded-[22px] p-3.5 text-left transition-colors ${getSourceCardClass(
+                        className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg border border-border p-3.5 text-left transition-colors ${getSourceCardClass(
                           src.name,
                         )} ${
                           subView === "all-sources"
@@ -483,7 +483,7 @@ export function HomeView({
       {!isInitialLoading && subView === "home" && todayTransactions.length > 0 && (
         <Card className="gap-4">
           <div className="flex items-center justify-between">
-            <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+            <span className="text-sm font-semibold text-foreground">
               Today&apos;s transactions
             </span>
             <span className="text-xs font-semibold text-muted-foreground">
@@ -508,7 +508,7 @@ export function HomeView({
       {!isInitialLoading && subView !== "all-sources" && (
         <Card className="gap-3">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+            <span className="text-sm font-semibold text-foreground">
               {subView === "all-transactions"
                 ? "Transactions"
                 : "Recent transactions"}

@@ -12,7 +12,7 @@ function CollapsibleTrigger({
     <BaseCollapsible.Trigger
       data-slot="collapsible-trigger"
       className={cn(
-        "flex w-full cursor-pointer items-center justify-between text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/30 rounded-xl",
+        "flex w-full cursor-pointer items-center justify-between rounded-md text-left outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         className,
       )}
       {...props}

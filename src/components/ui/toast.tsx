@@ -28,8 +28,10 @@ function ToastList() {
             toast={toast}
             data-slot="toast"
             className={cn(
-              "pointer-events-auto rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm transition-[transform,opacity] duration-200 data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[limited]:opacity-0",
-              toast.type === "error" ? "bg-destructive" : "bg-foreground",
+              "pointer-events-auto rounded-lg border px-4 py-2.5 text-sm font-medium shadow-lg shadow-black/10 transition-[transform,opacity] duration-200 data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[limited]:opacity-0",
+              toast.type === "error"
+                ? "border-[#ffd3d9] bg-[#ffecee] text-[#d70015]"
+                : "border-border bg-card text-foreground",
             )}
           >
             <BaseToast.Content>
