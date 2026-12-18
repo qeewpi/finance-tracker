@@ -430,10 +430,16 @@ export function HomeView({
                     </Badge>
                   </div>
                   <div className="tabular-nums text-2xl font-semibold tracking-tight text-foreground">
-                    {parts.sign}₱{parts.whole}
-                    <span className="text-sm text-muted-foreground">
-                      .{parts.cents}
-                    </span>
+                    {hideAmounts ? (
+                      "•••••"
+                    ) : (
+                      <>
+                        {parts.sign}₱{parts.whole}
+                        <span className="text-sm text-muted-foreground">
+                          .{parts.cents}
+                        </span>
+                      </>
+                    )}
                   </div>
                 </button>
               );
