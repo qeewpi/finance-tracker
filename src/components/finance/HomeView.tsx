@@ -387,27 +387,39 @@ export function HomeView({
             className="flex flex-col gap-3"
           >
             {subView === "home" && (
-              <CollapsibleTrigger
+              <div
                 className={
                   sourcesOpen
-                    ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-b border-border px-4 pb-3"
-                    : ""
+                    ? "-mx-4 flex items-center justify-between gap-2 border-b border-border px-4 pb-3"
+                    : "flex items-center justify-between gap-2"
                 }
               >
-                <CardTitle>Sources</CardTitle>
-                <div className="flex items-center gap-1.5">
-                  <div className="flex items-center -space-x-1">
-                    {sources.slice(0, 4).map((src) => (
-                      <SourceAvatar key={src.id} name={src.name} size="sm" />
-                    ))}
+                <CollapsibleTrigger className="flex-1">
+                  <CardTitle>Sources</CardTitle>
+                  <div className="flex items-center gap-1.5">
+                    <div className="flex items-center -space-x-1">
+                      {sources.slice(0, 4).map((src) => (
+                        <SourceAvatar key={src.id} name={src.name} size="sm" />
+                      ))}
+                    </div>
+                    <ChevronDown
+                      className={`size-4 text-muted-foreground transition-transform ${
+                        sourcesOpen ? "rotate-180" : ""
+                      }`}
+                    />
                   </div>
-                  <ChevronDown
-                    className={`size-4 text-muted-foreground transition-transform ${
-                      sourcesOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </div>
-              </CollapsibleTrigger>
+                </CollapsibleTrigger>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="-my-1.5 -mr-2"
+                  aria-label="View all sources"
+                  onClick={() => onSubViewChange("all-sources")}
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
             )}
 
             <CollapsiblePanel>
@@ -462,21 +474,6 @@ export function HomeView({
                     </p>
                   )}
                 </div>
-
-                {subView === "home" && (
-                  <div className="flex justify-end">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="-mr-2.5"
-                      aria-label="View all sources"
-                      onClick={() => onSubViewChange("all-sources")}
-                    >
-                      <ChevronRight className="size-4" />
-                    </Button>
-                  </div>
-                )}
               </div>
             </CollapsiblePanel>
           </Collapsible>
@@ -558,9 +555,19 @@ export function HomeView({
               onValueChange={setActiveTypeFilters}
               aria-label="Filter by type"
             >
-              {(["Expense", "Income", "Savings"] as const).map((t) => (
-                <ToggleGroupItem key={t} value={t} variant="primary">
-                  {t === "Expense" ? "Expenses" : t}
+              {(
+                [
+                  { value: "Expense", label: "Expenses", variant: "expense" },
+                  { value: "Income", label: "Income", variant: "income" },
+                  { value: "Savings", label: "Savings", variant: "savings" },
+                ] as const
+              ).map((item) => (
+                <ToggleGroupItem
+                  key={item.value}
+                  value={item.value}
+                  variant={item.variant}
+                >
+                  {item.label}
                 </ToggleGroupItem>
               ))}
             </ToggleGroup>

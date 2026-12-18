@@ -13,6 +13,12 @@ const toggleChipVariants = cva(
           "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-foreground data-[pressed]:text-card",
         primary:
           "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#ffecee] data-[pressed]:text-[#e0192d]",
+        expense:
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#ffecee] data-[pressed]:text-[#e0192d]",
+        income:
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#e9f7ee] data-[pressed]:text-[#146c2e]",
+        savings:
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#eef5ff] data-[pressed]:text-[#0060df]",
       },
     },
     defaultVariants: {
