@@ -1,25 +1,25 @@
 import * as React from "react";
-import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
+import { Checkbox as BaseCheckbox } from "@base-ui/react/checkbox";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 function Checkbox({
   className,
   ...props
-}: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
+}: React.ComponentProps<typeof BaseCheckbox.Root>) {
   return (
-    <CheckboxPrimitive.Root
+    <BaseCheckbox.Root
       data-slot="checkbox"
       className={cn(
-        "peer size-5 shrink-0 rounded-md border border-border bg-card transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40 disabled:cursor-not-allowed disabled:opacity-50 data-[state=checked]:bg-primary data-[state=checked]:border-primary data-[state=checked]:text-primary-foreground cursor-pointer flex items-center justify-center",
+        "peer size-5 shrink-0 rounded-md border border-border bg-card transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/40 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 data-[checked]:bg-primary data-[checked]:border-primary data-[checked]:text-primary-foreground cursor-pointer flex items-center justify-center",
         className,
       )}
       {...props}
     >
-      <CheckboxPrimitive.Indicator className="flex items-center justify-center text-current">
+      <BaseCheckbox.Indicator className="flex items-center justify-center text-current data-[unchecked]:hidden">
         <Check className="size-3.5 stroke-[2.5]" />
-      </CheckboxPrimitive.Indicator>
-    </CheckboxPrimitive.Root>
+      </BaseCheckbox.Indicator>
+    </BaseCheckbox.Root>
   );
 }
 

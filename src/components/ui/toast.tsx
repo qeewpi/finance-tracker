@@ -1,0 +1,54 @@
+import * as React from "react";
+import { Toast as BaseToast } from "@base-ui/react/toast";
+import { cn } from "@/lib/utils";
+
+const toastManager = BaseToast.createToastManager();
+
+function showToast(message: string, isError = false) {
+  toastManager.add({
+    title: message,
+    type: isError ? "error" : "default",
+    timeout: 3200,
+    priority: isError ? "high" : "low",
+  });
+}
+
+function ToastList() {
+  const { toasts } = BaseToast.useToastManager();
+
+  return (
+    <BaseToast.Portal>
+      <BaseToast.Viewport
+        data-slot="toast-viewport"
+        className="pointer-events-none fixed right-0 bottom-24 left-0 z-50 mx-auto flex w-full max-w-[432px] flex-col items-center gap-2 px-4 outline-none"
+      >
+        {toasts.map((toast) => (
+          <BaseToast.Root
+            key={toast.id}
+            toast={toast}
+            data-slot="toast"
+            className={cn(
+              "pointer-events-auto rounded-full px-4 py-2 text-xs font-semibold text-white shadow-sm transition-[transform,opacity] duration-200 data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[limited]:opacity-0",
+              toast.type === "error" ? "bg-destructive" : "bg-foreground",
+            )}
+          >
+            <BaseToast.Content>
+              <BaseToast.Title>{toast.title}</BaseToast.Title>
+            </BaseToast.Content>
+          </BaseToast.Root>
+        ))}
+      </BaseToast.Viewport>
+    </BaseToast.Portal>
+  );
+}
+
+function AppToastProvider({ children }: { children: React.ReactNode }) {
+  return (
+    <BaseToast.Provider toastManager={toastManager} timeout={3200} limit={2}>
+      {children}
+      <ToastList />
+    </BaseToast.Provider>
+  );
+}
+
+export { AppToastProvider, toastManager, showToast };

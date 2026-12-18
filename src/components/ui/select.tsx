@@ -1,61 +1,91 @@
 import * as React from "react";
-import * as SelectPrimitive from "@radix-ui/react-select";
+import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
-  return <SelectPrimitive.Root data-slot="select" {...props} />;
+interface SelectProps
+  extends Omit<
+    React.ComponentProps<typeof BaseSelect.Root<string, false>>,
+    "onValueChange"
+  > {
+  onValueChange?: (value: string) => void;
 }
 
-function SelectValue({ ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
-  return <SelectPrimitive.Value data-slot="select-value" {...props} />;
+function Select({ onValueChange, ...props }: SelectProps) {
+  return (
+    <BaseSelect.Root<string, false>
+      onValueChange={(value) => {
+        if (value !== null) {
+          onValueChange?.(value);
+        }
+      }}
+      {...props}
+    />
+  );
+}
+
+function SelectValue({
+  className,
+  ...props
+}: React.ComponentProps<typeof BaseSelect.Value>) {
+  return (
+    <BaseSelect.Value
+      data-slot="select-value"
+      className={cn("truncate", className)}
+      {...props}
+    />
+  );
 }
 
 function SelectTrigger({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Trigger>) {
+}: React.ComponentProps<typeof BaseSelect.Trigger>) {
   return (
-    <SelectPrimitive.Trigger
+    <BaseSelect.Trigger
       data-slot="select-trigger"
       className={cn(
-        "flex h-11 w-full items-center justify-between gap-2 rounded-2xl bg-input px-4 py-2 text-[15px] font-medium text-foreground outline-none transition-colors focus:ring-2 focus:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer",
+        "flex h-11 w-full items-center justify-between gap-2 rounded-2xl bg-input px-4 py-2 text-[15px] font-medium text-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring/30 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50 cursor-pointer",
         className,
       )}
       {...props}
     >
       {children}
-      <SelectPrimitive.Icon asChild>
-        <ChevronDown className="size-4 text-muted-foreground shrink-0" />
-      </SelectPrimitive.Icon>
-    </SelectPrimitive.Trigger>
+      <BaseSelect.Icon className="flex shrink-0 items-center text-muted-foreground">
+        <ChevronDown className="size-4" />
+      </BaseSelect.Icon>
+    </BaseSelect.Trigger>
   );
 }
 
 function SelectContent({
   className,
   children,
-  position = "popper",
+  sideOffset = 6,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof BaseSelect.Popup> & {
+  sideOffset?: number;
+}) {
   return (
-    <SelectPrimitive.Portal>
-      <SelectPrimitive.Content
-        data-slot="select-content"
-        className={cn(
-          "relative z-50 max-h-72 min-w-[8rem] overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground",
-          position === "popper" && "w-[var(--radix-select-trigger-width)] translate-y-1",
-          className,
-        )}
-        position={position}
-        {...props}
+    <BaseSelect.Portal>
+      <BaseSelect.Positioner
+        sideOffset={sideOffset}
+        alignItemWithTrigger={false}
+        className="z-50 outline-none"
       >
-        <SelectPrimitive.Viewport className="p-1.5">
-          {children}
-        </SelectPrimitive.Viewport>
-      </SelectPrimitive.Content>
-    </SelectPrimitive.Portal>
+        <BaseSelect.Popup
+          data-slot="select-content"
+          className={cn(
+            "max-h-72 min-w-[var(--anchor-width)] overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-sm outline-none transition-[transform,opacity] duration-150 origin-[var(--transform-origin)] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0",
+            className,
+          )}
+          {...props}
+        >
+          <BaseSelect.List>{children}</BaseSelect.List>
+        </BaseSelect.Popup>
+      </BaseSelect.Positioner>
+    </BaseSelect.Portal>
   );
 }
 
@@ -63,23 +93,21 @@ function SelectItem({
   className,
   children,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Item>) {
+}: React.ComponentProps<typeof BaseSelect.Item>) {
   return (
-    <SelectPrimitive.Item
+    <BaseSelect.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-xl py-2.5 pr-8 pl-3 text-sm font-semibold outline-none focus:bg-accent focus:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-xl py-2.5 pr-8 pl-3 text-sm font-semibold outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
       {...props}
     >
-      <span className="absolute right-2.5 flex size-4 items-center justify-center">
-        <SelectPrimitive.ItemIndicator>
-          <Check className="size-4 text-primary" />
-        </SelectPrimitive.ItemIndicator>
-      </span>
-      <SelectPrimitive.ItemText>{children}</SelectPrimitive.ItemText>
-    </SelectPrimitive.Item>
+      <BaseSelect.ItemIndicator className="absolute right-2.5 flex size-4 items-center justify-center">
+        <Check className="size-4 text-primary" />
+      </BaseSelect.ItemIndicator>
+      <BaseSelect.ItemText>{children}</BaseSelect.ItemText>
+    </BaseSelect.Item>
   );
 }
 

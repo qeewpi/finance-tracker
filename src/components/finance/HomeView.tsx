@@ -15,9 +15,16 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
 import {
   HomeDashboardSkeleton,
@@ -99,13 +106,8 @@ export function HomeView({
     includeSavings: false,
   };
 
-  const toggleTypeFilter = (t: string) => {
-    const setter =
-      subView === "all-transactions" ? setAllTypeFilters : setTypeFilters;
-    setter((prev) =>
-      prev.includes(t) ? prev.filter((item) => item !== t) : [...prev, t],
-    );
-  };
+  const setActiveTypeFilters =
+    subView === "all-transactions" ? setAllTypeFilters : setTypeFilters;
 
   const navigateToTransactions = (
     nextStatus: "All" | "Pending",
@@ -377,99 +379,103 @@ export function HomeView({
       {/* Sources Drawer (Home) or Full Sources List */}
       {!isInitialLoading && (subView === "home" || subView === "all-sources") && (
         <Card className="gap-3 px-5 py-4">
-          {subView === "home" && (
-            <button
-              type="button"
-              onClick={() => setSourcesOpen((v) => !v)}
-              className="flex w-full cursor-pointer items-center justify-between text-left"
-            >
-              <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
-                Sources
-              </span>
-              <div className="flex items-center gap-1.5">
-                <div className="flex items-center -space-x-1">
-                  {sources.slice(0, 4).map((src) => (
-                    <SourceAvatar key={src.id} name={src.name} size="sm" />
-                  ))}
+          <Collapsible
+            open={subView === "all-sources" || sourcesOpen}
+            onOpenChange={(open) => {
+              if (subView === "home") setSourcesOpen(open);
+            }}
+            className="flex flex-col gap-3"
+          >
+            {subView === "home" && (
+              <CollapsibleTrigger>
+                <span className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
+                  Sources
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <div className="flex items-center -space-x-1">
+                    {sources.slice(0, 4).map((src) => (
+                      <SourceAvatar key={src.id} name={src.name} size="sm" />
+                    ))}
+                  </div>
+                  <ChevronDown
+                    className={`size-4 text-muted-foreground transition-transform ${
+                      sourcesOpen ? "rotate-180" : ""
+                    }`}
+                  />
                 </div>
-                <ChevronDown
-                  className={`size-4 text-muted-foreground transition-transform ${
-                    sourcesOpen ? "rotate-180" : ""
-                  }`}
-                />
-              </div>
-            </button>
-          )}
+              </CollapsibleTrigger>
+            )}
 
-          {(subView === "all-sources" || sourcesOpen) && (
-            <div className="flex flex-col gap-3">
-              <div
-                className={
-                  subView === "all-sources"
-                    ? "flex flex-col gap-2.5"
-                    : "no-scrollbar flex snap-x snap-proximity gap-2.5 overflow-x-auto pb-1"
-                }
-              >
-                {sources.map((src) => {
-                  const parts = formatPesoParts(src.currentBalance);
-                  return (
-                    <button
-                      key={src.id}
-                      type="button"
-                      onClick={() => onEditSource(src)}
-                      className={`flex cursor-pointer flex-col justify-between gap-2 rounded-[22px] p-3.5 text-left transition-colors ${getSourceCardClass(
-                        src.name,
-                      )} ${
-                        subView === "all-sources"
-                          ? "w-full"
-                          : "min-w-[80%] shrink-0 snap-start"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
-                          <SourceAvatar name={src.name} size="sm" />
-                          <span className="text-sm font-semibold text-muted-foreground">
-                            {src.name}
+            <CollapsiblePanel>
+              <div className="flex flex-col gap-3">
+                <div
+                  className={
+                    subView === "all-sources"
+                      ? "flex flex-col gap-2.5"
+                      : "no-scrollbar flex snap-x snap-proximity gap-2.5 overflow-x-auto pb-1"
+                  }
+                >
+                  {sources.map((src) => {
+                    const parts = formatPesoParts(src.currentBalance);
+                    return (
+                      <button
+                        key={src.id}
+                        type="button"
+                        onClick={() => onEditSource(src)}
+                        className={`flex cursor-pointer flex-col justify-between gap-2 rounded-[22px] p-3.5 text-left transition-colors ${getSourceCardClass(
+                          src.name,
+                        )} ${
+                          subView === "all-sources"
+                            ? "w-full"
+                            : "min-w-[80%] shrink-0 snap-start"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <SourceAvatar name={src.name} size="sm" />
+                            <span className="text-sm font-semibold text-muted-foreground">
+                              {src.name}
+                            </span>
+                          </div>
+                          <Badge
+                            variant={src.type === "Savings" ? "default" : "primary"}
+                          >
+                            {src.type}
+                          </Badge>
+                        </div>
+                        <div className="tabular-nums text-2xl font-bold tracking-tight text-foreground">
+                          {parts.sign}₱{parts.whole}
+                          <span className="text-sm text-muted-foreground">
+                            .{parts.cents}
                           </span>
                         </div>
-                        <Badge
-                          variant={src.type === "Savings" ? "default" : "primary"}
-                        >
-                          {src.type}
-                        </Badge>
-                      </div>
-                      <div className="tabular-nums text-2xl font-bold tracking-tight text-foreground">
-                        {parts.sign}₱{parts.whole}
-                        <span className="text-sm text-muted-foreground">
-                          .{parts.cents}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-                {sources.length === 0 && (
-                  <p className="py-2 text-center text-sm text-muted-foreground">
-                    No sources yet.
-                  </p>
+                      </button>
+                    );
+                  })}
+                  {sources.length === 0 && (
+                    <p className="py-2 text-center text-sm text-muted-foreground">
+                      No sources yet.
+                    </p>
+                  )}
+                </div>
+
+                {subView === "home" && (
+                  <div className="flex justify-end">
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="-mr-2.5"
+                      aria-label="View all sources"
+                      onClick={() => onSubViewChange("all-sources")}
+                    >
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
                 )}
               </div>
-
-              {subView === "home" && (
-                <div className="flex justify-end">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="-mr-2.5"
-                    aria-label="View all sources"
-                    onClick={() => onSubViewChange("all-sources")}
-                  >
-                    <ChevronRight className="size-4" />
-                  </Button>
-                </div>
-              )}
-            </div>
-          )}
+            </CollapsiblePanel>
+          </Collapsible>
         </Card>
       )}
 
@@ -529,38 +535,33 @@ export function HomeView({
 
           {/* Filter Strip */}
           <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-            {(["All", "Pending"] as const).map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => setActiveStatusFilter(tab)}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                  activeStatusFilter === tab
-                    ? "bg-foreground text-card"
-                    : "bg-secondary text-muted-foreground hover:bg-accent"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-            <span className="mx-0.5 h-4 w-px shrink-0 bg-border" aria-hidden="true" />
-            {(["Expense", "Income", "Savings"] as const).map((t) => {
-              const active = activeTypeFilters.includes(t);
-              return (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => toggleTypeFilter(t)}
-                  className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors ${
-                    active
-                      ? "bg-[#ffecee] text-[#e0192d]"
-                      : "bg-secondary text-muted-foreground hover:bg-accent"
-                  }`}
-                >
+            <ToggleGroup<"All" | "Pending">
+              value={[activeStatusFilter]}
+              onValueChange={(next) => {
+                const picked = next[0];
+                if (picked) setActiveStatusFilter(picked);
+              }}
+              aria-label="Filter by status"
+            >
+              {(["All", "Pending"] as const).map((tab) => (
+                <ToggleGroupItem key={tab} value={tab}>
+                  {tab}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+            <Separator orientation="vertical" className="mx-0.5" />
+            <ToggleGroup<string>
+              multiple
+              value={activeTypeFilters}
+              onValueChange={setActiveTypeFilters}
+              aria-label="Filter by type"
+            >
+              {(["Expense", "Income", "Savings"] as const).map((t) => (
+                <ToggleGroupItem key={t} value={t} variant="primary">
                   {t === "Expense" ? "Expenses" : t}
-                </button>
-              );
-            })}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </div>
 
           {subView === "all-transactions" && (

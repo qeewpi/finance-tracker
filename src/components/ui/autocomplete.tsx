@@ -1,0 +1,104 @@
+import * as React from "react";
+import { Autocomplete as BaseAutocomplete } from "@base-ui/react/autocomplete";
+import { cn } from "@/lib/utils";
+
+const Autocomplete = BaseAutocomplete.Root;
+
+function AutocompleteInput({
+  className,
+  ...props
+}: React.ComponentProps<typeof BaseAutocomplete.Input>) {
+  return (
+    <BaseAutocomplete.Input
+      data-slot="autocomplete-input"
+      className={cn(
+        "flex h-11 w-full rounded-2xl bg-input px-4 py-2 text-[15px] font-medium text-foreground placeholder:text-[#a1a1a6] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/30 focus-visible:bg-card data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function AutocompleteContent({
+  className,
+  children,
+  sideOffset = 6,
+  ...props
+}: React.ComponentProps<typeof BaseAutocomplete.Popup> & {
+  sideOffset?: number;
+}) {
+  return (
+    <BaseAutocomplete.Portal>
+      <BaseAutocomplete.Positioner
+        sideOffset={sideOffset}
+        className="z-50 outline-none"
+      >
+        <BaseAutocomplete.Popup
+          data-slot="autocomplete-content"
+          className={cn(
+            "max-h-60 w-[var(--anchor-width)] overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-sm outline-none transition-[transform,opacity] duration-150 origin-[var(--transform-origin)] data-[starting-style]:scale-95 data-[starting-style]:opacity-0 data-[ending-style]:scale-95 data-[ending-style]:opacity-0 empty:hidden",
+            className,
+          )}
+          {...props}
+        >
+          {children}
+        </BaseAutocomplete.Popup>
+      </BaseAutocomplete.Positioner>
+    </BaseAutocomplete.Portal>
+  );
+}
+
+function AutocompleteList({
+  className,
+  ...props
+}: React.ComponentProps<typeof BaseAutocomplete.List>) {
+  return (
+    <BaseAutocomplete.List
+      data-slot="autocomplete-list"
+      className={cn("flex flex-col gap-0.5 outline-none", className)}
+      {...props}
+    />
+  );
+}
+
+function AutocompleteItem({
+  className,
+  ...props
+}: React.ComponentProps<typeof BaseAutocomplete.Item>) {
+  return (
+    <BaseAutocomplete.Item
+      data-slot="autocomplete-item"
+      className={cn(
+        "flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm outline-none data-[highlighted]:bg-accent data-[highlighted]:text-accent-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function AutocompleteEmpty({
+  className,
+  ...props
+}: React.ComponentProps<typeof BaseAutocomplete.Empty>) {
+  return (
+    <BaseAutocomplete.Empty
+      data-slot="autocomplete-empty"
+      className={cn(
+        "px-3 py-2 text-center text-xs font-medium text-muted-foreground empty:hidden",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export {
+  Autocomplete,
+  AutocompleteInput,
+  AutocompleteContent,
+  AutocompleteList,
+  AutocompleteItem,
+  AutocompleteEmpty,
+};

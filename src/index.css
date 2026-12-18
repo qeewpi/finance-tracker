@@ -71,6 +71,10 @@
     overflow-x: clip;
     letter-spacing: -0.045em;
   }
+
+  #root {
+    isolation: isolate;
+  }
 }
 
 .tabular-nums {

@@ -1,9 +1,18 @@
 import { useMemo, useState } from "react";
 import { ArrowLeft, CheckCircle2, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import {
+  Autocomplete,
+  AutocompleteContent,
+  AutocompleteEmpty,
+  AutocompleteInput,
+  AutocompleteItem,
+  AutocompleteList,
+} from "@/components/ui/autocomplete";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -77,7 +86,6 @@ export function ExpenseFormView({
 
   // Quick-fill state
   const [quickQuery, setQuickQuery] = useState("");
-  const [quickOpen, setQuickOpen] = useState(false);
   const [selectedCatalog, setSelectedCatalog] = useState<CatalogItem | null>(
     null,
   );
@@ -97,7 +105,12 @@ export function ExpenseFormView({
           c.storePlatform.toLowerCase().includes(q),
       )
       .slice(0, 8)
-      .map((item) => ({ kind: "catalog" as const, item }));
+      .map((item, idx) => ({
+        id: `cat-${idx}-${item.name}`,
+        label: item.name,
+        kind: "catalog" as const,
+        item,
+      }));
 
     const matchedRecent = recent
       .filter(
@@ -108,7 +121,12 @@ export function ExpenseFormView({
           r.account.toLowerCase().includes(q),
       )
       .slice(0, 8)
-      .map((item) => ({ kind: "recent" as const, item }));
+      .map((item, idx) => ({
+        id: `rec-${idx}-${item.name}`,
+        label: item.name,
+        kind: "recent" as const,
+        item,
+      }));
 
     return [...matchedCatalog, ...matchedRecent].slice(0, 12);
   }, [quickQuery, bootstrap]);
@@ -141,7 +159,6 @@ export function ExpenseFormView({
     if (item.storePlatform) setStorePlatform(item.storePlatform);
     if (item.notes) setNotes(item.notes);
     setQuickQuery("");
-    setQuickOpen(false);
   };
 
   const applyRecentItem = (item: RecentExpenseItem) => {
@@ -155,7 +172,6 @@ export function ExpenseFormView({
     if (item.status) setStatus(item.status);
     if (item.notes) setNotes(item.notes);
     setQuickQuery("");
-    setQuickOpen(false);
   };
 
   const handleQuantityChange = (val: string) => {
@@ -316,26 +332,23 @@ export function ExpenseFormView({
             {bootstrapLoading ? (
               <Skeleton className="h-11 w-full rounded-2xl" />
             ) : (
-              <div className="relative">
-                <Input
-                  value={quickQuery}
-                  onFocus={() => setQuickOpen(true)}
-                  onChange={(e) => {
-                    setQuickQuery(e.target.value);
-                    setQuickOpen(true);
-                  }}
-                  placeholder="Search catalog or recent expenses..."
-                />
-
-                {quickOpen && quickResults.length > 0 && (
-                  <div className="absolute right-0 left-0 z-30 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-border bg-popover p-1.5">
-                    {quickResults.map((entry, idx) =>
+              <Autocomplete
+                items={quickResults}
+                value={quickQuery}
+                onValueChange={setQuickQuery}
+                itemToStringValue={(entry) => entry.label}
+                filter={null}
+              >
+                <AutocompleteInput placeholder="Search catalog or recent expenses..." />
+                <AutocompleteContent>
+                  <AutocompleteEmpty>No matching items</AutocompleteEmpty>
+                  <AutocompleteList>
+                    {(entry: (typeof quickResults)[number]) =>
                       entry.kind === "catalog" ? (
-                        <button
-                          key={`cat-${idx}-${entry.item.name}`}
-                          type="button"
+                        <AutocompleteItem
+                          key={entry.id}
+                          value={entry}
                           onClick={() => applyCatalogItem(entry.item)}
-                          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent"
                         >
                           <div className="min-w-0">
                             <div className="truncate text-sm font-semibold text-foreground">
@@ -348,13 +361,12 @@ export function ExpenseFormView({
                           <Badge variant="primary">
                             {formatPesoCompact(entry.item.unitPrice)}
                           </Badge>
-                        </button>
+                        </AutocompleteItem>
                       ) : (
-                        <button
-                          key={`rec-${idx}-${entry.item.name}`}
-                          type="button"
+                        <AutocompleteItem
+                          key={entry.id}
+                          value={entry}
                           onClick={() => applyRecentItem(entry.item)}
-                          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left hover:bg-accent"
                         >
                           <div className="min-w-0">
                             <div className="truncate text-sm font-semibold text-foreground">
@@ -367,12 +379,12 @@ export function ExpenseFormView({
                           <Badge variant="default">
                             {formatPesoCompact(entry.item.amount)}
                           </Badge>
-                        </button>
-                      ),
-                    )}
-                  </div>
-                )}
-              </div>
+                        </AutocompleteItem>
+                      )
+                    }
+                  </AutocompleteList>
+                </AutocompleteContent>
+              </Autocomplete>
             )}
 
             {selectedCatalog && (
@@ -389,19 +401,17 @@ export function ExpenseFormView({
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="unitPriceDisplay">Unit Price</Label>
+                  <Field className="gap-1">
+                    <FieldLabel>Unit Price</FieldLabel>
                     <Input
-                      id="unitPriceDisplay"
                       readOnly
                       value={formatPesoCompact(selectedCatalog.unitPrice)}
                       className="bg-card"
                     />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <Label htmlFor="quantityInput">Quantity</Label>
+                  </Field>
+                  <Field className="gap-1">
+                    <FieldLabel>Quantity</FieldLabel>
                     <Input
-                      id="quantityInput"
                       type="number"
                       min="1"
                       step="1"
@@ -409,7 +419,7 @@ export function ExpenseFormView({
                       onChange={(e) => handleQuantityChange(e.target.value)}
                       className="bg-card"
                     />
-                  </div>
+                  </Field>
                 </div>
               </div>
             )}
@@ -422,25 +432,23 @@ export function ExpenseFormView({
             Details
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="descriptionInput">Description</Label>
+          <Field>
+            <FieldLabel>Description</FieldLabel>
             <Input
-              id="descriptionInput"
               placeholder="e.g. Coffee, PLDT Bill, Salary"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               required
             />
-          </div>
+          </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="accountInput">Source</Label>
+          <Field>
+            <FieldLabel>Source</FieldLabel>
             {!isEditing && bootstrapLoading ? (
               <Skeleton className="h-11 w-full rounded-2xl" />
             ) : (
               <>
                 <Input
-                  id="accountInput"
                   list="accountOptions"
                   placeholder="e.g. Maya, MariBank, Cash on Hand"
                   value={account}
@@ -454,16 +462,15 @@ export function ExpenseFormView({
                 </datalist>
               </>
             )}
-          </div>
+          </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="categoryInput">Category</Label>
+          <Field>
+            <FieldLabel>Category</FieldLabel>
             {!isEditing && bootstrapLoading ? (
               <Skeleton className="h-11 w-full rounded-2xl" />
             ) : (
               <>
                 <Input
-                  id="categoryInput"
                   list="categoryOptions"
                   placeholder="e.g. Household Items, Laundry, Food"
                   value={category}
@@ -477,12 +484,11 @@ export function ExpenseFormView({
                 </datalist>
               </>
             )}
-          </div>
+          </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="storePlatformInput">Store / Platform</Label>
+          <Field>
+            <FieldLabel>Store / Platform</FieldLabel>
             <Input
-              id="storePlatformInput"
               list="storePlatformOptions"
               placeholder="e.g. Shopee, Pinduoduo, Lazada (Optional)"
               value={storePlatform}
@@ -493,7 +499,7 @@ export function ExpenseFormView({
                 <option key={opt} value={opt} />
               ))}
             </datalist>
-          </div>
+          </Field>
 
           <div className="flex flex-col gap-1.5">
             <Label>Status</Label>
@@ -526,40 +532,37 @@ export function ExpenseFormView({
           </div>
 
           {type === "Expense" && status === "Unpaid" && (
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="deadlineInput">Deadline (Optional)</Label>
+            <Field>
+              <FieldLabel>Deadline (Optional)</FieldLabel>
               <Input
-                id="deadlineInput"
                 type="date"
                 value={deadline}
                 onChange={(e) => setDeadline(e.target.value)}
                 className="min-w-0 w-full appearance-none"
               />
-            </div>
+            </Field>
           )}
 
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="dateInput">Date</Label>
+            <Field>
+              <FieldLabel>Date</FieldLabel>
               <Input
-                id="dateInput"
                 type="date"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
                 className="min-w-0 w-full appearance-none"
                 required
               />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="timeInput">Time (Optional)</Label>
+            </Field>
+            <Field>
+              <FieldLabel>Time (Optional)</FieldLabel>
               <Input
-                id="timeInput"
                 type="time"
                 value={time}
                 onChange={(e) => setTime(e.target.value)}
                 className="min-w-0 w-full appearance-none"
               />
-            </div>
+            </Field>
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -583,16 +586,15 @@ export function ExpenseFormView({
               </label>
 
               {isRecurring && (
-                <div className="flex flex-col gap-1.5">
-                  <Label htmlFor="recurringUntilInput">Repeat until</Label>
+                <Field>
+                  <FieldLabel>Repeat until</FieldLabel>
                   <Input
-                    id="recurringUntilInput"
                     type="date"
                     value={recurringUntil}
                     onChange={(e) => setRecurringUntil(e.target.value)}
                     className="bg-card"
                   />
-                </div>
+                </Field>
               )}
             </div>
           )}

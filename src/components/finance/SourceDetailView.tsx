@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Loader2, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -140,16 +141,15 @@ export function SourceDetailView({
           <div className="text-[15.5px] font-semibold leading-[1.2] tracking-[-0.045em] text-foreground">
             Details
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="editSourceName">Source Name</Label>
+          <Field>
+            <FieldLabel>Source Name</FieldLabel>
             <Input
-              id="editSourceName"
               placeholder="e.g. MariBank, GCash"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
             />
-          </div>
+          </Field>
         </Card>
 
         <div

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ExpenseFormView } from "@/components/finance/ExpenseFormView";
 import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
 import { SourceDetailView } from "@/components/finance/SourceDetailView";
+import { AppToastProvider, showToast } from "@/components/ui/toast";
 import { runGas } from "@/lib/gas";
 import type {
   AppBootstrapData,
@@ -15,11 +16,6 @@ type RouteState =
   | { view: "home"; subView: HomeSubView }
   | { view: "form"; editingTx: Transaction | null; returnTo: HomeSubView }
   | { view: "source-detail"; source: SourceItem | null; returnTo: HomeSubView };
-
-interface ToastState {
-  message: string;
-  isError: boolean;
-}
 
 const CACHE_KEY_HOME = "home_dashboard_v2";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
@@ -85,14 +81,6 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const hideAmountsVersionRef = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [toast, setToast] = useState<ToastState | null>(null);
-
-  const showToast = useCallback((message: string, isError = false) => {
-    setToast({ message, isError });
-    window.setTimeout(() => {
-      setToast((curr) => (curr?.message === message ? null : curr));
-    }, 3200);
-  }, []);
 
   const applyHideAmountsState = useCallback((value: boolean, syncHomeData = true) => {
     hideAmountsRef.current = value;
@@ -138,7 +126,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         setLoading(false);
       }
     },
-    [applyHideAmountsState, showToast],
+    [applyHideAmountsState],
   );
 
   const loadBootstrap = useCallback(
@@ -160,7 +148,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         setBootstrapLoading(false);
       }
     },
-    [showToast],
+    [],
   );
 
   useEffect(() => {
@@ -342,7 +330,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   };
 
   return (
-    <>
+    <AppToastProvider>
       {route.view === "home" && (
         <HomeView
           data={homeData}
@@ -396,18 +384,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onDelete={handleDeleteSource}
         />
       )}
-
-      {toast && (
-        <div
-          role="status"
-          className={`fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-xs font-semibold text-white ${
-            toast.isError ? "bg-destructive" : "bg-foreground"
-          }`}
-        >
-          {toast.message}
-        </div>
-      )}
-    </>
+    </AppToastProvider>
   );
 }
 export default App;
