@@ -12,13 +12,13 @@ const toggleChipVariants = cva(
         default:
           "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-foreground data-[pressed]:text-card",
         primary:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#ffecee] data-[pressed]:text-[#e0192d]",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[var(--brand-red-tint)] data-[pressed]:text-[var(--brand-red)]",
         expense:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#ffecee] data-[pressed]:text-[#e0192d]",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[var(--brand-red-tint)] data-[pressed]:text-[var(--brand-red)]",
         income:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#e9f7ee] data-[pressed]:text-[#146c2e]",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#e9f7ee] data-[pressed]:text-[#146c2e] dark:data-[pressed]:bg-emerald-950/60 dark:data-[pressed]:text-emerald-400",
         savings:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#eef5ff] data-[pressed]:text-[#0060df]",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#eef5ff] data-[pressed]:text-[#0060df] dark:data-[pressed]:bg-blue-950/60 dark:data-[pressed]:text-blue-400",
       },
     },
     defaultVariants: {
