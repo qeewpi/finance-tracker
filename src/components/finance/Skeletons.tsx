@@ -71,10 +71,10 @@ export function HomeDashboardSkeleton() {
         </div>
 
         <div className="flex items-center gap-1.5">
-          <Skeleton className="h-7 w-12 rounded-full" />
-          <Skeleton className="h-7 w-16 rounded-full" />
-          <Skeleton className="h-7 w-20 rounded-full" />
-          <Skeleton className="h-7 w-16 rounded-full" />
+          <Skeleton className="h-7 w-12 rounded-md" />
+          <Skeleton className="h-7 w-16 rounded-md" />
+          <Skeleton className="h-7 w-20 rounded-md" />
+          <Skeleton className="h-7 w-16 rounded-md" />
         </div>
 
         <div className="divide-y divide-border/50">
@@ -96,10 +96,10 @@ export function TransactionsListSkeleton() {
       </div>
 
       <div className="flex items-center gap-1.5">
-        <Skeleton className="h-7 w-12 rounded-full" />
-        <Skeleton className="h-7 w-16 rounded-full" />
-        <Skeleton className="h-7 w-20 rounded-full" />
-        <Skeleton className="h-7 w-16 rounded-full" />
+        <Skeleton className="h-7 w-12 rounded-md" />
+        <Skeleton className="h-7 w-16 rounded-md" />
+        <Skeleton className="h-7 w-20 rounded-md" />
+        <Skeleton className="h-7 w-16 rounded-md" />
       </div>
 
       <div className="divide-y divide-border/50">
@@ -125,7 +125,7 @@ export function SourcesListSkeleton() {
                 <Skeleton className="size-7 rounded-full" />
                 <Skeleton className="h-4 w-24 rounded-md" />
               </div>
-              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="h-5 w-16 rounded-md" />
             </div>
             <Skeleton className="h-7 w-32 rounded-lg" />
           </div>

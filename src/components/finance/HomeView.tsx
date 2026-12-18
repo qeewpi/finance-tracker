@@ -491,7 +491,7 @@ export function HomeView({
               {todayTransactions.length === 1 ? "entry" : "entries"}
             </span>
           </div>
-          <div className="divide-y divide-border/50">
+          <div className="flex flex-col gap-0.5">
             {todayTransactions.map((tx) => (
               <TransactionRow
                 key={`today-${tx.row}`}
@@ -574,7 +574,7 @@ export function HomeView({
             </label>
           )}
 
-          <div className="divide-y divide-border/50">
+          <div className="flex flex-col gap-0.5">
             {visibleRecent.map((tx) => (
               <TransactionRow
                 key={tx.row}
@@ -632,17 +632,10 @@ function TransactionRow({
   const initial = (tx.description || "?").charAt(0).toUpperCase();
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
+    <button
+      type="button"
       onClick={() => onSelect(tx)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onSelect(tx);
-        }
-      }}
-      className="flex cursor-pointer items-center justify-between gap-3 py-3 transition-colors hover:bg-secondary/60 px-2 -mx-2"
+      className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
     >
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span
@@ -689,6 +682,6 @@ function TransactionRow({
           </div>
         )}
       </div>
-    </div>
+    </button>
   );
 }
