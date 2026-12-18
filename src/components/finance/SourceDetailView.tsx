@@ -66,10 +66,10 @@ export function SourceDetailView({
     <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
       <header className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {isNew ? "New Source" : "Edit Source"}
           </h1>
-          <p className="text-xs font-semibold text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             {isNew ? "Add account or wallet" : source.name}
           </p>
         </div>
@@ -102,7 +102,7 @@ export function SourceDetailView({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="editSourceBalance">Current Balance</Label>
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 shadow-2xs focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
-              <span className="text-2xl font-bold text-muted-foreground">₱</span>
+              <span className="text-2xl font-semibold text-muted-foreground">₱</span>
               <input
                 id="editSourceBalance"
                 type="number"
@@ -112,7 +112,7 @@ export function SourceDetailView({
                 placeholder="0.00"
                 value={balance}
                 onChange={(e) => setBalance(e.target.value)}
-                className="tabular-nums w-full bg-transparent text-3xl font-bold tracking-tight text-foreground outline-none placeholder:text-[#a1a1a6]"
+                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[#a1a1a6]"
               />
             </div>
           </div>

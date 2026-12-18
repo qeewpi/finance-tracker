@@ -47,6 +47,35 @@ interface ExpenseFormViewProps {
   onMarkPaid?: (row: number) => void;
 }
 
+function StringAutocomplete({
+  options,
+  value,
+  onValueChange,
+  placeholder,
+  required,
+}: {
+  options: string[];
+  value: string;
+  onValueChange: (value: string) => void;
+  placeholder: string;
+  required?: boolean;
+}) {
+  return (
+    <Autocomplete items={options} value={value} onValueChange={onValueChange}>
+      <AutocompleteInput placeholder={placeholder} required={required} />
+      <AutocompleteContent>
+        <AutocompleteList>
+          {(opt: string) => (
+            <AutocompleteItem key={opt} value={opt}>
+              <span className="truncate font-medium text-foreground">{opt}</span>
+            </AutocompleteItem>
+          )}
+        </AutocompleteList>
+      </AutocompleteContent>
+    </Autocomplete>
+  );
+}
+
 export function ExpenseFormView({
   bootstrap,
   bootstrapLoading = false,
@@ -215,10 +244,10 @@ export function ExpenseFormView({
       {/* Header */}
       <header className="flex items-center justify-between gap-3">
         <div>
-          <h1 className="text-[22px] font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {isEditing ? "Edit Entry" : "New Entry"}
           </h1>
-          <p className="text-xs font-semibold text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             Monthly Expenses
           </p>
         </div>
@@ -259,7 +288,7 @@ export function ExpenseFormView({
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="amountInput">Amount</Label>
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 shadow-2xs focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
-              <span className="text-2xl font-bold text-muted-foreground">₱</span>
+              <span className="text-2xl font-semibold text-muted-foreground">₱</span>
               <input
                 id="amountInput"
                 type="number"
@@ -270,7 +299,7 @@ export function ExpenseFormView({
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 required
-                className="tabular-nums w-full bg-transparent text-3xl font-bold tracking-tight text-foreground outline-none placeholder:text-[#a1a1a6]"
+                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[#a1a1a6]"
               />
             </div>
           </div>
@@ -447,20 +476,13 @@ export function ExpenseFormView({
             {!isEditing && bootstrapLoading ? (
               <Skeleton className="h-10 w-full rounded-md" />
             ) : (
-              <>
-                <Input
-                  list="accountOptions"
-                  placeholder="e.g. Maya, MariBank, Cash on Hand"
-                  value={account}
-                  onChange={(e) => setAccount(e.target.value)}
-                  required
-                />
-                <datalist id="accountOptions">
-                  {(bootstrap?.accounts ?? []).map((opt) => (
-                    <option key={opt} value={opt} />
-                  ))}
-                </datalist>
-              </>
+              <StringAutocomplete
+                options={bootstrap?.accounts ?? []}
+                value={account}
+                onValueChange={setAccount}
+                placeholder="e.g. Maya, MariBank, Cash on Hand"
+                required
+              />
             )}
           </Field>
 
@@ -469,36 +491,24 @@ export function ExpenseFormView({
             {!isEditing && bootstrapLoading ? (
               <Skeleton className="h-10 w-full rounded-md" />
             ) : (
-              <>
-                <Input
-                  list="categoryOptions"
-                  placeholder="e.g. Household Items, Laundry, Food"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  required
-                />
-                <datalist id="categoryOptions">
-                  {(bootstrap?.categories ?? []).map((opt) => (
-                    <option key={opt} value={opt} />
-                  ))}
-                </datalist>
-              </>
+              <StringAutocomplete
+                options={bootstrap?.categories ?? []}
+                value={category}
+                onValueChange={setCategory}
+                placeholder="e.g. Household Items, Laundry, Food"
+                required
+              />
             )}
           </Field>
 
           <Field>
             <FieldLabel>Store / Platform</FieldLabel>
-            <Input
-              list="storePlatformOptions"
-              placeholder="e.g. Shopee, Pinduoduo, Lazada (Optional)"
+            <StringAutocomplete
+              options={bootstrap?.storePlatforms ?? []}
               value={storePlatform}
-              onChange={(e) => setStorePlatform(e.target.value)}
+              onValueChange={setStorePlatform}
+              placeholder="e.g. Shopee, Pinduoduo, Lazada (Optional)"
             />
-            <datalist id="storePlatformOptions">
-              {(bootstrap?.storePlatforms ?? []).map((opt) => (
-                <option key={opt} value={opt} />
-              ))}
-            </datalist>
           </Field>
 
           <div className="flex flex-col gap-1.5">

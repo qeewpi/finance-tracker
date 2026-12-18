@@ -183,13 +183,13 @@ export function HomeView({
       {/* Top App Bar */}
       <header className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <h1 className="text-[22px] font-bold tracking-tight text-foreground">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {headerTitle}
           </h1>
           {isInitialLoading ? (
             <Skeleton className="mt-1 h-3.5 w-24 rounded-md" />
           ) : (
-            <p className="text-xs font-semibold text-muted-foreground">
+            <p className="text-xs font-medium text-muted-foreground">
               {headerSubtitle}
             </p>
           )}
@@ -256,7 +256,7 @@ export function HomeView({
       {!isInitialLoading && subView === "home" && (
         <section className="flex flex-col gap-3">
           <div className="py-1 text-center">
-            <div className="mb-1.5 flex items-center justify-center gap-1 text-[15px] font-semibold text-muted-foreground">
+            <div className="mb-1 flex items-center justify-center gap-1 text-sm font-medium text-muted-foreground">
               <span>Total Balance</span>
               <Button
                 type="button"
@@ -269,13 +269,13 @@ export function HomeView({
                 {hideAmounts ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </Button>
             </div>
-            <div className="tabular-nums text-[44px] font-bold leading-[1.05] tracking-[-0.055em] text-foreground">
+            <div className="tabular-nums text-4xl font-semibold leading-tight tracking-tight text-foreground">
               {hideAmounts ? (
                 "•••••"
               ) : (
                 <>
                   {heroParts.sign}₱{heroParts.whole}
-                  <span className="text-[26.5px] text-muted-foreground">
+                  <span className="text-2xl font-medium text-muted-foreground">
                     .{heroParts.cents}
                   </span>
                 </>
@@ -299,10 +299,10 @@ export function HomeView({
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <Landmark className="size-3.5" />
               </span>
-              <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
+              <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
                 {hideAmounts ? "•••••" : formatPesoCompact(kpis.savings)}
               </div>
-              <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+              <div className="text-xs font-medium text-muted-foreground">
                 Savings
               </div>
             </Card>
@@ -322,10 +322,10 @@ export function HomeView({
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <ArrowDownLeft className="size-3.5" />
               </span>
-              <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
+              <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
                 {hideAmounts ? "•••••" : formatPesoCompact(kpis.expected)}
               </div>
-              <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+              <div className="text-xs font-medium text-muted-foreground">
                 Expected
               </div>
             </Card>
@@ -345,27 +345,27 @@ export function HomeView({
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[#ffecee] text-[#e0192d]">
                 <AlertCircle className="size-3.5" />
               </span>
-              <div className="tabular-nums text-[15px] font-semibold leading-[1.2] text-foreground">
+              <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
                 {hideAmounts ? "•••••" : formatPesoCompact(kpis.unpaid)}
               </div>
-              <div className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+              <div className="text-xs font-medium text-muted-foreground">
                 Unpaid
               </div>
             </Card>
           </div>
 
           <Card className="flex-row items-center justify-between rounded-xl px-4 py-3.5">
-            <div className="flex flex-col gap-1">
-              <span className="text-[12.5px] font-semibold leading-[1.2] text-muted-foreground">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs font-medium text-muted-foreground">
                 Projected Month-End
               </span>
-              <span className="tabular-nums text-[18px] font-bold leading-[1.2] text-foreground">
+              <span className="tabular-nums text-lg font-semibold leading-snug text-foreground">
                 {hideAmounts
                   ? "•••••"
                   : `${projectedParts.sign}₱${projectedParts.whole}.${projectedParts.cents}`}
               </span>
             </div>
-            <label className="flex cursor-pointer items-center gap-2 text-[12.5px] font-semibold text-muted-foreground">
+            <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
               <span>+ Savings</span>
               <Switch
                 checked={kpis.includeSavings}
@@ -443,7 +443,7 @@ export function HomeView({
                             {src.type}
                           </Badge>
                         </div>
-                        <div className="tabular-nums text-2xl font-bold tracking-tight text-foreground">
+                        <div className="tabular-nums text-2xl font-semibold tracking-tight text-foreground">
                           {parts.sign}₱{parts.whole}
                           <span className="text-sm text-muted-foreground">
                             .{parts.cents}
@@ -658,21 +658,17 @@ function TransactionRow({
         </span>
 
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold text-foreground">
+          <div className="truncate text-sm font-medium text-foreground">
             {tx.description}
           </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
             <span className="truncate">
               {tx.dateLabel} · {tx.account}
             </span>
             {isUnpaid ? (
-              <Badge variant="primary" className="px-2 py-0.5 text-[11px]">
-                Unpaid
-              </Badge>
+              <Badge variant="primary">Unpaid</Badge>
             ) : tx.status !== "Paid" ? (
-              <Badge variant="outline" className="px-1.5 py-0 text-[10px]">
-                {tx.status}
-              </Badge>
+              <Badge variant="outline">{tx.status}</Badge>
             ) : null}
           </div>
         </div>
@@ -680,7 +676,7 @@ function TransactionRow({
 
       <div className="shrink-0 text-right">
         <div
-          className={`tabular-nums text-[15px] font-semibold ${
+          className={`tabular-nums text-sm font-semibold ${
             isInflow ? "text-[#146c2e]" : "text-foreground"
           }`}
         >
