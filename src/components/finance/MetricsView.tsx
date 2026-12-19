@@ -951,12 +951,30 @@ export function MetricsViewContent({
   const [editingCatName, setEditingCatName] = useState("");
   const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
 
+  const [catPage, setCatPage] = useState(1);
+
   const selectedCat = useMemo(
     () =>
       selectedCatId
         ? summary.categories.find((c) => c.id === selectedCatId) ?? null
         : null,
     [selectedCatId, summary.categories],
+  );
+
+  const catTotalPages = selectedCat
+    ? Math.max(1, Math.ceil(selectedCat.entries.length / TRANSACTIONS_PAGE_SIZE))
+    : 1;
+  const safeCatPage = Math.min(catPage, catTotalPages);
+  const catPageStart = (safeCatPage - 1) * TRANSACTIONS_PAGE_SIZE;
+  const visibleCatEntries = useMemo(
+    () =>
+      selectedCat
+        ? selectedCat.entries.slice(
+            catPageStart,
+            catPageStart + TRANSACTIONS_PAGE_SIZE,
+          )
+        : [],
+    [selectedCat, catPageStart],
   );
 
   const size = 208;
@@ -1242,7 +1260,7 @@ export function MetricsViewContent({
           </CardHeader>
 
           <div className="flex flex-col gap-0.5">
-            {selectedCat.entries.map((tx) => (
+            {visibleCatEntries.map((tx) => (
               <TransactionRow
                 key={`metric-tx-${tx.row}`}
                 tx={tx}
@@ -1253,6 +1271,13 @@ export function MetricsViewContent({
               />
             ))}
           </div>
+
+          <TransactionPagination
+            currentPage={safeCatPage}
+            totalItems={selectedCat.entries.length}
+            pageSize={TRANSACTIONS_PAGE_SIZE}
+            onPageChange={setCatPage}
+          />
         </Card>
       )}
 
