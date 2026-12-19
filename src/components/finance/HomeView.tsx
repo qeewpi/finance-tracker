@@ -99,7 +99,7 @@ export function HomeView({
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
   const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
-  const [hideFutureDates, setHideFutureDates] = useState(false);
+  const [hideFutureDates, setHideFutureDates] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedMetricMonth, setSelectedMetricMonth] = useState<string | undefined>(
