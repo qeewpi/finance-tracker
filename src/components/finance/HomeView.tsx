@@ -72,8 +72,8 @@ interface HomeViewProps {
 const SHEET_URL =
   "https://docs.google.com/spreadsheets/d/1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA/edit#gid=728913347";
 
-const HOME_RECENT_LIMIT = 12;
-const ALL_TRANSACTIONS_PAGE_SIZE = 20;
+const HOME_RECENT_LIMIT = 5;
+const ALL_TRANSACTIONS_PAGE_SIZE = 10;
 
 export function HomeView({
   data,
