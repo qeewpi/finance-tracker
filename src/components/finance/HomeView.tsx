@@ -522,7 +522,7 @@ export function HomeView({
           </CardHeader>
 
           {/* Filter Strip */}
-          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="no-scrollbar flex w-full items-center gap-1.5 overflow-x-auto pb-0.5">
             <ToggleGroup<"All" | "Pending">
               value={[activeStatusFilter]}
               onValueChange={(next) => {
@@ -530,6 +530,7 @@ export function HomeView({
                 if (picked) setActiveStatusFilter(picked);
               }}
               aria-label="Filter by status"
+              className="shrink-0"
             >
               {(["All", "Pending"] as const).map((tab) => (
                 <ToggleGroupItem key={tab} value={tab}>
@@ -543,6 +544,7 @@ export function HomeView({
               value={activeTypeFilters}
               onValueChange={setActiveTypeFilters}
               aria-label="Filter by type"
+              className="flex-1"
             >
               {(
                 [
@@ -555,6 +557,7 @@ export function HomeView({
                   key={item.value}
                   value={item.value}
                   variant={item.variant}
+                  className="flex-1"
                 >
                   {item.label}
                 </ToggleGroupItem>

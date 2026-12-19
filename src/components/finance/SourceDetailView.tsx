@@ -185,26 +185,26 @@ export function SourceDetailView({
               </div>
 
               {shouldLog && (
-                <div className="no-scrollbar flex overflow-x-auto pb-0.5">
-                  <ToggleGroup<string>
-                    value={[activeReason]}
-                    onValueChange={(next) => {
-                      const picked = next[0];
-                      if (picked) setReason(picked);
-                    }}
-                    aria-label="Reason for difference"
-                  >
-                    {reasonOptions.map((item) => (
-                      <ToggleGroupItem
-                        key={item}
-                        value={item}
-                        variant={isPositiveDiff ? "income" : "expense"}
-                      >
-                        {item}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                </div>
+                <ToggleGroup<string>
+                  value={[activeReason]}
+                  onValueChange={(next) => {
+                    const picked = next[0];
+                    if (picked) setReason(picked);
+                  }}
+                  aria-label="Reason for difference"
+                  className="w-full"
+                >
+                  {reasonOptions.map((item) => (
+                    <ToggleGroupItem
+                      key={item}
+                      value={item}
+                      variant={isPositiveDiff ? "income" : "expense"}
+                      className="flex-1"
+                    >
+                      {item}
+                    </ToggleGroupItem>
+                  ))}
+                </ToggleGroup>
               )}
             </div>
           )}
