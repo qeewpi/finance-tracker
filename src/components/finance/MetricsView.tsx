@@ -422,7 +422,7 @@ export function HomeMetricsCard({
   );
 }
 
-type SpendingRange = "D" | "W" | "M" | "Y";
+export type SpendingRange = "D" | "W" | "M" | "Y";
 
 interface SpendingBarBucket {
   id: string;
@@ -471,16 +471,22 @@ function SpendingChartCard({
   todayIso,
   monthKey,
   hideAmounts,
+  range,
+  onRangeChange,
+  selectedId,
+  onSelectedIdChange,
   onSelectTransaction,
 }: {
   transactions: Transaction[];
   todayIso: string;
   monthKey: string;
   hideAmounts: boolean;
+  range: SpendingRange;
+  onRangeChange: (range: SpendingRange) => void;
+  selectedId: string | null;
+  onSelectedIdChange: (id: string | null) => void;
   onSelectTransaction: (tx: Transaction) => void;
 }) {
-  const [range, setRange] = useState<SpendingRange>("W");
-  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const expenses = useMemo(
     () => transactions.filter((tx) => tx.type === "Expense" && tx.amount > 0 && tx.dateIso),
@@ -670,8 +676,8 @@ function SpendingChartCard({
             onValueChange={(nextValues) => {
               const next = nextValues[nextValues.length - 1] as SpendingRange | undefined;
               if (next) {
-                setRange(next);
-                setSelectedId(null);
+                onRangeChange(next);
+                onSelectedIdChange(null);
               }
             }}
             aria-label="Spending range"
@@ -721,7 +727,7 @@ function SpendingChartCard({
                     key={bucket.id}
                     type="button"
                     onClick={() =>
-                      setSelectedId((curr) => (curr === bucket.id ? null : bucket.id))
+                      onSelectedIdChange(selectedId === bucket.id ? null : bucket.id)
                     }
                     aria-label={`${bucket.fullLabel}: ${
                       hideAmounts ? "hidden" : formatPesoCompact(bucket.total)
@@ -792,7 +798,7 @@ function SpendingChartCard({
                 size="icon"
                 className="-my-1.5 -mr-2"
                 aria-label="Clear selection"
-                onClick={() => setSelectedId(null)}
+                onClick={() => onSelectedIdChange(null)}
               >
                 <X className="size-4" />
               </Button>
@@ -828,6 +834,12 @@ export function MetricsViewContent({
   transactions,
   todayIso,
   hideAmounts,
+  selectedCatId,
+  onSelectedCatIdChange,
+  spendingRange,
+  onSpendingRangeChange,
+  selectedBucketId,
+  onSelectedBucketIdChange,
   onSelectMonth,
   onSelectTransaction,
   onAddCategory,
@@ -838,13 +850,18 @@ export function MetricsViewContent({
   transactions: Transaction[];
   todayIso: string;
   hideAmounts: boolean;
+  selectedCatId: string | null;
+  onSelectedCatIdChange: (id: string | null) => void;
+  spendingRange: SpendingRange;
+  onSpendingRangeChange: (range: SpendingRange) => void;
+  selectedBucketId: string | null;
+  onSelectedBucketIdChange: (id: string | null) => void;
   onSelectMonth: (monthKey: string) => void;
   onSelectTransaction: (tx: Transaction) => void;
   onAddCategory?: (name: string) => void | Promise<void>;
   onRenameCategory?: (oldName: string, newName: string) => void | Promise<void>;
   onDeleteCategory?: (name: string) => void | Promise<void>;
 }) {
-  const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
   const [isManageOpen, setIsManageOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
   const [editingCatId, setEditingCatId] = useState<string | null>(null);
@@ -952,7 +969,7 @@ export function MetricsViewContent({
             onValueChange={(next) => {
               const picked = next[0];
               if (picked) {
-                setSelectedCatId(null);
+                onSelectedCatIdChange(null);
                 onSelectMonth(picked);
               }
             }}
@@ -1027,13 +1044,13 @@ export function MetricsViewContent({
                       }`}
                       onClick={() => {
                         if (cat.isOther) return;
-                        setSelectedCatId((curr) => (curr === cat.id ? null : cat.id));
+                        onSelectedCatIdChange(selectedCatId === cat.id ? null : cat.id);
                       }}
                       onKeyDown={(e) => {
                         if (cat.isOther) return;
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          setSelectedCatId((curr) => (curr === cat.id ? null : cat.id));
+                          onSelectedCatIdChange(selectedCatId === cat.id ? null : cat.id);
                         }
                       }}
                     />
@@ -1071,8 +1088,8 @@ export function MetricsViewContent({
                           key={cat.id}
                           type="button"
                           onClick={() =>
-                            setSelectedCatId((curr) =>
-                              curr === cat.id ? null : cat.id,
+                            onSelectedCatIdChange(
+                              selectedCatId === cat.id ? null : cat.id,
                             )
                           }
                           className={`-mx-1.5 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring ${
@@ -1140,7 +1157,7 @@ export function MetricsViewContent({
                 size="icon"
                 className="-my-1.5 -mr-2"
                 aria-label="Clear filter"
-                onClick={() => setSelectedCatId(null)}
+                onClick={() => onSelectedCatIdChange(null)}
               >
                 <X className="size-4" />
               </Button>
@@ -1169,6 +1186,10 @@ export function MetricsViewContent({
           todayIso={todayIso}
           monthKey={summary.monthKey}
           hideAmounts={hideAmounts}
+          range={spendingRange}
+          onRangeChange={onSpendingRangeChange}
+          selectedId={selectedBucketId}
+          onSelectedIdChange={onSelectedBucketIdChange}
           onSelectTransaction={onSelectTransaction}
         />
       )}
@@ -1294,7 +1315,7 @@ export function MetricsViewContent({
                             size="default"
                             onClick={async () => {
                               await onDeleteCategory?.(cat.name);
-                              if (selectedCatId === cat.id) setSelectedCatId(null);
+                              if (selectedCatId === cat.id) onSelectedCatIdChange(null);
                               setConfirmDeleteCatId(null);
                             }}
                           >

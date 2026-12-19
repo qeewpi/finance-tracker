@@ -34,6 +34,7 @@ import {
   HomeMetricsCard,
   MetricsViewContent,
   computeMetricsSummary,
+  type SpendingRange,
 } from "@/components/finance/MetricsView";
 import { PageHeader } from "@/components/finance/PageHeader";
 import {
@@ -57,6 +58,14 @@ interface HomeViewProps {
   onSearchOpenChange: (open: boolean | ((prev: boolean) => boolean)) => void;
   searchQuery: string;
   onSearchQueryChange: (query: string) => void;
+  selectedMetricMonth: string | undefined;
+  onSelectedMetricMonthChange: (monthKey: string | undefined) => void;
+  selectedMetricCatId: string | null;
+  onSelectedMetricCatIdChange: (id: string | null) => void;
+  spendingRange: SpendingRange;
+  onSpendingRangeChange: (range: SpendingRange) => void;
+  selectedSpendingBucketId: string | null;
+  onSelectedSpendingBucketIdChange: (id: string | null) => void;
   onRefresh: () => void;
   hideAmounts: boolean;
   onToggleHideAmounts: (next: boolean) => void;
@@ -84,6 +93,14 @@ export function HomeView({
   onSearchOpenChange: setSearchOpen,
   searchQuery,
   onSearchQueryChange: setSearchQuery,
+  selectedMetricMonth,
+  onSelectedMetricMonthChange: setSelectedMetricMonth,
+  selectedMetricCatId,
+  onSelectedMetricCatIdChange,
+  spendingRange,
+  onSpendingRangeChange,
+  selectedSpendingBucketId,
+  onSelectedSpendingBucketIdChange,
   onRefresh,
   hideAmounts,
   onToggleHideAmounts,
@@ -102,9 +119,6 @@ export function HomeView({
   const [hideFutureDates, setHideFutureDates] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [selectedMetricMonth, setSelectedMetricMonth] = useState<string | undefined>(
-    undefined,
-  );
 
   const toggleHideAmounts = () => {
     onToggleHideAmounts(!hideAmounts);
@@ -540,6 +554,12 @@ export function HomeView({
           transactions={transactions}
           todayIso={todayIso}
           hideAmounts={hideAmounts}
+          selectedCatId={selectedMetricCatId}
+          onSelectedCatIdChange={onSelectedMetricCatIdChange}
+          spendingRange={spendingRange}
+          onSpendingRangeChange={onSpendingRangeChange}
+          selectedBucketId={selectedSpendingBucketId}
+          onSelectedBucketIdChange={onSelectedSpendingBucketIdChange}
           onSelectMonth={setSelectedMetricMonth}
           onSelectTransaction={onEditTransaction}
           onAddCategory={async (name) => {

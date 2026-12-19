@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExpenseFormView } from "@/components/finance/ExpenseFormView";
 import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
+import type { SpendingRange } from "@/components/finance/MetricsView";
 import { SourceDetailView } from "@/components/finance/SourceDetailView";
 import { AppToastProvider, showToast } from "@/components/ui/toast";
 import { runGas } from "@/lib/gas";
@@ -87,6 +88,14 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const darkModeVersionRef = useRef(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [selectedMetricMonth, setSelectedMetricMonth] = useState<string | undefined>(
+    undefined,
+  );
+  const [selectedMetricCatId, setSelectedMetricCatId] = useState<string | null>(null);
+  const [spendingRange, setSpendingRange] = useState<SpendingRange>("W");
+  const [selectedSpendingBucketId, setSelectedSpendingBucketId] = useState<string | null>(
+    null,
+  );
 
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
@@ -405,6 +414,14 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onSearchOpenChange={setSearchOpen}
           searchQuery={searchQuery}
           onSearchQueryChange={setSearchQuery}
+          selectedMetricMonth={selectedMetricMonth}
+          onSelectedMetricMonthChange={setSelectedMetricMonth}
+          selectedMetricCatId={selectedMetricCatId}
+          onSelectedMetricCatIdChange={setSelectedMetricCatId}
+          spendingRange={spendingRange}
+          onSpendingRangeChange={setSpendingRange}
+          selectedSpendingBucketId={selectedSpendingBucketId}
+          onSelectedSpendingBucketIdChange={setSelectedSpendingBucketId}
           onRefresh={() => loadHome(true)}
           hideAmounts={hideAmounts}
           onToggleHideAmounts={handleToggleHideAmounts}
