@@ -69,6 +69,7 @@ export function SourceDetailView({
   const activeReason = (reasonOptions as readonly string[]).includes(reason)
     ? reason
     : reasonOptions[0];
+  const diffLabel = `${isPositiveDiff ? "+" : "-"}${formatPesoCompact(Math.abs(diff))}`;
 
   const handleReset = () => {
     setName(source?.name ?? "");
@@ -106,7 +107,7 @@ export function SourceDetailView({
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-8">
       <header className="flex items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground">
@@ -144,7 +145,7 @@ export function SourceDetailView({
         <Card>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="editSourceBalance">
-              {isNew ? "Current Balance" : "Actual Balance in Bank App"}
+              {isNew ? "Current Balance" : "Type what your bank app shows"}
             </Label>
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
               <span className="text-2xl font-semibold text-muted-foreground">₱</span>
@@ -166,8 +167,8 @@ export function SourceDetailView({
           </div>
 
           {hasDiff && (
-            <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-secondary p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-secondary px-3 py-2.5">
                 <div className="flex items-center gap-1.5 text-xs tabular-nums">
                   <span className="text-muted-foreground">
                     {formatPesoCompact(originalBalance)}
@@ -177,19 +178,18 @@ export function SourceDetailView({
                     {formatPesoCompact(parsedBalance)}
                   </span>
                 </div>
-                <Badge variant={isPositiveDiff ? "success" : "primary"} className="tabular-nums">
-                  {isPositiveDiff ? "+" : "-"}
-                  {formatPesoCompact(Math.abs(diff))}{" "}
-                  {isPositiveDiff ? "higher" : "lower"}
+                <Badge
+                  variant={isPositiveDiff ? "success" : "primary"}
+                  className="tabular-nums"
+                >
+                  {diffLabel} {isPositiveDiff ? "higher" : "lower"}
                 </Badge>
               </div>
 
-              {showLogOptions ? (
-                <div className="flex flex-col gap-2.5 rounded-md border border-border bg-card p-2.5">
+              {showLogOptions && (
+                <div className="flex flex-col gap-2 rounded-lg border border-border bg-secondary/50 p-2.5">
                   <span className="text-xs font-medium text-muted-foreground">
-                    Record {isPositiveDiff ? "+" : "-"}
-                    {formatPesoCompact(Math.abs(diff))}{" "}
-                    {isPositiveDiff ? "Income" : "Expense"} as:
+                    Record {diffLabel} {isPositiveDiff ? "Income" : "Expense"} as:
                   </span>
                   <div className="no-scrollbar flex overflow-x-auto pb-0.5">
                     <ToggleGroup<string>
@@ -211,41 +211,90 @@ export function SourceDetailView({
                       ))}
                     </ToggleGroup>
                   </div>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={saving || !name.trim()}
+                >
+                  {saving ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Saving...
+                    </>
+                  ) : showLogOptions ? (
+                    "Update balance only (skip recording)"
+                  ) : (
+                    "Update balance only"
+                  )}
+                </Button>
+
+                {showLogOptions ? (
                   <Button
                     type="button"
+                    variant="outline"
                     className="w-full"
                     disabled={saving || !name.trim()}
                     onClick={handleSaveWithLog}
                   >
-                    {saving ? (
-                      <>
-                        <Loader2 className="size-4 animate-spin" />
-                        Saving...
-                      </>
-                    ) : (
-                      `Save + record ${activeReason}`
-                    )}
+                    {`Confirm: Save + record ${activeReason} (${diffLabel})`}
                   </Button>
-                </div>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={saving}
-                  onClick={() => {
-                    setReason(isPositiveDiff ? POSITIVE_REASONS[0] : NEGATIVE_REASONS[0]);
-                    setShowLogOptions(true);
-                  }}
-                >
-                  Also record {isPositiveDiff ? "+" : "-"}
-                  {formatPesoCompact(Math.abs(diff))} as{" "}
-                  {isPositiveDiff ? "Income" : "Expense"}
-                </Button>
-              )}
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={saving}
+                    onClick={() => {
+                      setReason(isPositiveDiff ? POSITIVE_REASONS[0] : NEGATIVE_REASONS[0]);
+                      setShowLogOptions(true);
+                    }}
+                  >
+                    {`Also record ${diffLabel} as ${isPositiveDiff ? "Income" : "Expense"}`}
+                  </Button>
+                )}
+
+                <p className="text-xs text-muted-foreground">
+                  {showLogOptions ? (
+                    <>
+                      Updates balance to{" "}
+                      <span className="font-medium tabular-nums text-foreground">
+                        {formatPesoCompact(parsedBalance)}
+                      </span>{" "}
+                      and logs{" "}
+                      <span className="font-medium text-foreground">
+                        “{name.trim() || "Source"} {activeReason}”
+                      </span>
+                      .
+                    </>
+                  ) : (
+                    <>
+                      Tap <span className="font-medium text-foreground">Update balance only</span>{" "}
+                      to quietly fix the balance with no extra row.
+                    </>
+                  )}
+                </p>
+              </div>
             </div>
           )}
+        </Card>
 
+        <Card>
+          <CardHeader>
+            <CardTitle>Details</CardTitle>
+          </CardHeader>
+          <Field>
+            <FieldLabel>Source Name</FieldLabel>
+            <Input
+              placeholder="e.g. MariBank, GCash"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              required
+            />
+          </Field>
           <div className="flex flex-col gap-1.5">
             <Label>Type</Label>
             <Select
@@ -266,26 +315,20 @@ export function SourceDetailView({
           </div>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-          </CardHeader>
-          <Field>
-            <FieldLabel>Source Name</FieldLabel>
-            <Input
-              placeholder="e.g. MariBank, GCash"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </Field>
-        </Card>
+        {!hasDiff && (
+          <Button type="submit" className="w-full" disabled={saving || !name.trim()}>
+            {saving ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                Saving...
+              </>
+            ) : (
+              "Save"
+            )}
+          </Button>
+        )}
 
-        <div
-          className={`fixed right-0 bottom-0 left-0 z-40 mx-auto grid max-w-[432px] gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5 ${
-            isNew ? "grid-cols-2" : "grid-cols-3"
-          }`}
-        >
+        <div className={`grid gap-2.5 ${isNew ? "grid-cols-1" : "grid-cols-2"}`}>
           {!isNew && (
             <Button
               type="button"
@@ -305,16 +348,6 @@ export function SourceDetailView({
             onClick={handleReset}
           >
             Reset
-          </Button>
-          <Button type="submit" className="w-full" disabled={saving}>
-            {saving ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                Saving...
-              </>
-            ) : (
-              "Save"
-            )}
           </Button>
         </div>
       </form>
