@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Loader2, Sparkles, X } from "lucide-react";
 import {
   Autocomplete,
   AutocompleteContent,
@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { TypeStatusIcon } from "@/components/finance/Icons";
@@ -112,6 +113,7 @@ export function ExpenseFormView({
   const [notes, setNotes] = useState(editingTx?.notes || "");
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringUntil, setRecurringUntil] = useState("");
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
 
   // Quick-fill state
   const [quickQuery, setQuickQuery] = useState("");
@@ -240,40 +242,26 @@ export function ExpenseFormView({
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
+    <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-8">
       {/* Header */}
-      <header className="flex items-center justify-between gap-3">
-        <div>
+      <header className="flex items-center gap-3">
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          onClick={onBack}
+          title="Back to Home"
+          aria-label="Back to Home"
+        >
+          <ArrowLeft className="size-4" />
+        </Button>
+        <div className="min-w-0">
           <h1 className="text-xl font-semibold tracking-tight text-foreground">
             {isEditing ? "Edit Entry" : "New Entry"}
           </h1>
           <p className="text-xs font-medium text-muted-foreground">
             Monthly Expenses
           </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={onBack}
-            title="Back to Home"
-            aria-label="Back to Home"
-          >
-            <ArrowLeft className="size-4" />
-          </Button>
-          {!isEditing && (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={resetForm}
-              title="Clear form"
-              aria-label="Clear form"
-            >
-              <RotateCcw className="size-4" />
-            </Button>
-          )}
         </div>
       </header>
 
@@ -610,43 +598,63 @@ export function ExpenseFormView({
           )}
         </Card>
 
-        {/* Bottom Action Bar */}
-        <div className="fixed right-0 bottom-0 left-0 z-40 mx-auto grid max-w-[432px] grid-cols-2 gap-2.5 bg-gradient-to-t from-background via-background/95 to-transparent px-4 pt-4 pb-5">
-          {isEditing && editingTx ? (
+        {/* Primary Action */}
+        <Button type="submit" className="w-full" disabled={saving}>
+          {saving ? (
             <>
+              <Loader2 className="size-4 animate-spin" />
+              {isEditing ? "Updating..." : "Saving..."}
+            </>
+          ) : isEditing ? (
+            "Update Entry"
+          ) : (
+            "Save Entry"
+          )}
+        </Button>
+
+        {/* Isolated Destructive Action */}
+        {isEditing && editingTx && (
+          <div className="flex flex-col gap-2.5 pt-1">
+            <Separator />
+            {confirmingDelete ? (
+              <div className="flex flex-col gap-2 rounded-lg border border-border bg-secondary p-3">
+                <p className="text-xs text-foreground">
+                  Delete <span className="font-semibold">{editingTx.description}</span>?
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="w-full"
+                    disabled={saving}
+                    onClick={() => setConfirmingDelete(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    className="w-full"
+                    disabled={saving}
+                    onClick={() => onDelete(editingTx.row)}
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ) : (
               <Button
                 type="button"
-                variant="destructive"
-                className="w-full"
+                variant="ghost"
+                className="w-full text-destructive hover:bg-[var(--brand-red-tint)] hover:text-destructive"
                 disabled={saving}
-                onClick={() => onDelete(editingTx.row)}
+                onClick={() => setConfirmingDelete(true)}
               >
                 Delete
               </Button>
-              <Button type="submit" className="w-full" disabled={saving}>
-                {saving ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Updating...
-                  </>
-                ) : (
-                  "Update Entry"
-                )}
-              </Button>
-            </>
-          ) : (
-            <Button type="submit" className="col-span-2 w-full" disabled={saving}>
-              {saving ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Save Entry"
-              )}
-            </Button>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </form>
     </div>
   );
