@@ -704,15 +704,7 @@ function getAppBootstrapData(forceRefresh) {
   const catalogSheet = ss.getSheetByName(SHEET_CATALOG);
 
   const catalogItems = [];
-  const categorySet = new Set([
-    "Loan / BNPL",
-    "Personal Care",
-    "Bills & Utilities",
-    "Household & Lifestyle",
-    "Personal Transfer",
-    "Food & Drinks",
-    ...getCustomCategories_(),
-  ]);
+  const categorySet = new Set(getCustomCategories_());
   const storePlatformSet = new Set([
     "Pinduoduo",
     "Shopee",
