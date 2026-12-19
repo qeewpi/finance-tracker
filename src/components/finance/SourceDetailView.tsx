@@ -3,6 +3,13 @@ import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -252,11 +259,23 @@ export function SourceDetailView({
         {!isNew && (
           <div className="flex flex-col gap-2.5 pt-1">
             <Separator />
-            {confirmingDelete ? (
-              <div className="flex flex-col gap-2 rounded-lg border border-border bg-secondary p-3">
-                <p className="text-xs text-foreground">
-                  Delete <span className="font-semibold">{source.name}</span>?
-                </p>
+            <Button
+              type="button"
+              variant="ghost"
+              className="w-full text-destructive hover:bg-[var(--brand-red-tint)] hover:text-destructive"
+              disabled={saving}
+              onClick={() => setConfirmingDelete(true)}
+            >
+              Delete
+            </Button>
+            <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>Delete {source.name}?</DialogTitle>
+                  <DialogDescription>
+                    This removes the source permanently.
+                  </DialogDescription>
+                </DialogHeader>
                 <div className="grid grid-cols-2 gap-2">
                   <Button
                     type="button"
@@ -272,23 +291,16 @@ export function SourceDetailView({
                     variant="destructive"
                     className="w-full"
                     disabled={saving}
-                    onClick={() => onDelete(source.id || source.name)}
+                    onClick={() => {
+                      setConfirmingDelete(false);
+                      onDelete(source.id || source.name);
+                    }}
                   >
                     Delete
                   </Button>
                 </div>
-              </div>
-            ) : (
-              <Button
-                type="button"
-                variant="ghost"
-                className="w-full text-destructive hover:bg-[var(--brand-red-tint)] hover:text-destructive"
-                disabled={saving}
-                onClick={() => setConfirmingDelete(true)}
-              >
-                Delete
-              </Button>
-            )}
+              </DialogContent>
+            </Dialog>
           </div>
         )}
       </form>
