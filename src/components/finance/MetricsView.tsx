@@ -647,15 +647,15 @@ export function MetricsViewContent({
               </div>
             </div>
 
-            <div className="flex flex-col pt-1">
+            <div className="flex flex-col pt-2">
               {gridRows.map((pair, rowIdx) => {
                 const isLast = rowIdx === gridRows.length - 1;
                 return (
                   <div
                     key={`row-${rowIdx}`}
-                    className={`grid grid-cols-2 gap-x-4 ${
-                      !isLast ? "border-b border-border pb-1.5" : ""
-                    } ${rowIdx > 0 ? "pt-1.5" : ""}`}
+                    className={`grid grid-cols-2 gap-x-5 ${
+                      !isLast ? "border-b border-border pb-2.5" : ""
+                    } ${rowIdx > 0 ? "pt-2.5" : ""}`}
                   >
                     {pair.map((cat) => {
                       const isSelected = selectedCat?.id === cat.id;
@@ -669,7 +669,7 @@ export function MetricsViewContent({
                               curr === cat.id ? null : cat.id,
                             )
                           }
-                          className={`-mx-1.5 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring ${
+                          className={`-mx-1.5 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring ${
                             isSelected ? "bg-secondary" : ""
                           }`}
                           style={{ opacity: isDimmed ? 0.4 : 1 }}
