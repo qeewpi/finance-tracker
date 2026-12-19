@@ -482,13 +482,26 @@ export function ExpenseFormView({
             {!isEditing && bootstrapLoading ? (
               <Skeleton className="h-10 w-full rounded-md" />
             ) : (
-              <StringAutocomplete
-                options={bootstrap?.categories ?? []}
+              <Select
                 value={category}
                 onValueChange={setCategory}
-                placeholder="e.g. Household Items, Laundry, Food"
-                required
-              />
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.from(
+                    new Set([
+                      ...(bootstrap?.categories ?? []),
+                      ...(category ? [category] : []),
+                    ]),
+                  ).map((cat) => (
+                    <SelectItem key={cat} value={cat}>
+                      {cat}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
           </Field>
 
