@@ -346,13 +346,22 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     name: string;
     currentBalance: number;
     type: "Spendable" | "Savings";
+    logDiff?: {
+      amount: number;
+      type: "Income" | "Expense";
+      reason: string;
+    };
   }) => {
     const returnTo =
       route.view === "source-detail" ? route.returnTo : "all-sources";
     setSaving(true);
     try {
       await runGas("upsertSource", payload);
-      showToast("Source saved");
+      showToast(
+        payload.logDiff
+          ? `Source saved & ${payload.logDiff.reason.toLowerCase()} recorded`
+          : "Source saved",
+      );
       await Promise.all([loadHome(true), loadBootstrap(true)]);
       setRoute({ view: "home", subView: returnTo });
     } catch (err) {

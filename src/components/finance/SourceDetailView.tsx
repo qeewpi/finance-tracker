@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ArrowLeft, Loader2, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Loader2, RotateCcw } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -12,8 +13,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TypeStatusIcon } from "@/components/finance/Icons";
+import { formatPesoCompact } from "@/lib/gas";
 import type { SourceItem } from "@/types/finance";
+
+const POSITIVE_REASONS = ["Interest", "Cashback", "Refund", "Adjustment"] as const;
+const NEGATIVE_REASONS = ["Missed expense", "Fee", "Adjustment"] as const;
 
 interface SourceDetailViewProps {
   source: SourceItem | null;
@@ -24,6 +30,11 @@ interface SourceDetailViewProps {
     name: string;
     currentBalance: number;
     type: "Spendable" | "Savings";
+    logDiff?: {
+      amount: number;
+      type: "Income" | "Expense";
+      reason: string;
+    };
   }) => void;
   onDelete: (idOrName: string) => void;
 }
@@ -36,6 +47,7 @@ export function SourceDetailView({
   onDelete,
 }: SourceDetailViewProps) {
   const isNew = !source;
+  const originalBalance = Number(source?.currentBalance ?? 0);
   const [name, setName] = useState(source?.name ?? "");
   const [balance, setBalance] = useState(
     source ? String(source.currentBalance ?? 0) : "",
@@ -43,11 +55,26 @@ export function SourceDetailView({
   const [type, setType] = useState<"Spendable" | "Savings">(
     source?.type ?? "Spendable",
   );
+  const [showLogOptions, setShowLogOptions] = useState(false);
+  const [reason, setReason] = useState<string>("Interest");
+
+  const parsedBalance = Number(balance);
+  const isValidBalance = balance.trim() !== "" && Number.isFinite(parsedBalance);
+  const diff = !isNew && isValidBalance
+    ? Math.round((parsedBalance - originalBalance) * 100) / 100
+    : 0;
+  const hasDiff = Math.abs(diff) >= 0.005;
+  const isPositiveDiff = diff > 0;
+  const reasonOptions = isPositiveDiff ? POSITIVE_REASONS : NEGATIVE_REASONS;
+  const activeReason = (reasonOptions as readonly string[]).includes(reason)
+    ? reason
+    : reasonOptions[0];
 
   const handleReset = () => {
     setName(source?.name ?? "");
     setBalance(source ? String(source.currentBalance ?? 0) : "");
     setType(source?.type ?? "Spendable");
+    setShowLogOptions(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -59,6 +86,22 @@ export function SourceDetailView({
       name: trimmed,
       currentBalance: Number(balance) || 0,
       type,
+    });
+  };
+
+  const handleSaveWithLog = () => {
+    const trimmed = name.trim();
+    if (!trimmed || !hasDiff) return;
+    onSave({
+      id: source?.id,
+      name: trimmed,
+      currentBalance: Number(balance) || 0,
+      type,
+      logDiff: {
+        amount: Math.abs(diff),
+        type: isPositiveDiff ? "Income" : "Expense",
+        reason: activeReason,
+      },
     });
   };
 
@@ -100,7 +143,9 @@ export function SourceDetailView({
       <form id="sourceForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Card>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="editSourceBalance">Current Balance</Label>
+            <Label htmlFor="editSourceBalance">
+              {isNew ? "Current Balance" : "Actual Balance in Bank App"}
+            </Label>
             <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
               <span className="text-2xl font-semibold text-muted-foreground">₱</span>
               <input
@@ -111,11 +156,95 @@ export function SourceDetailView({
                 inputMode="decimal"
                 placeholder="0.00"
                 value={balance}
-                onChange={(e) => setBalance(e.target.value)}
+                onChange={(e) => {
+                  setBalance(e.target.value);
+                  if (e.target.value.trim() === "") setShowLogOptions(false);
+                }}
                 className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[var(--ink-3)]"
               />
             </div>
           </div>
+
+          {hasDiff && (
+            <div className="flex flex-col gap-2.5 rounded-lg border border-border bg-secondary p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs tabular-nums">
+                  <span className="text-muted-foreground">
+                    {formatPesoCompact(originalBalance)}
+                  </span>
+                  <ArrowRight className="size-3 text-muted-foreground" />
+                  <span className="font-semibold text-foreground">
+                    {formatPesoCompact(parsedBalance)}
+                  </span>
+                </div>
+                <Badge variant={isPositiveDiff ? "success" : "primary"} className="tabular-nums">
+                  {isPositiveDiff ? "+" : "-"}
+                  {formatPesoCompact(Math.abs(diff))}{" "}
+                  {isPositiveDiff ? "higher" : "lower"}
+                </Badge>
+              </div>
+
+              {showLogOptions ? (
+                <div className="flex flex-col gap-2.5 rounded-md border border-border bg-card p-2.5">
+                  <span className="text-xs font-medium text-muted-foreground">
+                    Record {isPositiveDiff ? "+" : "-"}
+                    {formatPesoCompact(Math.abs(diff))}{" "}
+                    {isPositiveDiff ? "Income" : "Expense"} as:
+                  </span>
+                  <div className="no-scrollbar flex overflow-x-auto pb-0.5">
+                    <ToggleGroup<string>
+                      value={[activeReason]}
+                      onValueChange={(next) => {
+                        const picked = next[0];
+                        if (picked) setReason(picked);
+                      }}
+                      aria-label="Reason for difference"
+                    >
+                      {reasonOptions.map((item) => (
+                        <ToggleGroupItem
+                          key={item}
+                          value={item}
+                          variant={isPositiveDiff ? "income" : "expense"}
+                        >
+                          {item}
+                        </ToggleGroupItem>
+                      ))}
+                    </ToggleGroup>
+                  </div>
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={saving || !name.trim()}
+                    onClick={handleSaveWithLog}
+                  >
+                    {saving ? (
+                      <>
+                        <Loader2 className="size-4 animate-spin" />
+                        Saving...
+                      </>
+                    ) : (
+                      `Save + record ${activeReason}`
+                    )}
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={saving}
+                  onClick={() => {
+                    setReason(isPositiveDiff ? POSITIVE_REASONS[0] : NEGATIVE_REASONS[0]);
+                    setShowLogOptions(true);
+                  }}
+                >
+                  Also record {isPositiveDiff ? "+" : "-"}
+                  {formatPesoCompact(Math.abs(diff))} as{" "}
+                  {isPositiveDiff ? "Income" : "Expense"}
+                </Button>
+              )}
+            </div>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <Label>Type</Label>

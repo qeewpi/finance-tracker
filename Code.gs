@@ -8,7 +8,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 73;
+const HTML_CACHE_VERSION = 74;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v8";
@@ -1502,8 +1502,9 @@ function upsertSource(payload) {
   const currentBalance = Number.isFinite(desiredCurrent)
     ? desiredCurrent
     : match ? match.currentBalance : 0;
-  const balanceAsOf = new Date();
-  const nowStr = Utilities.formatDate(new Date(), getTimeZone_(), "yyyy-MM-dd HH:mm:ss");
+  const now = new Date();
+  const tz = getTimeZone_();
+  const nowStr = Utilities.formatDate(now, tz, "yyyy-MM-dd HH:mm:ss");
   const id = (match && match.id) || targetId || "src_" + name.toLowerCase().replace(/[^a-z0-9]+/g, "_");
   const savedSource = {
     id: id,
@@ -1512,6 +1513,61 @@ function upsertSource(payload) {
     type: type,
     updatedAt: nowStr,
   };
+
+  let balanceAsOf = now;
+  const logDiff = payload && payload.logDiff;
+  const logAmount = logDiff ? Math.abs(Number(logDiff.amount) || 0) : 0;
+  if (logDiff && logAmount >= 0.005) {
+    const entryType = logDiff.type === "Expense" ? "Expense" : "Income";
+    const reason = String(logDiff.reason || (entryType === "Income" ? "Interest" : "Adjustment")).trim();
+    const expSheet = readExpenseSheet_();
+    ensureActivityTimestampColumn_(expSheet);
+    ensureDeadlineColumn_(expSheet);
+    const lastInfo = findLastPopulatedRowInfo_(expSheet);
+    const lastPopulatedRow = lastInfo.row;
+    const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
+    const firstNewRow = lastPopulatedRow + 1;
+    if (firstNewRow > expSheet.getMaxRows()) {
+      expSheet.insertRowAfter(lastPopulatedRow);
+    }
+
+    const sourceRange = expSheet.getRange(templateRow, 1, 1, 13);
+    const targetRange = expSheet.getRange(firstNewRow, 1, 1, 13);
+    sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
+
+    const entryTime = new Date(now.getTime() - 1000);
+    const built = buildEntryRowValues_(
+      firstNewRow,
+      {
+        date: String(logDiff.date || Utilities.formatDate(entryTime, tz, "yyyy-MM-dd")),
+        time: Utilities.formatDate(entryTime, tz, "HH:mm"),
+        description: name + " " + reason,
+        account: name,
+        category: entryType === "Income" ? (reason === "Interest" ? "Salary / Income" : "Other Income") : "Adjustment",
+        storePlatform: name,
+        type: entryType,
+        status: "Paid",
+        amount: logAmount,
+        notes: "Logged while reconciling " + name + " balance",
+      },
+      entryTime,
+    );
+    targetRange.setValues([built.rowValues]);
+    syncSummaryFormulas_(expSheet, firstNewRow);
+
+    const lastExistingDateVal =
+      lastPopulatedRow >= FIRST_DATA_ROW ? lastInfo.lastDate : null;
+    if (
+      lastExistingDateVal instanceof Date &&
+      built.rowValues[0] instanceof Date &&
+      built.rowValues[0].getTime() < lastExistingDateVal.getTime()
+    ) {
+      sortExpensesByDate(expSheet, firstNewRow);
+    }
+
+    // Stamp balanceAsOf after the logged adjustment so it is not double-counted
+    balanceAsOf = new Date(entryTime.getTime() + 2000);
+  }
 
   ensureSourceReconcileColumn_(sheet);
   if (match) {
