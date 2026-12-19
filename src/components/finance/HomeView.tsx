@@ -288,9 +288,6 @@ export function HomeView({
       {!isInitialLoading && subView === "home" && (
         <section className="flex flex-col gap-3">
           <div className="py-1 text-center">
-            <div className="mb-0.5 text-xs font-medium text-muted-foreground">
-              {headerSubtitle}
-            </div>
             <div className="mb-1 flex items-center justify-center gap-1 text-sm font-medium text-muted-foreground">
               <span>Total Balance</span>
               <Button
