@@ -706,13 +706,14 @@ function SpendingChartCard({
               <div className="border-t border-border" />
             </div>
 
-            <div className="relative z-10 flex h-44 items-end gap-1.5 pb-6">
+            <div className="relative z-10 flex items-end gap-1.5">
               {chartData.buckets.map((bucket) => {
                 const isSelected = selectedId === bucket.id;
+                const isDimmed = selectedId !== null && !isSelected;
                 const height =
                   bucket.total > 0
                     ? Math.max(8, Math.round((bucket.total / yMax) * chartHeight))
-                    : 4;
+                    : 0;
                 return (
                   <button
                     key={bucket.id}
@@ -724,26 +725,25 @@ function SpendingChartCard({
                       hideAmounts ? "hidden" : formatPesoCompact(bucket.total)
                     }`}
                     aria-pressed={isSelected}
-                    className="group relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+                    className="group flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-end gap-1.5 rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
                   >
                     <div
                       className="flex w-full items-end justify-center"
                       style={{ height: chartHeight }}
                     >
-                      <div
-                        className="w-full rounded-t-[6px] transition-opacity group-hover:opacity-85"
-                        style={{
-                          height,
-                          backgroundColor: isSelected
-                            ? "var(--metric-1)"
-                            : bucket.total > 0
-                              ? "var(--accent)"
-                              : "var(--secondary)",
-                        }}
-                      />
+                      {height > 0 && (
+                        <div
+                          className="w-full rounded-t-[6px] transition-opacity group-hover:opacity-85"
+                          style={{
+                            height,
+                            backgroundColor: "var(--metric-1)",
+                            opacity: isDimmed ? 0.3 : 1,
+                          }}
+                        />
+                      )}
                     </div>
                     <span
-                      className={`absolute bottom-0 text-xs ${
+                      className={`text-xs leading-none ${
                         isSelected
                           ? "font-semibold text-foreground"
                           : "font-medium text-muted-foreground"
@@ -757,7 +757,10 @@ function SpendingChartCard({
             </div>
           </div>
 
-          <div className="flex h-44 shrink-0 flex-col justify-between pb-6 text-right text-xs tabular-nums text-muted-foreground">
+          <div
+            className="flex shrink-0 flex-col justify-between pb-4 text-right text-xs tabular-nums text-muted-foreground"
+            style={{ height: chartHeight + 18 }}
+          >
             <span>{hideAmounts ? "•••" : formatAxisPeso(yMax)}</span>
             <span>{hideAmounts ? "•••" : formatAxisPeso(yMid)}</span>
             <span>{hideAmounts ? "•••" : "₱0"}</span>
