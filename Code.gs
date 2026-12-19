@@ -705,16 +705,13 @@ function getAppBootstrapData(forceRefresh) {
 
   const catalogItems = [];
   const categorySet = new Set([
-    "Household Items",
-    "Laundry",
-    "Food & Drinks",
-    "Bills & Utilities",
     "Loan / BNPL",
-    "Cats",
-    "Transport",
     "Personal Care",
-    "Salary / Income",
-    "Savings Transfer",
+    "Bills & Utilities",
+    "Household & Lifestyle",
+    "Personal Transfer",
+    "Food & Drinks",
+    ...getCustomCategories_(),
   ]);
   const storePlatformSet = new Set([
     "Pinduoduo",
