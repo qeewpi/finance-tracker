@@ -1,7 +1,15 @@
 import { useMemo, useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
@@ -84,7 +92,7 @@ export interface MetricsSummary {
 }
 
 function getMetricColor(index: number): string {
-  return METRIC_VARS[Math.min(index, METRIC_VARS.length - 1)];
+  return METRIC_VARS[index % METRIC_VARS.length];
 }
 
 function parseIsoDate(iso: string): Date | null {
@@ -195,28 +203,7 @@ export function computeMetricsSummary(
 
   const grandTotal = rawRows.reduce((sum, row) => sum + row.total, 0);
 
-  // Group 6th+ smaller categories into "Other" if more than 6 exist
-  let displayRows = rawRows;
-  if (rawRows.length > 6) {
-    const topFive = rawRows.slice(0, 5);
-    const tail = rawRows.slice(5);
-    const tailTotal = tail.reduce((sum, row) => sum + row.total, 0);
-    const tailEntries = tail
-      .flatMap((row) => row.entries)
-      .sort((a, b) => b.dateIso.localeCompare(a.dateIso) || b.row - a.row);
-    displayRows = [
-      ...topFive,
-      {
-        id: "__other__",
-        name: "Other",
-        total: tailTotal,
-        count: tailEntries.length,
-        entries: tailEntries,
-      },
-    ];
-  }
-
-  const categories: CategoryMetric[] = displayRows.map((row, idx) => ({
+  const categories: CategoryMetric[] = rawRows.map((row, idx) => ({
     ...row,
     pct: grandTotal > 0 ? (row.total / grandTotal) * 100 : 0,
     color: getMetricColor(idx),
@@ -439,13 +426,24 @@ export function MetricsViewContent({
   hideAmounts,
   onSelectMonth,
   onSelectTransaction,
+  onAddCategory,
+  onRenameCategory,
+  onDeleteCategory,
 }: {
   summary: MetricsSummary;
   hideAmounts: boolean;
   onSelectMonth: (monthKey: string) => void;
   onSelectTransaction: (tx: Transaction) => void;
+  onAddCategory?: (name: string) => void | Promise<void>;
+  onRenameCategory?: (oldName: string, newName: string) => void | Promise<void>;
+  onDeleteCategory?: (name: string) => void | Promise<void>;
 }) {
   const [selectedCatId, setSelectedCatId] = useState<string | null>(null);
+  const [isManageOpen, setIsManageOpen] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState("");
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editingCatName, setEditingCatName] = useState("");
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
 
   const selectedCat = useMemo(
     () =>
@@ -533,8 +531,25 @@ export function MetricsViewContent({
         </span>
       </div>
 
-      {/* Breakdown Card: Donut + 2-col vertical-pill grid (no top border) */}
+      {/* Breakdown Card: Donut + 2-col vertical-pill grid */}
       <Card className="gap-3.5">
+        <CardHeader>
+          <CardTitle>Spending breakdown</CardTitle>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-my-1.5 -mr-2"
+            aria-label="Manage categories"
+            onClick={() => {
+              setEditingCatId(null);
+              setConfirmDeleteCatId(null);
+              setIsManageOpen(true);
+            }}
+          >
+            <Settings className="size-4" />
+          </Button>
+        </CardHeader>
         {summary.categories.length > 0 ? (
           <>
             <div
@@ -646,17 +661,6 @@ export function MetricsViewContent({
                 );
               })}
             </div>
-
-            {selectedCat && (
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={() => setSelectedCatId(null)}
-              >
-                Clear filter · Show all
-              </Button>
-            )}
           </>
         ) : (
           <p className="py-6 text-center text-sm text-muted-foreground">
@@ -676,10 +680,22 @@ export function MetricsViewContent({
               />
               <CardTitle className="truncate">{selectedCat.name}</CardTitle>
             </div>
-            <span className="tabular-nums shrink-0 text-xs font-semibold text-muted-foreground">
-              {selectedCat.count} {selectedCat.count === 1 ? "entry" : "entries"} ·{" "}
-              {hideAmounts ? "•••••" : formatWholePeso(selectedCat.total)}
-            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="tabular-nums text-xs font-semibold text-muted-foreground">
+                {selectedCat.count} {selectedCat.count === 1 ? "entry" : "entries"} ·{" "}
+                {hideAmounts ? "•••••" : formatWholePeso(selectedCat.total)}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-my-1.5 -mr-2"
+                aria-label="Clear filter"
+                onClick={() => setSelectedCatId(null)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
           </CardHeader>
 
           <div className="flex flex-col gap-0.5">
@@ -763,6 +779,173 @@ export function MetricsViewContent({
           </div>
         </Card>
       )}
+
+      {/* Manage Categories Dialog */}
+      <Dialog open={isManageOpen} onOpenChange={setIsManageOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Manage categories</DialogTitle>
+            <DialogDescription>
+              Add, rename, or remove categories used in expenses.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            className="flex items-stretch gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const trimmed = newCategoryName.trim();
+              if (!trimmed) return;
+              await onAddCategory?.(trimmed);
+              setNewCategoryName("");
+            }}
+          >
+            <Input
+              value={newCategoryName}
+              onChange={(e) => setNewCategoryName(e.target.value)}
+              placeholder="New category name"
+              className="min-w-0 flex-1"
+            />
+            <Button type="submit" size="default">
+              <Plus className="size-4" />
+              Add
+            </Button>
+          </form>
+
+          <div className="max-h-72 divide-y divide-border overflow-y-auto pr-1">
+            {summary.categories.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No categories yet.
+              </p>
+            ) : (
+              summary.categories.map((cat) => {
+                const isEditing = editingCatId === cat.id;
+                const isConfirmingDelete = confirmDeleteCatId === cat.id;
+                return (
+                  <div
+                    key={cat.id}
+                    className="flex items-center justify-between gap-2 py-2.5"
+                  >
+                    {isEditing ? (
+                      <>
+                        <Input
+                          value={editingCatName}
+                          onChange={(e) => setEditingCatName(e.target.value)}
+                          className="min-w-0 flex-1 focus-visible:ring-inset"
+                          aria-label={`Rename ${cat.name}`}
+                        />
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            size="icon"
+                            aria-label="Save category name"
+                            onClick={async () => {
+                              const nextName = editingCatName.trim();
+                              if (nextName && nextName !== cat.name) {
+                                await onRenameCategory?.(cat.name, nextName);
+                              }
+                              setEditingCatId(null);
+                            }}
+                          >
+                            <Check className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            aria-label="Cancel rename"
+                            onClick={() => setEditingCatId(null)}
+                          >
+                            <X className="size-4" />
+                          </Button>
+                        </div>
+                      </>
+                    ) : isConfirmingDelete ? (
+                      <>
+                        <span className="min-w-0 truncate text-sm font-medium text-foreground">
+                          Delete &ldquo;{cat.name}&rdquo;?
+                        </span>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="default"
+                            onClick={() => setConfirmDeleteCatId(null)}
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="default"
+                            onClick={async () => {
+                              await onDeleteCategory?.(cat.name);
+                              if (selectedCatId === cat.id) setSelectedCatId(null);
+                              setConfirmDeleteCatId(null);
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium text-foreground">
+                            {cat.name}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {cat.count} {cat.count === 1 ? "entry" : "entries"}
+                          </div>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Rename ${cat.name}`}
+                            onClick={() => {
+                              setConfirmDeleteCatId(null);
+                              setEditingCatId(cat.id);
+                              setEditingCatName(cat.name);
+                            }}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="text-muted-foreground hover:text-destructive"
+                            aria-label={`Delete ${cat.name}`}
+                            onClick={() => {
+                              setEditingCatId(null);
+                              setConfirmDeleteCatId(cat.id);
+                            }}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="default"
+              onClick={() => setIsManageOpen(false)}
+            >
+              Done
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
