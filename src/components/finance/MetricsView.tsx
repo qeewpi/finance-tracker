@@ -687,7 +687,7 @@ function SpendingChartCard({
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {chartData.metricLabel}
           </div>
-          <div className="tabular-nums text-3xl font-semibold leading-tight text-[var(--metric-1)]">
+          <div className="tabular-nums text-2xl font-semibold leading-tight tracking-tight text-[var(--metric-1)]">
             {hideAmounts ? "•••••" : formatWholePeso(chartData.metricValue)}
           </div>
           <div className="text-xs font-medium text-muted-foreground">
