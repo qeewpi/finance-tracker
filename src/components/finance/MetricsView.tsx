@@ -844,13 +844,7 @@ function SpendingChartCard({
       {selectedBucket && (
         <Card className="gap-3">
           <CardHeader>
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className="h-3.5 w-1 shrink-0 rounded-full"
-                style={{ backgroundColor: "var(--metric-1)" }}
-              />
-              <CardTitle className="truncate">{selectedBucket.fullLabel}</CardTitle>
-            </div>
+            <CardTitle className="truncate">{selectedBucket.fullLabel}</CardTitle>
             <div className="flex shrink-0 items-center gap-2">
               <span className="tabular-nums text-xs font-semibold text-muted-foreground">
                 {filteredBucketEntries.length}{" "}
@@ -1228,13 +1222,7 @@ export function MetricsViewContent({
       {selectedCat && (
         <Card className="gap-3">
           <CardHeader>
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                className="h-3.5 w-1 shrink-0 rounded-full"
-                style={{ backgroundColor: selectedCat.color }}
-              />
-              <CardTitle className="truncate">{selectedCat.name}</CardTitle>
-            </div>
+            <CardTitle className="truncate">{selectedCat.name}</CardTitle>
             <div className="flex shrink-0 items-center gap-2">
               <span className="tabular-nums text-xs font-semibold text-muted-foreground">
                 {selectedCat.count} {selectedCat.count === 1 ? "entry" : "entries"} ·{" "}
