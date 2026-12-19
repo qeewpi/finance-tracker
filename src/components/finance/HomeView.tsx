@@ -42,7 +42,7 @@ import {
   TransactionsListSkeleton,
 } from "@/components/finance/Skeletons";
 import { TransactionRow } from "@/components/finance/TransactionRow";
-import { formatPesoCompact, formatPesoParts } from "@/lib/gas";
+import { formatPesoCompact, formatPesoParts, runGas } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
 export type HomeSubView = "home" | "all-transactions" | "all-sources" | "metrics";
@@ -523,6 +523,18 @@ export function HomeView({
           hideAmounts={hideAmounts}
           onSelectMonth={setSelectedMetricMonth}
           onSelectTransaction={onEditTransaction}
+          onAddCategory={async (name) => {
+            await runGas("addCategory", name);
+            onRefresh();
+          }}
+          onRenameCategory={async (oldName, newName) => {
+            await runGas("renameCategory", oldName, newName);
+            onRefresh();
+          }}
+          onDeleteCategory={async (name) => {
+            await runGas("deleteCategory", name);
+            onRefresh();
+          }}
         />
       )}
 

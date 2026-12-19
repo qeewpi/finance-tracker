@@ -464,15 +464,40 @@ export function MetricsViewContent({
 
   const wedges = useMemo(() => {
     if (summary.grandTotal <= 0 || summary.categories.length === 0) return [];
+    const maxWedges = 6;
+    const hasOverflow = summary.categories.length > maxWedges;
+    const ringItems = hasOverflow
+      ? [
+          ...summary.categories.slice(0, maxWedges - 1),
+          {
+            id: "__other_ring__",
+            name: "Other",
+            total: summary.categories
+              .slice(maxWedges - 1)
+              .reduce((sum, c) => sum + c.total, 0),
+            pct: summary.categories
+              .slice(maxWedges - 1)
+              .reduce((sum, c) => sum + c.pct, 0),
+            color: METRIC_VARS[maxWedges - 1],
+            isOther: true,
+            memberIds: new Set(summary.categories.slice(maxWedges - 1).map((c) => c.id)),
+          },
+        ]
+      : summary.categories.map((cat) => ({
+          ...cat,
+          isOther: false,
+          memberIds: new Set([cat.id]),
+        }));
+
     let cursor = -Math.PI / 2;
-    const isSingle = summary.categories.length === 1;
-    return summary.categories.map((cat) => {
-      const sweep = (cat.total / summary.grandTotal) * Math.PI * 2;
+    const isSingle = ringItems.length === 1;
+    return ringItems.map((item) => {
+      const sweep = (item.total / summary.grandTotal) * Math.PI * 2;
       const start = isSingle ? cursor + 0.02 : cursor + halfGapAngle;
       const end = isSingle ? cursor + Math.PI * 2 - 0.02 : cursor + sweep - halfGapAngle;
       cursor += sweep;
       return {
-        cat,
+        cat: item,
         path: buildRoundedWedgePath(cx, cy, rInner, rOuter, start, end, cornerR),
       };
     });
@@ -564,24 +589,30 @@ export function MetricsViewContent({
                 aria-label="Spending breakdown donut chart"
               >
                 {wedges.map(({ cat, path }) => {
-                  const isDimmed = selectedCat !== null && selectedCat.id !== cat.id;
+                  const isDimmed = selectedCat !== null && !cat.memberIds.has(selectedCat.id);
                   return (
                     <path
                       key={cat.id}
                       d={path}
-                      role="button"
-                      tabIndex={0}
+                      role={cat.isOther ? undefined : "button"}
+                      tabIndex={cat.isOther ? undefined : 0}
                       aria-label={`${cat.name}: ${Math.round(cat.pct)}%`}
                       fill={cat.color}
                       stroke={cat.color}
                       strokeWidth={cornerR * 2}
                       strokeLinejoin="round"
                       opacity={isDimmed ? 0.22 : 1}
-                      className="cursor-pointer transition-opacity outline-none hover:opacity-85 focus-visible:opacity-85 focus-visible:stroke-foreground"
-                      onClick={() =>
-                        setSelectedCatId((curr) => (curr === cat.id ? null : cat.id))
-                      }
+                      className={`transition-opacity outline-none ${
+                        cat.isOther
+                          ? ""
+                          : "cursor-pointer hover:opacity-85 focus-visible:opacity-85 focus-visible:stroke-foreground"
+                      }`}
+                      onClick={() => {
+                        if (cat.isOther) return;
+                        setSelectedCatId((curr) => (curr === cat.id ? null : cat.id));
+                      }}
                       onKeyDown={(e) => {
+                        if (cat.isOther) return;
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
                           setSelectedCatId((curr) => (curr === cat.id ? null : cat.id));
@@ -829,8 +860,22 @@ export function MetricsViewContent({
                     {isEditing ? (
                       <>
                         <Input
+                          autoFocus
                           value={editingCatName}
                           onChange={(e) => setEditingCatName(e.target.value)}
+                          onKeyDown={async (e) => {
+                            if (e.key === "Escape") {
+                              e.preventDefault();
+                              setEditingCatId(null);
+                            } else if (e.key === "Enter") {
+                              e.preventDefault();
+                              const nextName = editingCatName.trim();
+                              if (nextName && nextName !== cat.name) {
+                                await onRenameCategory?.(cat.name, nextName);
+                              }
+                              setEditingCatId(null);
+                            }
+                          }}
                           className="min-w-0 flex-1 focus-visible:ring-inset"
                           aria-label={`Rename ${cat.name}`}
                         />
@@ -862,9 +907,16 @@ export function MetricsViewContent({
                       </>
                     ) : isConfirmingDelete ? (
                       <>
-                        <span className="min-w-0 truncate text-sm font-medium text-foreground">
-                          Delete &ldquo;{cat.name}&rdquo;?
-                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-medium text-foreground">
+                            Delete &ldquo;{cat.name}&rdquo;?
+                          </div>
+                          {cat.count > 0 && (
+                            <div className="text-xs text-muted-foreground">
+                              {cat.count} {cat.count === 1 ? "entry" : "entries"} → Uncategorized
+                            </div>
+                          )}
+                        </div>
                         <div className="flex shrink-0 items-center gap-1.5">
                           <Button
                             type="button"

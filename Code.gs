@@ -1991,3 +1991,98 @@ function fetchGeminiWithRetry_(url, payload) {
 
   return { code: lastCode, body: lastBody };
 }
+
+function getCustomCategories_() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty("CUSTOM_CATEGORIES");
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter(Boolean).map(String) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCustomCategories_(list) {
+  const unique = [];
+  const seen = new Set();
+  for (let i = 0; i < list.length; i++) {
+    const name = String(list[i] || "").trim();
+    const key = name.toLowerCase();
+    if (name && !seen.has(key)) {
+      seen.add(key);
+      unique.push(name);
+    }
+  }
+  PropertiesService.getScriptProperties().setProperty("CUSTOM_CATEGORIES", JSON.stringify(unique));
+  return unique;
+}
+
+function addCategory(name) {
+  const trimmed = String(name || "").trim();
+  if (!trimmed) throw new Error("Category name is required.");
+  const list = getCustomCategories_();
+  if (!list.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+    list.push(trimmed);
+    saveCustomCategories_(list);
+  }
+  return { ok: true, name: trimmed, categories: getCustomCategories_() };
+}
+
+function renameCategory(oldName, newName) {
+  const from = String(oldName || "").trim();
+  const to = String(newName || "").trim();
+  if (!from || !to) throw new Error("Both old and new category names are required.");
+  const fromKey = from.toLowerCase();
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAME_EXPENSES);
+  let updatedCount = 0;
+  if (sheet && sheet.getLastRow() >= FIRST_DATA_ROW) {
+    const numRows = sheet.getLastRow() - FIRST_DATA_ROW + 1;
+    const range = sheet.getRange(FIRST_DATA_ROW, 4, numRows, 1);
+    const values = range.getValues();
+    let changed = false;
+    for (let i = 0; i < values.length; i++) {
+      const current = String(values[i][0] || "").trim();
+      if (current.toLowerCase() === fromKey) {
+        values[i][0] = to;
+        updatedCount++;
+        changed = true;
+      }
+    }
+    if (changed) range.setValues(values);
+  }
+
+  const list = getCustomCategories_().map((c) => (c.toLowerCase() === fromKey ? to : c));
+  saveCustomCategories_(list);
+  return { ok: true, oldName: from, newName: to, updatedCount: updatedCount };
+}
+
+function deleteCategory(name) {
+  const target = String(name || "").trim();
+  if (!target) throw new Error("Category name is required.");
+  const targetKey = target.toLowerCase();
+
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(SHEET_NAME_EXPENSES);
+  let updatedCount = 0;
+  if (sheet && sheet.getLastRow() >= FIRST_DATA_ROW) {
+    const numRows = sheet.getLastRow() - FIRST_DATA_ROW + 1;
+    const range = sheet.getRange(FIRST_DATA_ROW, 4, numRows, 1);
+    const values = range.getValues();
+    let changed = false;
+    for (let i = 0; i < values.length; i++) {
+      const current = String(values[i][0] || "").trim();
+      if (current.toLowerCase() === targetKey) {
+        values[i][0] = "Uncategorized";
+        updatedCount++;
+        changed = true;
+      }
+    }
+    if (changed) range.setValues(values);
+  }
+
+  const list = getCustomCategories_().filter((c) => c.toLowerCase() !== targetKey);
+  saveCustomCategories_(list);
+  return { ok: true, deleted: target, reassignedTo: "Uncategorized", updatedCount: updatedCount };
+}
