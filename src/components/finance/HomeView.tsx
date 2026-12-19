@@ -520,6 +520,8 @@ export function HomeView({
       {!isInitialLoading && subView === "metrics" && (
         <MetricsViewContent
           summary={metricsSummary}
+          transactions={transactions}
+          todayIso={todayIso}
           hideAmounts={hideAmounts}
           onSelectMonth={setSelectedMetricMonth}
           onSelectTransaction={onEditTransaction}

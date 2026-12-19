@@ -421,8 +421,407 @@ export function HomeMetricsCard({
   );
 }
 
+type SpendingRange = "D" | "W" | "M" | "Y";
+
+interface SpendingBarBucket {
+  id: string;
+  label: string;
+  fullLabel: string;
+  total: number;
+  entries: Transaction[];
+}
+
+function parseHourFromTimeIso(timeIso: string): number {
+  if (!timeIso) return 12;
+  const m = /^(\d{1,2}):(\d{2})/.exec(timeIso.trim());
+  if (!m) return 12;
+  const h = Number(m[1]);
+  return Number.isFinite(h) && h >= 0 && h <= 23 ? h : 12;
+}
+
+function formatAxisPeso(amount: number): string {
+  if (amount <= 0) return "₱0";
+  if (amount >= 1000) {
+    const k = amount / 1000;
+    return `₱${k % 1 === 0 ? k.toFixed(0) : k.toFixed(1)}k`;
+  }
+  return `₱${Math.round(amount)}`;
+}
+
+function getNiceMax(maxValue: number): number {
+  if (maxValue <= 0) return 1000;
+  const mag = Math.pow(10, Math.floor(Math.log10(maxValue)));
+  const norm = maxValue / mag;
+  let nice = 1;
+  if (norm <= 1) nice = 1;
+  else if (norm <= 2) nice = 2;
+  else if (norm <= 4) nice = 4;
+  else if (norm <= 6) nice = 6;
+  else nice = 10;
+  return nice * mag;
+}
+
+function formatShortMonthDay(date: Date): string {
+  return `${MONTH_SHORT[date.getMonth()]} ${date.getDate()}`;
+}
+
+function SpendingChartCard({
+  transactions,
+  todayIso,
+  monthKey,
+  hideAmounts,
+  onSelectTransaction,
+}: {
+  transactions: Transaction[];
+  todayIso: string;
+  monthKey: string;
+  hideAmounts: boolean;
+  onSelectTransaction: (tx: Transaction) => void;
+}) {
+  const [range, setRange] = useState<SpendingRange>("W");
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const expenses = useMemo(
+    () => transactions.filter((tx) => tx.type === "Expense" && tx.amount > 0 && tx.dateIso),
+    [transactions],
+  );
+
+  const anchorDate = useMemo(() => {
+    const iso =
+      todayIso && (!monthKey || todayIso.startsWith(monthKey))
+        ? todayIso
+        : expenses
+            .filter((tx) => !monthKey || tx.dateIso.startsWith(monthKey))
+            .map((tx) => tx.dateIso)
+            .sort()
+            .pop() || todayIso;
+    return (iso && parseIsoDate(iso)) || new Date();
+  }, [todayIso, monthKey, expenses]);
+
+  const chartData = useMemo(() => {
+    const anchorIso = toIsoDate(anchorDate);
+    const activeYear = monthKey ? Number(monthKey.slice(0, 4)) : anchorDate.getFullYear();
+    const activeMonthIdx = monthKey ? Number(monthKey.slice(5, 7)) - 1 : anchorDate.getMonth();
+
+    const sortEntries = (list: Transaction[]) =>
+      [...list].sort((a, b) => b.dateIso.localeCompare(a.dateIso) || b.row - a.row);
+
+    if (range === "D") {
+      const dayExpenses = expenses.filter((tx) => tx.dateIso === anchorIso);
+      const dayTotal = dayExpenses.reduce((sum, tx) => sum + tx.amount, 0);
+      const buckets: SpendingBarBucket[] = [
+        { id: "h0", label: "12a", fullLabel: `${formatShortMonthDay(anchorDate)} · 12a–4a`, total: 0, entries: [] },
+        { id: "h4", label: "4a", fullLabel: `${formatShortMonthDay(anchorDate)} · 4a–8a`, total: 0, entries: [] },
+        { id: "h8", label: "8a", fullLabel: `${formatShortMonthDay(anchorDate)} · 8a–12p`, total: 0, entries: [] },
+        { id: "h12", label: "12p", fullLabel: `${formatShortMonthDay(anchorDate)} · 12p–4p`, total: 0, entries: [] },
+        { id: "h16", label: "4p", fullLabel: `${formatShortMonthDay(anchorDate)} · 4p–8p`, total: 0, entries: [] },
+        { id: "h20", label: "8p", fullLabel: `${formatShortMonthDay(anchorDate)} · 8p–12a`, total: 0, entries: [] },
+      ];
+      for (const tx of dayExpenses) {
+        const idx = Math.min(5, Math.floor(parseHourFromTimeIso(tx.timeIso) / 4));
+        buckets[idx].total += tx.amount;
+        buckets[idx].entries.push(tx);
+      }
+      buckets.forEach((b) => {
+        b.entries = sortEntries(b.entries);
+      });
+      return {
+        metricLabel: "Day total",
+        metricValue: dayTotal,
+        metricSub: `${DAY_SHORT[anchorDate.getDay()]}, ${formatShortMonthDay(anchorDate)} · 4-hour blocks`,
+        buckets,
+      };
+    }
+
+    if (range === "W") {
+      // Monday-start week containing anchorDate
+      const dow = anchorDate.getDay();
+      const offsetToMon = dow === 0 ? -6 : 1 - dow;
+      const monday = new Date(
+        anchorDate.getFullYear(),
+        anchorDate.getMonth(),
+        anchorDate.getDate() + offsetToMon,
+      );
+      const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+      const buckets: SpendingBarBucket[] = [];
+      let weekTotal = 0;
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+        const iso = toIsoDate(d);
+        const entries = sortEntries(expenses.filter((tx) => tx.dateIso === iso));
+        const total = entries.reduce((sum, tx) => sum + tx.amount, 0);
+        weekTotal += total;
+        buckets.push({
+          id: iso,
+          label: DAY_SHORT[d.getDay()],
+          fullLabel: `${DAY_SHORT[d.getDay()]}, ${formatShortMonthDay(d)}`,
+          total,
+          entries,
+        });
+      }
+
+      const elapsedDays =
+        todayIso && todayIso >= toIsoDate(monday) && todayIso <= toIsoDate(sunday)
+          ? Math.max(1, ((anchorDate.getDay() + 6) % 7) + 1)
+          : 7;
+
+      return {
+        metricLabel: "Daily average",
+        metricValue: weekTotal / elapsedDays,
+        metricSub: `This Week · ${formatShortMonthDay(monday)} – ${formatShortMonthDay(sunday)}`,
+        buckets,
+      };
+    }
+
+    if (range === "M") {
+      const mKey =
+        monthKey ||
+        `${activeYear}-${String(activeMonthIdx + 1).padStart(2, "0")}`;
+      const daysInMonth = new Date(activeYear, activeMonthIdx + 1, 0).getDate();
+      const monthExpenses = expenses.filter((tx) => tx.dateIso.startsWith(mKey));
+      const monthTotal = monthExpenses.reduce((sum, tx) => sum + tx.amount, 0);
+      const weeksCount = Math.ceil(daysInMonth / 7);
+      const buckets: SpendingBarBucket[] = [];
+
+      for (let w = 0; w < weeksCount; w++) {
+        const startDay = w * 7 + 1;
+        const endDay = Math.min(daysInMonth, startDay + 6);
+        const entries = sortEntries(
+          monthExpenses.filter((tx) => {
+            const dNum = Number(tx.dateIso.slice(8, 10));
+            return dNum >= startDay && dNum <= endDay;
+          }),
+        );
+        const total = entries.reduce((sum, tx) => sum + tx.amount, 0);
+        buckets.push({
+          id: `${mKey}-w${w + 1}`,
+          label: `Wk ${w + 1}`,
+          fullLabel: `Week ${w + 1} · ${MONTH_SHORT[activeMonthIdx]} ${startDay} – ${endDay}`,
+          total,
+          entries,
+        });
+      }
+
+      const daysElapsed = getDaysElapsed(mKey, todayIso, daysInMonth);
+      return {
+        metricLabel: "Daily average",
+        metricValue: monthTotal / daysElapsed,
+        metricSub: `${MONTH_LONG[activeMonthIdx]} ${activeYear} · Weekly totals`,
+        buckets,
+      };
+    }
+
+    // range === "Y"
+    const yearStr = String(activeYear);
+    const yearExpenses = expenses.filter((tx) => tx.dateIso.startsWith(`${yearStr}-`));
+    const yearTotal = yearExpenses.reduce((sum, tx) => sum + tx.amount, 0);
+    const buckets: SpendingBarBucket[] = [];
+    let activeMonthsCount = 0;
+
+    for (let m = 0; m < 12; m++) {
+      const mKey = `${yearStr}-${String(m + 1).padStart(2, "0")}`;
+      const entries = sortEntries(yearExpenses.filter((tx) => tx.dateIso.startsWith(mKey)));
+      const total = entries.reduce((sum, tx) => sum + tx.amount, 0);
+      if (total > 0) activeMonthsCount += 1;
+      buckets.push({
+        id: mKey,
+        label: MONTH_SHORT[m].slice(0, 1),
+        fullLabel: `${MONTH_LONG[m]} ${yearStr}`,
+        total,
+        entries,
+      });
+    }
+
+    return {
+      metricLabel: "Monthly average",
+      metricValue: yearTotal / Math.max(1, activeMonthsCount),
+      metricSub: `${yearStr} · Jan – Dec`,
+      buckets,
+    };
+  }, [range, anchorDate, monthKey, expenses, todayIso]);
+
+  const rawMax = Math.max(0, ...chartData.buckets.map((b) => b.total));
+  const yMax = getNiceMax(rawMax);
+  const yMid = yMax / 2;
+  const chartHeight = 148;
+
+  const selectedBucket = useMemo(
+    () =>
+      selectedId
+        ? chartData.buckets.find((b) => b.id === selectedId) ?? null
+        : null,
+    [selectedId, chartData.buckets],
+  );
+
+  return (
+    <>
+      <Card className="gap-4">
+        <div className="space-y-3">
+          <CardHeader>
+            <CardTitle>Daily spending</CardTitle>
+            <span className="text-xs text-muted-foreground">Tap a bar</span>
+          </CardHeader>
+
+          <ToggleGroup
+            value={[range]}
+            onValueChange={(nextValues) => {
+              const next = nextValues[nextValues.length - 1] as SpendingRange | undefined;
+              if (next) {
+                setRange(next);
+                setSelectedId(null);
+              }
+            }}
+            aria-label="Spending range"
+            className="grid w-full grid-cols-4"
+          >
+            {(["D", "W", "M", "Y"] as const).map((key) => (
+              <ToggleGroupItem key={key} value={key} className="w-full">
+                {key}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </div>
+
+        <div className="space-y-0.5">
+          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            {chartData.metricLabel}
+          </div>
+          <div className="tabular-nums text-3xl font-semibold leading-tight text-[var(--metric-1)]">
+            {hideAmounts ? "•••••" : formatWholePeso(chartData.metricValue)}
+          </div>
+          <div className="text-xs font-medium text-muted-foreground">
+            {chartData.metricSub}
+          </div>
+        </div>
+
+        <div className="relative flex items-end gap-2 pt-1">
+          <div className="relative min-w-0 flex-1">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 bottom-6 flex flex-col justify-between"
+            >
+              <div className="border-t border-dashed border-border" />
+              <div className="border-t border-dashed border-border" />
+              <div className="border-t border-border" />
+            </div>
+
+            <div className="relative z-10 flex h-44 items-end gap-1.5 pb-6">
+              {chartData.buckets.map((bucket) => {
+                const isSelected = selectedId === bucket.id;
+                const height =
+                  bucket.total > 0
+                    ? Math.max(8, Math.round((bucket.total / yMax) * chartHeight))
+                    : 4;
+                return (
+                  <button
+                    key={bucket.id}
+                    type="button"
+                    onClick={() =>
+                      setSelectedId((curr) => (curr === bucket.id ? null : bucket.id))
+                    }
+                    aria-label={`${bucket.fullLabel}: ${
+                      hideAmounts ? "hidden" : formatPesoCompact(bucket.total)
+                    }`}
+                    aria-pressed={isSelected}
+                    className="group relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center justify-end rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+                  >
+                    <div
+                      className="flex w-full items-end justify-center"
+                      style={{ height: chartHeight }}
+                    >
+                      <div
+                        className="w-full rounded-t-[6px] transition-opacity group-hover:opacity-85"
+                        style={{
+                          height,
+                          backgroundColor: isSelected
+                            ? "var(--metric-1)"
+                            : bucket.total > 0
+                              ? "var(--accent)"
+                              : "var(--secondary)",
+                        }}
+                      />
+                    </div>
+                    <span
+                      className={`absolute bottom-0 text-xs ${
+                        isSelected
+                          ? "font-semibold text-foreground"
+                          : "font-medium text-muted-foreground"
+                      }`}
+                    >
+                      {bucket.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex h-44 shrink-0 flex-col justify-between pb-6 text-right text-xs tabular-nums text-muted-foreground">
+            <span>{hideAmounts ? "•••" : formatAxisPeso(yMax)}</span>
+            <span>{hideAmounts ? "•••" : formatAxisPeso(yMid)}</span>
+            <span>{hideAmounts ? "•••" : "₱0"}</span>
+          </div>
+        </div>
+      </Card>
+
+      {selectedBucket && (
+        <Card className="gap-3">
+          <CardHeader>
+            <div className="flex min-w-0 items-center gap-2">
+              <span
+                className="h-3.5 w-1 shrink-0 rounded-full"
+                style={{ backgroundColor: "var(--metric-1)" }}
+              />
+              <CardTitle className="truncate">{selectedBucket.fullLabel}</CardTitle>
+            </div>
+            <div className="flex shrink-0 items-center gap-2">
+              <span className="tabular-nums text-xs font-semibold text-muted-foreground">
+                {selectedBucket.entries.length}{" "}
+                {selectedBucket.entries.length === 1 ? "entry" : "entries"} ·{" "}
+                {hideAmounts ? "•••••" : formatWholePeso(selectedBucket.total)}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-my-1.5 -mr-2"
+                aria-label="Clear selection"
+                onClick={() => setSelectedId(null)}
+              >
+                <X className="size-4" />
+              </Button>
+            </div>
+          </CardHeader>
+
+          {selectedBucket.entries.length === 0 ? (
+            <p className="py-4 text-center text-xs text-muted-foreground">
+              No transactions recorded for this period.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-0.5">
+              {selectedBucket.entries.map((tx) => (
+                <TransactionRow
+                  key={`spending-tx-${tx.row}`}
+                  tx={tx}
+                  onSelect={onSelectTransaction}
+                  hideAmounts={hideAmounts}
+                  showStatus={false}
+                  showCategory={true}
+                />
+              ))}
+            </div>
+          )}
+        </Card>
+      )}
+    </>
+  );
+}
+
 export function MetricsViewContent({
   summary,
+  transactions,
+  todayIso,
   hideAmounts,
   onSelectMonth,
   onSelectTransaction,
@@ -431,6 +830,8 @@ export function MetricsViewContent({
   onDeleteCategory,
 }: {
   summary: MetricsSummary;
+  transactions: Transaction[];
+  todayIso: string;
   hideAmounts: boolean;
   onSelectMonth: (monthKey: string) => void;
   onSelectTransaction: (tx: Transaction) => void;
@@ -756,71 +1157,15 @@ export function MetricsViewContent({
         </Card>
       )}
 
-      {/* Daily Spending Card (Simple + Avg) */}
+      {/* Daily Spending Card (Apple-style D / W / M / Y) */}
       {!selectedCat && summary.categories.length > 0 && (
-        <Card className="gap-3">
-          <CardHeader>
-            <CardTitle>Daily spending</CardTitle>
-            <span className="tabular-nums text-xs font-semibold text-muted-foreground">
-              {hideAmounts ? "•••••" : `Avg ${formatWholePeso(summary.dailyAvg)} / day`}
-            </span>
-          </CardHeader>
-
-          <div className="relative pt-1">
-            {summary.dailyAvg > 0 && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute right-0 left-0 border-t border-dashed border-[var(--ink-3)] opacity-55"
-                style={{ bottom: avgBottom + 24 }}
-              />
-            )}
-            <div className="flex items-end gap-1.5">
-              {summary.daily.map((day) => {
-                const height =
-                  day.total > 0
-                    ? Math.max(10, Math.round((day.total / maxDay) * chartHeight))
-                    : 4;
-                return (
-                  <div
-                    key={day.dateIso}
-                    className="flex min-w-0 flex-1 flex-col items-center justify-end gap-2"
-                  >
-                    <div
-                      className="flex w-full items-end justify-center"
-                      style={{ height: chartHeight }}
-                    >
-                      <div
-                        className="w-full rounded-[6px]"
-                        style={{
-                          height,
-                          backgroundColor: day.isHighlight
-                            ? "var(--metric-1)"
-                            : day.total > 0
-                              ? "var(--accent)"
-                              : "var(--secondary)",
-                        }}
-                        title={
-                          hideAmounts
-                            ? `${day.label}: •••••`
-                            : `${day.label}: ${formatPesoCompact(day.total)}`
-                        }
-                      />
-                    </div>
-                    <span
-                      className={`text-xs ${
-                        day.isHighlight
-                          ? "font-semibold text-foreground"
-                          : "font-medium text-muted-foreground"
-                      }`}
-                    >
-                      {day.label}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </Card>
+        <SpendingChartCard
+          transactions={transactions}
+          todayIso={todayIso}
+          monthKey={summary.monthKey}
+          hideAmounts={hideAmounts}
+          onSelectTransaction={onSelectTransaction}
+        />
       )}
 
       {/* Manage Categories Dialog */}
