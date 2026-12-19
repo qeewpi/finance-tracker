@@ -288,18 +288,21 @@ export function HomeView({
       {!isInitialLoading && subView === "home" && (
         <section className="flex flex-col gap-3">
           <div className="py-1 text-center">
-            <div className="mb-1 flex items-center justify-center gap-1 text-sm font-medium text-muted-foreground">
-              <span>Total Balance</span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={toggleHideAmounts}
-                aria-label={hideAmounts ? "Show amounts" : "Hide amounts"}
-                title={hideAmounts ? "Show amounts" : "Hide amounts"}
-              >
-                {hideAmounts ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-              </Button>
+            <div className="mb-1 flex items-center justify-center text-sm font-medium text-muted-foreground">
+              <span className="relative inline-flex items-center">
+                <span>Total Balance</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-1/2 left-full ml-0.5 -translate-y-1/2"
+                  onClick={toggleHideAmounts}
+                  aria-label={hideAmounts ? "Show amounts" : "Hide amounts"}
+                  title={hideAmounts ? "Show amounts" : "Hide amounts"}
+                >
+                  {hideAmounts ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </Button>
+              </span>
             </div>
             <div className="tabular-nums text-4xl font-semibold leading-tight tracking-tight text-foreground">
               {hideAmounts ? (
