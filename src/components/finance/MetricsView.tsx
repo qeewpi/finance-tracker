@@ -312,7 +312,7 @@ export function HomeMetricsCard({
   const companion = selected
     ? `${selected.name} · ${Math.round(selected.pct)}% (${selected.count})`
     : top
-      ? `Top: ${top.name} (${Math.round(top.pct)}%)`
+      ? ""
       : "No expenses yet";
 
   const legendItems = summary.categories.slice(0, 3);
