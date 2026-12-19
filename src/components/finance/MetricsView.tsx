@@ -12,6 +12,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { MetricAmount } from "@/components/finance/MetricAmount";
+import {
+  TransactionFilterStrip,
+  type TransactionStatusFilter,
+} from "@/components/finance/TransactionFilterStrip";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
 import type { Transaction } from "@/types/finance";
@@ -488,6 +492,9 @@ function SpendingChartCard({
   onSelectTransaction: (tx: Transaction) => void;
 }) {
 
+  const [statusFilter, setStatusFilter] = useState<TransactionStatusFilter>("All");
+  const [typeFilters, setTypeFilters] = useState<string[]>([]);
+
   const expenses = useMemo(
     () => transactions.filter((tx) => tx.type === "Expense" && tx.amount > 0 && tx.dateIso),
     [transactions],
@@ -663,6 +670,28 @@ function SpendingChartCard({
     [selectedId, chartData.buckets],
   );
 
+  const filteredBucketEntries = useMemo(() => {
+    if (!selectedBucket) return [];
+    return selectedBucket.entries.filter((tx) => {
+      if (
+        statusFilter === "Pending" &&
+        tx.status !== "Unpaid" &&
+        tx.status !== "Expected"
+      ) {
+        return false;
+      }
+      if (typeFilters.length > 0 && !typeFilters.includes(tx.type)) {
+        return false;
+      }
+      return true;
+    });
+  }, [selectedBucket, statusFilter, typeFilters]);
+
+  const filteredBucketTotal = useMemo(
+    () => filteredBucketEntries.reduce((sum, tx) => sum + tx.amount, 0),
+    [filteredBucketEntries],
+  );
+
   return (
     <>
       <Card className="gap-4">
@@ -788,9 +817,9 @@ function SpendingChartCard({
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <span className="tabular-nums text-xs font-semibold text-muted-foreground">
-                {selectedBucket.entries.length}{" "}
-                {selectedBucket.entries.length === 1 ? "entry" : "entries"} ·{" "}
-                {hideAmounts ? "•••••" : formatWholePeso(selectedBucket.total)}
+                {filteredBucketEntries.length}{" "}
+                {filteredBucketEntries.length === 1 ? "entry" : "entries"} ·{" "}
+                {hideAmounts ? "•••••" : formatWholePeso(filteredBucketTotal)}
               </span>
               <Button
                 type="button"
@@ -805,13 +834,24 @@ function SpendingChartCard({
             </div>
           </CardHeader>
 
+          <TransactionFilterStrip
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            typeFilters={typeFilters}
+            onTypeFiltersChange={setTypeFilters}
+          />
+
           {selectedBucket.entries.length === 0 ? (
             <p className="py-4 text-center text-xs text-muted-foreground">
               No transactions recorded for this period.
             </p>
+          ) : filteredBucketEntries.length === 0 ? (
+            <p className="py-4 text-center text-xs text-muted-foreground">
+              No matching transactions.
+            </p>
           ) : (
             <div className="flex flex-col gap-0.5">
-              {selectedBucket.entries.map((tx) => (
+              {filteredBucketEntries.map((tx) => (
                 <TransactionRow
                   key={`spending-tx-${tx.row}`}
                   tx={tx}

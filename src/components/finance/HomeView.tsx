@@ -25,10 +25,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { TransactionFilterStrip } from "@/components/finance/TransactionFilterStrip";
 import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
 import {
   HomeMetricsCard,
@@ -639,54 +638,18 @@ export function HomeView({
           </CardHeader>
 
           {/* Filter Strip */}
-          <div className="no-scrollbar flex w-full items-center gap-1.5 overflow-x-auto pb-0.5">
-            <ToggleGroup<"All" | "Pending">
-              value={[activeStatusFilter]}
-              onValueChange={(next) => {
-                const picked = next[0];
-                if (picked) {
-                  setActiveStatusFilter(picked);
-                  if (subView === "all-transactions") setCurrentPage(1);
-                }
-              }}
-              aria-label="Filter by status"
-              className="shrink-0"
-            >
-              {(["All", "Pending"] as const).map((tab) => (
-                <ToggleGroupItem key={tab} value={tab}>
-                  {tab}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-            <Separator orientation="vertical" className="mx-0.5" />
-            <ToggleGroup<string>
-              multiple
-              value={activeTypeFilters}
-              onValueChange={(next) => {
-                setActiveTypeFilters(next);
-                if (subView === "all-transactions") setCurrentPage(1);
-              }}
-              aria-label="Filter by type"
-              className="flex-1"
-            >
-              {(
-                [
-                  { value: "Expense", label: "Expenses", variant: "expense" },
-                  { value: "Income", label: "Income", variant: "income" },
-                  { value: "Savings", label: "Savings", variant: "savings" },
-                ] as const
-              ).map((item) => (
-                <ToggleGroupItem
-                  key={item.value}
-                  value={item.value}
-                  variant={item.variant}
-                  className="flex-1"
-                >
-                  {item.label}
-                </ToggleGroupItem>
-              ))}
-            </ToggleGroup>
-          </div>
+          <TransactionFilterStrip
+            statusFilter={activeStatusFilter}
+            onStatusFilterChange={(picked) => {
+              setActiveStatusFilter(picked);
+              if (subView === "all-transactions") setCurrentPage(1);
+            }}
+            typeFilters={activeTypeFilters}
+            onTypeFiltersChange={(next) => {
+              setActiveTypeFilters(next);
+              if (subView === "all-transactions") setCurrentPage(1);
+            }}
+          />
 
           {subView === "all-transactions" && (
             <label className="flex cursor-pointer items-center justify-between px-0.5 text-xs font-medium text-muted-foreground">
