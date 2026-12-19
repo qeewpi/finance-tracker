@@ -3,6 +3,7 @@ import {
   AlertCircle,
   ArrowDownLeft,
   ArrowLeft,
+  ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
@@ -71,6 +72,9 @@ interface HomeViewProps {
 const SHEET_URL =
   "https://docs.google.com/spreadsheets/d/1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA/edit#gid=728913347";
 
+const HOME_RECENT_LIMIT = 12;
+const ALL_TRANSACTIONS_PAGE_SIZE = 20;
+
 export function HomeView({
   data,
   loading,
@@ -96,6 +100,7 @@ export function HomeView({
   const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
   const [hideFutureDates, setHideFutureDates] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
   const [selectedMetricMonth, setSelectedMetricMonth] = useState<string | undefined>(
     undefined,
@@ -134,6 +139,7 @@ export function HomeView({
     setAllStatusFilter(nextStatus);
     setAllTypeFilters(nextTypes);
     setHideFutureDates(false);
+    setCurrentPage(1);
     onSubViewChange("all-transactions");
   };
 
@@ -171,12 +177,23 @@ export function HomeView({
     [filteredTransactions, todayIso],
   );
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredTransactions.length / ALL_TRANSACTIONS_PAGE_SIZE),
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStart = (safePage - 1) * ALL_TRANSACTIONS_PAGE_SIZE;
+  const pageEnd = Math.min(
+    pageStart + ALL_TRANSACTIONS_PAGE_SIZE,
+    filteredTransactions.length,
+  );
+
   const visibleRecent = useMemo(
     () =>
       subView === "all-transactions"
-        ? filteredTransactions
-        : filteredTransactions.slice(0, 12),
-    [filteredTransactions, subView],
+        ? filteredTransactions.slice(pageStart, pageEnd)
+        : filteredTransactions.slice(0, HOME_RECENT_LIMIT),
+    [filteredTransactions, subView, pageStart, pageEnd],
   );
 
   const metricsSummary = useMemo(
@@ -607,7 +624,10 @@ export function HomeView({
               value={[activeStatusFilter]}
               onValueChange={(next) => {
                 const picked = next[0];
-                if (picked) setActiveStatusFilter(picked);
+                if (picked) {
+                  setActiveStatusFilter(picked);
+                  if (subView === "all-transactions") setCurrentPage(1);
+                }
               }}
               aria-label="Filter by status"
               className="shrink-0"
@@ -622,7 +642,10 @@ export function HomeView({
             <ToggleGroup<string>
               multiple
               value={activeTypeFilters}
-              onValueChange={setActiveTypeFilters}
+              onValueChange={(next) => {
+                setActiveTypeFilters(next);
+                if (subView === "all-transactions") setCurrentPage(1);
+              }}
               aria-label="Filter by type"
               className="flex-1"
             >
@@ -650,7 +673,10 @@ export function HomeView({
               <span>Hide future dates</span>
               <Switch
                 checked={hideFutureDates}
-                onCheckedChange={setHideFutureDates}
+                onCheckedChange={(checked) => {
+                  setHideFutureDates(checked);
+                  setCurrentPage(1);
+                }}
               />
             </label>
           )}
@@ -670,6 +696,41 @@ export function HomeView({
               </p>
             )}
           </div>
+
+          {subView === "all-transactions" && totalPages > 1 && (
+            <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
+              <span className="tabular-nums text-xs text-muted-foreground">
+                <span className="font-semibold text-foreground">
+                  {pageStart + 1}–{pageEnd}
+                </span>{" "}
+                of {filteredTransactions.length}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={safePage <= 1}
+                  aria-label="Previous page"
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="size-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={safePage >= totalPages}
+                  aria-label="Next page"
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                >
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
+            </div>
+          )}
         </Card>
       )}
 
