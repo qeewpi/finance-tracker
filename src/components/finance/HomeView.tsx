@@ -8,6 +8,7 @@ import {
   EyeOff,
   Landmark,
   Moon,
+  MoreHorizontal,
   Plus,
   RefreshCw,
   Search,
@@ -16,6 +17,12 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -82,6 +89,7 @@ export function HomeView({
   const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
   const [hideFutureDates, setHideFutureDates] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const toggleHideAmounts = () => {
     onToggleHideAmounts(!hideAmounts);
@@ -187,7 +195,7 @@ export function HomeView({
           subView !== "home" ? (
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="icon"
               onClick={() => onSubViewChange("home")}
               title="Back to Home"
@@ -195,20 +203,14 @@ export function HomeView({
             >
               <ArrowLeft className="size-4" />
             </Button>
-          ) : isInitialLoading ? (
-            <Skeleton className="h-3.5 w-16 rounded-md" />
-          ) : (
-            <span className="truncate text-xs font-medium text-muted-foreground">
-              {headerSubtitle}
-            </span>
-          )
+          ) : null
         }
         right={
           <>
             {subView !== "all-sources" && (
               <Button
                 type="button"
-                variant={searchOpen ? "default" : "outline"}
+                variant={searchOpen ? "default" : "ghost"}
                 size="icon"
                 onClick={() => setSearchOpen((v) => !v)}
                 title="Search transactions"
@@ -219,28 +221,52 @@ export function HomeView({
             )}
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               size="icon"
-              onClick={() => onToggleDarkMode(!darkMode)}
-              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              onClick={() => setMenuOpen(true)}
+              title="More options"
+              aria-label="More options"
             >
-              {darkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={onRefresh}
-              disabled={loading}
-              title="Refresh"
-              aria-label="Refresh"
-            >
-              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+              <MoreHorizontal className="size-4" />
             </Button>
           </>
         }
       />
+
+      <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Options</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start"
+              onClick={() => {
+                onToggleDarkMode(!darkMode);
+                setMenuOpen(false);
+              }}
+            >
+              {darkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              {darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="w-full justify-start"
+              disabled={loading}
+              onClick={() => {
+                setMenuOpen(false);
+                onRefresh();
+              }}
+            >
+              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+              Refresh data
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* Collapsible Search */}
       {searchOpen && subView !== "all-sources" && (
@@ -265,6 +291,9 @@ export function HomeView({
       {!isInitialLoading && subView === "home" && (
         <section className="flex flex-col gap-3">
           <div className="py-1 text-center">
+            <div className="mb-0.5 text-xs font-medium text-muted-foreground">
+              {headerSubtitle}
+            </div>
             <div className="mb-1 flex items-center justify-center gap-1 text-sm font-medium text-muted-foreground">
               <span>Total Balance</span>
               <Button

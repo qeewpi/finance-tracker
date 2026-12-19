@@ -111,7 +111,7 @@ export function SourceDetailView({
         left={
           <Button
             type="button"
-            variant="outline"
+            variant="ghost"
             size="icon"
             onClick={onBack}
             title="Back"
