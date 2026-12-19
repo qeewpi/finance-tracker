@@ -468,7 +468,15 @@ export function MetricsViewContent({
     const hasOverflow = summary.categories.length > maxWedges;
     const ringItems = hasOverflow
       ? [
-          ...summary.categories.slice(0, maxWedges - 1),
+          ...summary.categories.slice(0, maxWedges - 1).map((cat) => ({
+            id: cat.id,
+            name: cat.name,
+            total: cat.total,
+            pct: cat.pct,
+            color: cat.color,
+            isOther: false,
+            memberIds: new Set([cat.id]),
+          })),
           {
             id: "__other_ring__",
             name: "Other",
@@ -484,7 +492,11 @@ export function MetricsViewContent({
           },
         ]
       : summary.categories.map((cat) => ({
-          ...cat,
+          id: cat.id,
+          name: cat.name,
+          total: cat.total,
+          pct: cat.pct,
+          color: cat.color,
           isOther: false,
           memberIds: new Set([cat.id]),
         }));
