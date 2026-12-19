@@ -28,6 +28,10 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { TransactionFilterStrip } from "@/components/finance/TransactionFilterStrip";
+import {
+  TransactionPagination,
+  TRANSACTIONS_PAGE_SIZE,
+} from "@/components/finance/TransactionPagination";
 import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
 import {
   HomeMetricsCard,
@@ -81,7 +85,7 @@ const SHEET_URL =
   "https://docs.google.com/spreadsheets/d/1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA/edit#gid=728913347";
 
 const HOME_RECENT_LIMIT = 5;
-const ALL_TRANSACTIONS_PAGE_SIZE = 10;
+const ALL_TRANSACTIONS_PAGE_SIZE = TRANSACTIONS_PAGE_SIZE;
 
 export function HomeView({
   data,
@@ -680,39 +684,13 @@ export function HomeView({
             )}
           </div>
 
-          {subView === "all-transactions" && totalPages > 1 && (
-            <div className="flex items-center justify-between gap-2 border-t border-border pt-3">
-              <span className="tabular-nums text-xs text-muted-foreground">
-                <span className="font-semibold text-foreground">
-                  {pageStart + 1}–{pageEnd}
-                </span>{" "}
-                of {filteredTransactions.length}
-              </span>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  disabled={safePage <= 1}
-                  aria-label="Previous page"
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft className="size-4" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  disabled={safePage >= totalPages}
-                  aria-label="Next page"
-                  onClick={() =>
-                    setCurrentPage((p) => Math.min(totalPages, p + 1))
-                  }
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
-              </div>
-            </div>
+          {subView === "all-transactions" && (
+            <TransactionPagination
+              currentPage={safePage}
+              totalItems={filteredTransactions.length}
+              pageSize={ALL_TRANSACTIONS_PAGE_SIZE}
+              onPageChange={setCurrentPage}
+            />
           )}
         </Card>
       )}

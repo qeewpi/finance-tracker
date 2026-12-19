@@ -16,6 +16,10 @@ import {
   TransactionFilterStrip,
   type TransactionStatusFilter,
 } from "@/components/finance/TransactionFilterStrip";
+import {
+  TransactionPagination,
+  TRANSACTIONS_PAGE_SIZE,
+} from "@/components/finance/TransactionPagination";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
 import type { Transaction } from "@/types/finance";
@@ -494,6 +498,7 @@ function SpendingChartCard({
 
   const [statusFilter, setStatusFilter] = useState<TransactionStatusFilter>("All");
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const expenses = useMemo(
     () => transactions.filter((tx) => tx.type === "Expense" && tx.amount > 0 && tx.dateIso),
@@ -708,6 +713,21 @@ function SpendingChartCard({
     [filteredBucketEntries],
   );
 
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredBucketEntries.length / TRANSACTIONS_PAGE_SIZE),
+  );
+  const safePage = Math.min(currentPage, totalPages);
+  const pageStart = (safePage - 1) * TRANSACTIONS_PAGE_SIZE;
+  const pageEnd = Math.min(
+    pageStart + TRANSACTIONS_PAGE_SIZE,
+    filteredBucketEntries.length,
+  );
+  const visibleBucketEntries = useMemo(
+    () => filteredBucketEntries.slice(pageStart, pageEnd),
+    [filteredBucketEntries, pageStart, pageEnd],
+  );
+
   return (
     <>
       <Card className="gap-4">
@@ -852,9 +872,15 @@ function SpendingChartCard({
 
           <TransactionFilterStrip
             statusFilter={statusFilter}
-            onStatusFilterChange={setStatusFilter}
+            onStatusFilterChange={(next) => {
+              setStatusFilter(next);
+              setCurrentPage(1);
+            }}
             typeFilters={typeFilters}
-            onTypeFiltersChange={setTypeFilters}
+            onTypeFiltersChange={(next) => {
+              setTypeFilters(next);
+              setCurrentPage(1);
+            }}
           />
 
           {selectedBucketAllEntries.length === 0 ? (
@@ -867,7 +893,7 @@ function SpendingChartCard({
             </p>
           ) : (
             <div className="flex flex-col gap-0.5">
-              {filteredBucketEntries.map((tx) => (
+              {visibleBucketEntries.map((tx) => (
                 <TransactionRow
                   key={`spending-tx-${tx.row}`}
                   tx={tx}
@@ -879,6 +905,13 @@ function SpendingChartCard({
               ))}
             </div>
           )}
+
+          <TransactionPagination
+            currentPage={safePage}
+            totalItems={filteredBucketEntries.length}
+            pageSize={TRANSACTIONS_PAGE_SIZE}
+            onPageChange={setCurrentPage}
+          />
         </Card>
       )}
     </>
