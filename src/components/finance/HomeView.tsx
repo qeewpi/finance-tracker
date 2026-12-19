@@ -195,7 +195,7 @@ export function HomeView({
           subView !== "home" ? (
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="icon"
               onClick={() => onSubViewChange("home")}
               title="Back to Home"
@@ -203,33 +203,30 @@ export function HomeView({
             >
               <ArrowLeft className="size-4" />
             </Button>
-          ) : null
-        }
-        right={
-          <>
-            {subView !== "all-sources" && (
-              <Button
-                type="button"
-                variant={searchOpen ? "default" : "ghost"}
-                size="icon"
-                onClick={() => setSearchOpen((v) => !v)}
-                title="Search transactions"
-                aria-label="Search transactions"
-              >
-                <Search className="size-4" />
-              </Button>
-            )}
+          ) : (
             <Button
               type="button"
-              variant="ghost"
+              variant={searchOpen ? "default" : "outline"}
               size="icon"
-              onClick={() => setMenuOpen(true)}
-              title="More options"
-              aria-label="More options"
+              onClick={() => setSearchOpen((v) => !v)}
+              title="Search transactions"
+              aria-label="Search transactions"
             >
-              <MoreHorizontal className="size-4" />
+              <Search className="size-4" />
             </Button>
-          </>
+          )
+        }
+        right={
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setMenuOpen(true)}
+            title="More options"
+            aria-label="More options"
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
         }
       />
 

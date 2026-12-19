@@ -257,7 +257,7 @@ export function ExpenseFormView({
         left={
           <Button
             type="button"
-            variant="ghost"
+            variant="outline"
             size="icon"
             onClick={onBack}
             title="Back to Home"
