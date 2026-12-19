@@ -9,6 +9,23 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <title>Expenses</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem("ft_dark_mode");
+          if (saved === "1") {
+            document.documentElement.classList.add("dark");
+          } else if (
+            saved === null &&
+            !document.documentElement.classList.contains("dark") &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches
+          ) {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

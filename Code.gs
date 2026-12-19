@@ -8,7 +8,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 101;
+const HTML_CACHE_VERSION = 102;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v8";
@@ -121,17 +121,20 @@ function getEvaluatedHtml_(routeKey) {
   const normalizedRoute = routeKey === "form" || routeKey === "ExpenseForm" ? "form" : "home";
   const cache = CacheService.getScriptCache();
   const cacheKey = "page_html_v" + HTML_CACHE_VERSION + "_" + normalizedRoute;
-  const cachedHtml = cache.get(cacheKey);
-  if (cachedHtml) return cachedHtml;
-
-  const rawHtml = HtmlService.createHtmlOutputFromFile("App").getContent();
-  const html = rawHtml.replace(
-    'id="root"',
-    'id="root" data-initial-route="' + normalizedRoute + '"',
-  );
-  try {
-    cache.put(cacheKey, html, CACHE_TTL_HTML);
-  } catch (_) {}
+  let html = cache.get(cacheKey);
+  if (!html) {
+    const rawHtml = HtmlService.createHtmlOutputFromFile("App").getContent();
+    html = rawHtml.replace(
+      'id="root"',
+      'id="root" data-initial-route="' + normalizedRoute + '"',
+    );
+    try {
+      cache.put(cacheKey, html, CACHE_TTL_HTML);
+    } catch (_) {}
+  }
+  if (getDarkModePreference_()) {
+    html = html.replace('<html lang="en">', '<html lang="en" class="dark">');
+  }
   return html;
 }
 
