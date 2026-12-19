@@ -40,7 +40,7 @@ function DialogContent({
         {...props}
       >
         {children}
-        <BaseDialog.Close className="absolute top-3.5 right-3.5 rounded-md p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground cursor-pointer">
+        <BaseDialog.Close className="absolute top-3.5 right-3.5 cursor-pointer rounded-md p-1.5 text-muted-foreground outline-none hover:bg-secondary hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
           <X className="size-4" />
           <span className="sr-only">Close</span>
         </BaseDialog.Close>

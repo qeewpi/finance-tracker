@@ -100,7 +100,7 @@ export function OcrUploadCard({
             <Sparkles className="size-4 text-primary shrink-0" />
             <CardTitle className="whitespace-nowrap">Scan Receipt</CardTitle>
             {parsedSuccess && (
-              <Badge variant="success" className="text-[10px] shrink-0">
+              <Badge variant="success" className="shrink-0">
                 Auto-filled
               </Badge>
             )}
@@ -130,7 +130,7 @@ export function OcrUploadCard({
         </Button>
       </div>
       {error && (
-        <p className="text-xs text-destructive mt-2">{error}</p>
+        <p className="text-xs text-destructive">{error}</p>
       )}
     </Card>
   );

@@ -16,7 +16,7 @@ const toggleChipVariants = cva(
         expense:
           "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[var(--brand-red-tint)] data-[pressed]:text-[var(--brand-red)]",
         income:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#e9f7ee] data-[pressed]:text-[#146c2e] dark:data-[pressed]:bg-emerald-950/60 dark:data-[pressed]:text-emerald-400",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[var(--success-tint)] data-[pressed]:text-[var(--success)]",
         savings:
           "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#eef5ff] data-[pressed]:text-[#0060df] dark:data-[pressed]:bg-blue-950/60 dark:data-[pressed]:text-blue-400",
       },

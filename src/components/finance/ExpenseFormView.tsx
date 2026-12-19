@@ -414,7 +414,7 @@ export function ExpenseFormView({
                   <button
                     type="button"
                     onClick={() => setSelectedCatalog(null)}
-                    className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-muted-foreground hover:text-foreground"
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   >
                     <X className="size-3.5" />
                     Clear
@@ -522,7 +522,8 @@ export function ExpenseFormView({
             {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
               <Button
                 type="button"
-                className="mt-1.5 w-full bg-[#e9f7ee] text-[#146c2e] hover:bg-[#d8f1e0] dark:bg-emerald-950/70 dark:text-emerald-300 dark:hover:bg-emerald-900/70"
+                variant="success"
+                className="mt-1.5 w-full"
                 disabled={saving}
                 onClick={() => onMarkPaid(editingTx.row)}
               >
@@ -578,7 +579,7 @@ export function ExpenseFormView({
 
           {!isEditing && (
             <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary p-3.5">
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-semibold text-foreground">
+              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
                 <Checkbox
                   checked={isRecurring}
                   onCheckedChange={(checked) => setIsRecurring(Boolean(checked))}
@@ -621,8 +622,8 @@ export function ExpenseFormView({
             <Separator />
             <Button
               type="button"
-              variant="ghost"
-              className="w-full text-destructive hover:bg-[var(--brand-red-tint)] hover:text-destructive"
+              variant="ghost-destructive"
+              className="w-full"
               disabled={saving}
               onClick={() => setConfirmingDelete(true)}
             >

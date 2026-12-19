@@ -30,7 +30,7 @@ function ToastList() {
             className={cn(
               "pointer-events-auto rounded-lg border px-4 py-2.5 text-sm font-medium transition-[transform,opacity] duration-200 data-[starting-style]:translate-y-2 data-[starting-style]:opacity-0 data-[ending-style]:translate-y-2 data-[ending-style]:opacity-0 data-[limited]:opacity-0",
               toast.type === "error"
-                ? "border-[#ffd3d9] bg-[#ffecee] text-[#d70015] dark:border-[#6e1b26] dark:bg-[#2a1216] dark:text-[#ff6b7a]"
+                ? "border-[var(--brand-red-tint-2)] bg-[var(--brand-red-tint)] text-destructive dark:border-[#6e1b26] dark:bg-[#2a1216] dark:text-[#ff6b7a]"
                 : "border-border bg-card text-foreground",
             )}
           >

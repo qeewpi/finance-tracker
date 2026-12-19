@@ -33,6 +33,12 @@
   --brand-red-tint-2: #ffd3d9;
   --ink-3: #a1a1a6;
 
+  /* Semantic success tokens */
+  --success: #146c2e;
+  --success-tint: #e9f7ee;
+  --success-tint-2: #d8f1e0;
+  --success-border: #c7ecd3;
+
   /* Metrics chart ramp: Wide Red Ramp (anchored on #e0192d) */
   --metric-1: #e0192d;
   --metric-2: #f04452;
@@ -70,6 +76,12 @@
   --brand-red-tint: rgba(224, 25, 45, 0.16);
   --brand-red-tint-2: rgba(224, 25, 45, 0.32);
   --ink-3: #71717a;
+
+  /* Semantic success tokens (dark mode) */
+  --success: #34d399;
+  --success-tint: rgba(2, 44, 34, 0.6);
+  --success-tint-2: rgba(6, 78, 59, 0.7);
+  --success-border: rgba(6, 95, 70, 0.6);
 
   /* Metrics chart ramp: Wide Red Ramp (dark mode, anchored on --primary) */
   --metric-1: var(--primary);

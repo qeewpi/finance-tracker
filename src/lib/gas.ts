@@ -52,3 +52,10 @@ export function formatPesoCompact(value: number): string {
     maximumFractionDigits: 2,
   })}`;
 }
+
+export function formatWholePeso(value: number): string {
+  const num = Number(value) || 0;
+  const sign = num < 0 ? "-" : "";
+  const abs = Math.abs(num);
+  return `${sign}₱${Math.round(abs).toLocaleString("en-PH")}`;
+}

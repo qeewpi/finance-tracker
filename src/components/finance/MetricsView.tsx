@@ -3,7 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { formatPesoCompact } from "@/lib/gas";
+import { TransactionRow } from "@/components/finance/TransactionRow";
+import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
 import type { Transaction } from "@/types/finance";
 
 const METRIC_VARS = [
@@ -301,10 +302,6 @@ function buildRoundedWedgePath(
   ].join(" ");
 }
 
-function formatWholePeso(amount: number): string {
-  return `₱${Math.round(amount).toLocaleString("en-PH")}`;
-}
-
 export function HomeMetricsCard({
   summary,
   hideAmounts,
@@ -360,7 +357,7 @@ export function HomeMetricsCard({
           <span className="tabular-nums text-2xl font-semibold leading-none tracking-tight text-foreground">
             {primaryAmount}
           </span>
-          <span className="text-xs font-medium text-muted-foreground">
+          <span className="tabular-nums text-xs font-medium text-muted-foreground">
             {companion}
           </span>
         </div>
@@ -383,7 +380,11 @@ export function HomeMetricsCard({
                       backgroundColor: cat.color,
                       opacity: isDimmed ? 0.24 : 1,
                     }}
-                    title={`${cat.name}: ${formatPesoCompact(cat.total)} (${Math.round(cat.pct)}%)`}
+                    title={
+                      hideAmounts
+                        ? `${cat.name}: •••••`
+                        : `${cat.name}: ${formatPesoCompact(cat.total)} (${Math.round(cat.pct)}%)`
+                    }
                     aria-label={`${cat.name}: ${Math.round(cat.pct)}%`}
                   />
                 );
@@ -401,7 +402,7 @@ export function HomeMetricsCard({
                     onClick={() =>
                       setSelectedId((curr) => (curr === cat.id ? null : cat.id))
                     }
-                    className={`inline-flex cursor-pointer items-center gap-1.5 text-xs transition-opacity outline-none focus-visible:text-foreground ${
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-xs transition-opacity outline-none focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                       isSelected
                         ? "font-semibold text-foreground"
                         : "font-medium text-muted-foreground"
@@ -417,7 +418,7 @@ export function HomeMetricsCard({
                 );
               })}
               {extraCount > 0 && (
-                <span className="text-xs font-medium text-[var(--ink-3)]">
+                <span className="text-xs font-medium text-muted-foreground">
                   +{extraCount} more
                 </span>
               )}
@@ -553,15 +554,24 @@ export function MetricsViewContent({
                     <path
                       key={cat.id}
                       d={path}
+                      role="button"
+                      tabIndex={0}
+                      aria-label={`${cat.name}: ${Math.round(cat.pct)}%`}
                       fill={cat.color}
                       stroke={cat.color}
                       strokeWidth={cornerR * 2}
                       strokeLinejoin="round"
                       opacity={isDimmed ? 0.22 : 1}
-                      className="cursor-pointer transition-opacity hover:opacity-85"
+                      className="cursor-pointer transition-opacity outline-none hover:opacity-85 focus-visible:opacity-85 focus-visible:stroke-foreground"
                       onClick={() =>
                         setSelectedCatId((curr) => (curr === cat.id ? null : cat.id))
                       }
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedCatId((curr) => (curr === cat.id ? null : cat.id));
+                        }
+                      }}
                     />
                   );
                 })}
@@ -573,7 +583,7 @@ export function MetricsViewContent({
                 <span className="tabular-nums mt-0.5 text-2xl font-semibold leading-tight tracking-tight text-foreground">
                   {centerValue}
                 </span>
-                <span className="mt-0.5 text-xs text-[var(--ink-3)]">
+                <span className="tabular-nums mt-0.5 text-xs text-muted-foreground">
                   {centerSub}
                 </span>
               </div>
@@ -621,7 +631,7 @@ export function MetricsViewContent({
                               >
                                 {cat.name}
                               </div>
-                              <div className="tabular-nums text-xs text-[var(--ink-3)]">
+                              <div className="tabular-nums text-xs text-muted-foreground">
                                 {Math.round(cat.pct)}%
                               </div>
                             </div>
@@ -674,32 +684,14 @@ export function MetricsViewContent({
 
           <div className="flex flex-col gap-0.5">
             {selectedCat.entries.map((tx) => (
-              <button
+              <TransactionRow
                 key={`metric-tx-${tx.row}`}
-                type="button"
-                onClick={() => onSelectTransaction(tx)}
-                className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span
-                    className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold text-foreground"
-                    style={{ backgroundColor: "var(--secondary)" }}
-                  >
-                    {(tx.description || "?").charAt(0).toUpperCase()}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-medium text-foreground">
-                      {tx.description}
-                    </div>
-                    <div className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {tx.dateLabel} · {tx.account}
-                    </div>
-                  </div>
-                </div>
-                <span className="tabular-nums shrink-0 text-sm font-semibold text-foreground">
-                  {hideAmounts ? "•••••" : `-${formatPesoCompact(tx.amount)}`}
-                </span>
-              </button>
+                tx={tx}
+                onSelect={onSelectTransaction}
+                hideAmounts={hideAmounts}
+                showStatus={false}
+                showCategory={false}
+              />
             ))}
           </div>
         </Card>
@@ -723,7 +715,7 @@ export function MetricsViewContent({
                 style={{ bottom: avgBottom + 24 }}
               />
             )}
-            <div className="flex items-end" style={{ gap: 5 }}>
+            <div className="flex items-end gap-1.5">
               {summary.daily.map((day) => {
                 const height =
                   day.total > 0
@@ -748,7 +740,11 @@ export function MetricsViewContent({
                               ? "var(--accent)"
                               : "var(--secondary)",
                         }}
-                        title={`${day.label}: ${formatPesoCompact(day.total)}`}
+                        title={
+                          hideAmounts
+                            ? `${day.label}: •••••`
+                            : `${day.label}: ${formatPesoCompact(day.total)}`
+                        }
                       />
                     </div>
                     <span

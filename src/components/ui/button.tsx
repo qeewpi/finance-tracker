@@ -12,6 +12,10 @@ const buttonVariants = cva(
           "bg-primary text-primary-foreground hover:bg-[#bf1124] active:bg-[#a60e1f]",
         destructive:
           "border border-[var(--brand-red-tint-2)] bg-[var(--brand-red-tint)] text-[var(--brand-red)] hover:bg-[var(--brand-red-tint-2)]",
+        "ghost-destructive":
+          "text-destructive hover:bg-[var(--brand-red-tint)] hover:text-destructive",
+        success:
+          "border border-[var(--success-border)] bg-[var(--success-tint)] text-[var(--success)] hover:bg-[var(--success-tint-2)]",
         outline:
           "border border-border bg-card text-foreground hover:bg-secondary active:bg-accent",
         secondary:

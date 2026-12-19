@@ -161,7 +161,7 @@ export function SourceDetailView({
                   </Badge>
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-foreground">
+                <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
                   <span>{isPositiveDiff ? "Log Income" : "Log Expense"}</span>
                   <Switch
                     checked={shouldLog}
@@ -257,8 +257,8 @@ export function SourceDetailView({
             <Separator />
             <Button
               type="button"
-              variant="ghost"
-              className="w-full text-destructive hover:bg-[var(--brand-red-tint)] hover:text-destructive"
+              variant="ghost-destructive"
+              className="w-full"
               disabled={saving}
               onClick={() => setConfirmingDelete(true)}
             >

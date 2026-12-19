@@ -37,9 +37,11 @@ import {
 import { PageHeader } from "@/components/finance/PageHeader";
 import {
   HomeDashboardSkeleton,
+  MetricsViewSkeleton,
   SourcesListSkeleton,
   TransactionsListSkeleton,
 } from "@/components/finance/Skeletons";
+import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatPesoParts } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
@@ -304,7 +306,7 @@ export function HomeView({
         <TransactionsListSkeleton />
       )}
       {isInitialLoading && subView === "all-sources" && <SourcesListSkeleton />}
-      {isInitialLoading && subView === "metrics" && <HomeDashboardSkeleton />}
+      {isInitialLoading && subView === "metrics" && <MetricsViewSkeleton />}
 
       {/* Home Hero & KPIs */}
       {!isInitialLoading && subView === "home" && (
@@ -317,7 +319,7 @@ export function HomeView({
                 onClick={toggleHideAmounts}
                 aria-label={hideAmounts ? "Show amounts" : "Hide amounts"}
                 title={hideAmounts ? "Show amounts" : "Hide amounts"}
-                className="inline-flex cursor-pointer items-center justify-center text-muted-foreground transition-colors hover:text-foreground outline-none focus-visible:text-foreground"
+                className="inline-flex cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
                 {hideAmounts ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
@@ -347,7 +349,7 @@ export function HomeView({
                   navigateToTransactions("All", ["Savings"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 rounded-xl px-2.5 py-3 text-center transition-colors hover:bg-secondary/60"
+              className="cursor-pointer items-center gap-0.5 px-2.5 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <Landmark className="size-3.5" />
@@ -370,7 +372,7 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Income"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 rounded-xl px-2.5 py-3 text-center transition-colors hover:bg-secondary/60"
+              className="cursor-pointer items-center gap-0.5 px-2.5 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <ArrowDownLeft className="size-3.5" />
@@ -393,7 +395,7 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Expense"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 rounded-xl px-2.5 py-3 text-center transition-colors hover:bg-secondary/60"
+              className="cursor-pointer items-center gap-0.5 px-2.5 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
               <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[var(--brand-red-tint)] text-[var(--brand-red)]">
                 <AlertCircle className="size-3.5" />
@@ -407,7 +409,7 @@ export function HomeView({
             </Card>
           </div>
 
-          <Card className="flex-row items-center justify-between rounded-xl px-4 py-3.5">
+          <Card className="flex-row items-center justify-between px-4 py-3.5">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs font-medium text-muted-foreground">
                 Projected Month-End
@@ -468,7 +470,7 @@ export function HomeView({
                   key={src.id}
                   type="button"
                   onClick={() => onEditSource(src)}
-                  className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg border border-border p-3.5 text-left transition-colors ${getSourceCardClass(
+                  className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg border border-border p-3.5 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${getSourceCardClass(
                     src.name,
                   )} ${
                     subView === "all-sources"
@@ -477,14 +479,15 @@ export function HomeView({
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <SourceAvatar name={src.name} size="sm" />
-                      <span className="text-sm font-semibold text-muted-foreground">
+                      <span className="truncate text-sm font-semibold text-muted-foreground">
                         {src.name}
                       </span>
                     </div>
                     <Badge
                       variant={src.type === "Savings" ? "default" : "primary"}
+                      className="shrink-0"
                     >
                       {src.type}
                     </Badge>
@@ -548,7 +551,7 @@ export function HomeView({
                 key={`today-${tx.row}`}
                 tx={tx}
                 onSelect={onEditTransaction}
-                onMarkPaid={onMarkPaid}
+                hideAmounts={hideAmounts}
               />
             ))}
           </div>
@@ -629,7 +632,7 @@ export function HomeView({
           </div>
 
           {subView === "all-transactions" && (
-            <label className="flex cursor-pointer items-center justify-between px-0.5 text-xs font-semibold text-muted-foreground">
+            <label className="flex cursor-pointer items-center justify-between px-0.5 text-xs font-medium text-muted-foreground">
               <span>Hide future dates</span>
               <Switch
                 checked={hideFutureDates}
@@ -644,7 +647,7 @@ export function HomeView({
                 key={tx.row}
                 tx={tx}
                 onSelect={onEditTransaction}
-                onMarkPaid={onMarkPaid}
+                hideAmounts={hideAmounts}
               />
             ))}
             {visibleRecent.length === 0 && (
@@ -679,73 +682,5 @@ export function HomeView({
         )}
       </div>
     </div>
-  );
-}
-
-function TransactionRow({
-  tx,
-  onSelect,
-  onMarkPaid,
-}: {
-  tx: Transaction;
-  onSelect: (tx: Transaction) => void;
-  onMarkPaid: (row: number) => void;
-}) {
-  const isInflow = tx.type === "Income" || tx.type === "Starting Cash";
-  const isUnpaid = tx.status === "Unpaid";
-  const initial = (tx.description || "?").charAt(0).toUpperCase();
-
-  return (
-    <button
-      type="button"
-      onClick={() => onSelect(tx)}
-      className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2.5 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span
-          className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-            isInflow
-              ? "bg-[#e9f7ee] text-[#146c2e] dark:bg-emerald-950/60 dark:text-emerald-400"
-              : isUnpaid
-                ? "bg-[var(--brand-red-tint)] text-[var(--brand-red)]"
-                : "bg-secondary text-foreground"
-          }`}
-        >
-          {initial}
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-foreground">
-            {tx.description}
-          </div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-            <span className="truncate">
-              {tx.dateLabel} · {tx.account}
-            </span>
-            {isUnpaid ? (
-              <Badge variant="primary">Unpaid</Badge>
-            ) : tx.status !== "Paid" ? (
-              <Badge variant="outline">{tx.status}</Badge>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
-      <div className="shrink-0 text-right">
-        <div
-          className={`tabular-nums text-sm font-semibold ${
-            isInflow ? "text-[#146c2e] dark:text-emerald-400" : "text-foreground"
-          }`}
-        >
-          {isInflow ? "+" : "-"}
-          {formatPesoCompact(tx.amount)}
-        </div>
-        {tx.category && (
-          <div className="mt-0.5 text-[11px] font-medium text-[var(--ink-3)]">
-            {tx.category}
-          </div>
-        )}
-      </div>
-    </button>
   );
 }
