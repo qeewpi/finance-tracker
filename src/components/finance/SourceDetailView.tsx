@@ -24,6 +24,7 @@ import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TypeStatusIcon } from "@/components/finance/Icons";
+import { PageHeader } from "@/components/finance/PageHeader";
 import { formatPesoCompact } from "@/lib/gas";
 import type { SourceItem } from "@/types/finance";
 
@@ -105,26 +106,21 @@ export function SourceDetailView({
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-8">
-      <header className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onBack}
-          title="Back"
-          aria-label="Back"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">
-            {isNew ? "New Source" : source.name}
-          </h1>
-          <p className="text-xs font-medium text-muted-foreground">
-            {isNew ? "Add account or wallet" : "Edit Source"}
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title={isNew ? "New Source" : source.name}
+        left={
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onBack}
+            title="Back"
+            aria-label="Back"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        }
+      />
 
       <form id="sourceForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Card>

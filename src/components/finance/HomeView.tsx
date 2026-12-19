@@ -22,6 +22,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
+import { PageHeader } from "@/components/finance/PageHeader";
 import {
   HomeDashboardSkeleton,
   SourcesListSkeleton,
@@ -180,21 +181,10 @@ export function HomeView({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
       {/* Top App Bar */}
-      <header className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
-            {headerTitle}
-          </h1>
-          {isInitialLoading ? (
-            <Skeleton className="mt-1 h-3.5 w-24 rounded-md" />
-          ) : (
-            <p className="text-xs font-medium text-muted-foreground">
-              {headerSubtitle}
-            </p>
-          )}
-        </div>
-        <div className="flex items-center gap-2">
-          {subView !== "home" && (
+      <PageHeader
+        title={headerTitle}
+        left={
+          subView !== "home" ? (
             <Button
               type="button"
               variant="outline"
@@ -205,42 +195,52 @@ export function HomeView({
             >
               <ArrowLeft className="size-4" />
             </Button>
-          )}
-          {subView !== "all-sources" && (
+          ) : isInitialLoading ? (
+            <Skeleton className="h-3.5 w-16 rounded-md" />
+          ) : (
+            <span className="truncate text-xs font-medium text-muted-foreground">
+              {headerSubtitle}
+            </span>
+          )
+        }
+        right={
+          <>
+            {subView !== "all-sources" && (
+              <Button
+                type="button"
+                variant={searchOpen ? "default" : "outline"}
+                size="icon"
+                onClick={() => setSearchOpen((v) => !v)}
+                title="Search transactions"
+                aria-label="Search transactions"
+              >
+                <Search className="size-4" />
+              </Button>
+            )}
             <Button
               type="button"
-              variant={searchOpen ? "default" : "outline"}
+              variant="outline"
               size="icon"
-              onClick={() => setSearchOpen((v) => !v)}
-              title="Search transactions"
-              aria-label="Search transactions"
+              onClick={() => onToggleDarkMode(!darkMode)}
+              title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
             >
-              <Search className="size-4" />
+              {darkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
             </Button>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => onToggleDarkMode(!darkMode)}
-            title={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
-          >
-            {darkMode ? <Sun className="size-4" /> : <Moon className="size-4" />}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={onRefresh}
-            disabled={loading}
-            title="Refresh"
-            aria-label="Refresh"
-          >
-            <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
-          </Button>
-        </div>
-      </header>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={onRefresh}
+              disabled={loading}
+              title="Refresh"
+              aria-label="Refresh"
+            >
+              <RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
+            </Button>
+          </>
+        }
+      />
 
       {/* Collapsible Search */}
       {searchOpen && subView !== "all-sources" && (

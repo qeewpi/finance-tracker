@@ -34,6 +34,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { TypeStatusIcon } from "@/components/finance/Icons";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
+import { PageHeader } from "@/components/finance/PageHeader";
 import { formatPesoCompact } from "@/lib/gas";
 import type {
   AppBootstrapData,
@@ -251,26 +252,21 @@ export function ExpenseFormView({
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-8">
       {/* Header */}
-      <header className="flex items-center gap-3">
-        <Button
-          type="button"
-          variant="outline"
-          size="icon"
-          onClick={onBack}
-          title="Back to Home"
-          aria-label="Back to Home"
-        >
-          <ArrowLeft className="size-4" />
-        </Button>
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">
-            {isEditing ? "Edit Entry" : "New Entry"}
-          </h1>
-          <p className="text-xs font-medium text-muted-foreground">
-            Monthly Expenses
-          </p>
-        </div>
-      </header>
+      <PageHeader
+        title={isEditing ? "Edit Entry" : "New Entry"}
+        left={
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={onBack}
+            title="Back to Home"
+            aria-label="Back to Home"
+          >
+            <ArrowLeft className="size-4" />
+          </Button>
+        }
+      />
 
       <form
         id="expenseForm"
