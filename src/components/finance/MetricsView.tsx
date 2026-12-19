@@ -709,11 +709,7 @@ function SpendingChartCard({
               <div className="border-t border-border" />
             </div>
 
-            <div
-              className={`relative z-10 flex items-end ${
-                range === "M" || range === "D" ? "gap-[2px]" : range === "Y" ? "gap-1" : "gap-1.5"
-              }`}
-            >
+            <div className="relative z-10 flex items-end">
               {chartData.buckets.map((bucket) => {
                 const isSelected = selectedId === bucket.id;
                 const isDimmed = selectedId !== null && !isSelected;
@@ -740,9 +736,7 @@ function SpendingChartCard({
                     >
                       {height > 0 && (
                         <div
-                          className={`w-full transition-opacity group-hover:opacity-85 ${
-                            range === "M" || range === "D" ? "rounded-t-[2px]" : "rounded-t-[4px]"
-                          }`}
+                          className="w-[65%] rounded-t-[4px] transition-opacity group-hover:opacity-85"
                           style={{
                             height,
                             backgroundColor: "var(--metric-1)",
