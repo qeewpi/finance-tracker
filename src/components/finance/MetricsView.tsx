@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { MetricAmount } from "@/components/finance/MetricAmount";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
 import type { Transaction } from "@/types/finance";
@@ -341,9 +342,9 @@ export function HomeMetricsCard({
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-          <span className="tabular-nums text-2xl font-semibold leading-none tracking-tight text-foreground">
+          <MetricAmount className="leading-none">
             {primaryAmount}
-          </span>
+          </MetricAmount>
           <span className="tabular-nums text-xs font-medium text-muted-foreground">
             {companion}
           </span>
@@ -687,9 +688,9 @@ function SpendingChartCard({
           <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {chartData.metricLabel}
           </div>
-          <div className="tabular-nums text-2xl font-semibold leading-tight tracking-tight text-[var(--metric-1)]">
+          <MetricAmount className="block text-[var(--metric-1)]">
             {hideAmounts ? "•••••" : formatWholePeso(chartData.metricValue)}
-          </div>
+          </MetricAmount>
           <div className="text-xs font-medium text-muted-foreground">
             {chartData.metricSub}
           </div>
@@ -1042,9 +1043,9 @@ export function MetricsViewContent({
                 <span className="line-clamp-2 max-w-full text-xs font-medium leading-tight text-muted-foreground">
                   {centerTitle}
                 </span>
-                <span className="tabular-nums mt-0.5 text-2xl font-semibold leading-tight tracking-tight text-foreground">
+                <MetricAmount className="mt-0.5">
                   {centerValue}
-                </span>
+                </MetricAmount>
                 <span className="tabular-nums mt-0.5 text-xs text-muted-foreground">
                   {centerSub}
                 </span>
