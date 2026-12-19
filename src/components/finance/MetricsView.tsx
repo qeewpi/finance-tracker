@@ -670,9 +670,25 @@ function SpendingChartCard({
     [selectedId, chartData.buckets],
   );
 
-  const filteredBucketEntries = useMemo(() => {
+  const selectedBucketAllEntries = useMemo(() => {
     if (!selectedBucket) return [];
-    return selectedBucket.entries.filter((tx) => {
+    const anchorIso = toIsoDate(anchorDate);
+    const matching = transactions.filter((tx) => {
+      if (!tx.dateIso) return false;
+      if (range === "D") {
+        const hour = Number(selectedBucket.id.slice(1));
+        return tx.dateIso === anchorIso && parseHourFromTimeIso(tx.timeIso) === hour;
+      }
+      if (range === "W" || range === "M") {
+        return tx.dateIso === selectedBucket.id;
+      }
+      return tx.dateIso.startsWith(selectedBucket.id);
+    });
+    return matching.sort((a, b) => b.dateIso.localeCompare(a.dateIso) || b.row - a.row);
+  }, [selectedBucket, transactions, range, anchorDate]);
+
+  const filteredBucketEntries = useMemo(() => {
+    return selectedBucketAllEntries.filter((tx) => {
       if (
         statusFilter === "Pending" &&
         tx.status !== "Unpaid" &&
@@ -685,7 +701,7 @@ function SpendingChartCard({
       }
       return true;
     });
-  }, [selectedBucket, statusFilter, typeFilters]);
+  }, [selectedBucketAllEntries, statusFilter, typeFilters]);
 
   const filteredBucketTotal = useMemo(
     () => filteredBucketEntries.reduce((sum, tx) => sum + tx.amount, 0),
@@ -841,7 +857,7 @@ function SpendingChartCard({
             onTypeFiltersChange={setTypeFilters}
           />
 
-          {selectedBucket.entries.length === 0 ? (
+          {selectedBucketAllEntries.length === 0 ? (
             <p className="py-4 text-center text-xs text-muted-foreground">
               No transactions recorded for this period.
             </p>
