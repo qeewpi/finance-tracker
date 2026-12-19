@@ -663,7 +663,6 @@ function SpendingChartCard({
         <div className="space-y-3">
           <CardHeader>
             <CardTitle>Daily spending</CardTitle>
-            <span className="text-xs text-muted-foreground">Tap a bar</span>
           </CardHeader>
 
           <ToggleGroup
