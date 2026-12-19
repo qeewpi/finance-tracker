@@ -582,23 +582,17 @@ function SpendingChartCard({
       const daysInMonth = new Date(activeYear, activeMonthIdx + 1, 0).getDate();
       const monthExpenses = expenses.filter((tx) => tx.dateIso.startsWith(mKey));
       const monthTotal = monthExpenses.reduce((sum, tx) => sum + tx.amount, 0);
-      const weeksCount = Math.ceil(daysInMonth / 7);
       const buckets: SpendingBarBucket[] = [];
 
-      for (let w = 0; w < weeksCount; w++) {
-        const startDay = w * 7 + 1;
-        const endDay = Math.min(daysInMonth, startDay + 6);
-        const entries = sortEntries(
-          monthExpenses.filter((tx) => {
-            const dNum = Number(tx.dateIso.slice(8, 10));
-            return dNum >= startDay && dNum <= endDay;
-          }),
-        );
+      for (let d = 1; d <= daysInMonth; d++) {
+        const iso = `${mKey}-${String(d).padStart(2, "0")}`;
+        const entries = sortEntries(monthExpenses.filter((tx) => tx.dateIso === iso));
         const total = entries.reduce((sum, tx) => sum + tx.amount, 0);
+        const showLabel = d === 1 || d === 8 || d === 15 || d === 22 || d === 29;
         buckets.push({
-          id: `${mKey}-w${w + 1}`,
-          label: `Wk ${w + 1}`,
-          fullLabel: `Week ${w + 1} · ${MONTH_SHORT[activeMonthIdx]} ${startDay} – ${endDay}`,
+          id: iso,
+          label: showLabel ? String(d) : "",
+          fullLabel: `${MONTH_SHORT[activeMonthIdx]} ${d}, ${activeYear}`,
           total,
           entries,
         });
@@ -608,7 +602,7 @@ function SpendingChartCard({
       return {
         metricLabel: "Daily average",
         metricValue: monthTotal / daysElapsed,
-        metricSub: `${MONTH_LONG[activeMonthIdx]} ${activeYear} · Weekly totals`,
+        metricSub: `${MONTH_LONG[activeMonthIdx]} ${activeYear}`,
         buckets,
       };
     }
@@ -707,7 +701,11 @@ function SpendingChartCard({
               <div className="border-t border-border" />
             </div>
 
-            <div className="relative z-10 flex items-end gap-1.5">
+            <div
+              className={`relative z-10 flex items-end ${
+                range === "M" ? "gap-[2px]" : range === "Y" ? "gap-1" : "gap-1.5"
+              }`}
+            >
               {chartData.buckets.map((bucket) => {
                 const isSelected = selectedId === bucket.id;
                 const isDimmed = selectedId !== null && !isSelected;
@@ -734,7 +732,9 @@ function SpendingChartCard({
                     >
                       {height > 0 && (
                         <div
-                          className="w-full rounded-t-[6px] transition-opacity group-hover:opacity-85"
+                          className={`w-full transition-opacity group-hover:opacity-85 ${
+                            range === "M" ? "rounded-t-[2px]" : "rounded-t-[4px]"
+                          }`}
                           style={{
                             height,
                             backgroundColor: "var(--metric-1)",
@@ -744,7 +744,7 @@ function SpendingChartCard({
                       )}
                     </div>
                     <span
-                      className={`text-xs leading-none ${
+                      className={`h-3 text-xs leading-none whitespace-nowrap ${
                         isSelected
                           ? "font-semibold text-foreground"
                           : "font-medium text-muted-foreground"
