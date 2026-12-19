@@ -510,18 +510,26 @@ function SpendingChartCard({
     if (range === "D") {
       const dayExpenses = expenses.filter((tx) => tx.dateIso === anchorIso);
       const dayTotal = dayExpenses.reduce((sum, tx) => sum + tx.amount, 0);
-      const buckets: SpendingBarBucket[] = [
-        { id: "h0", label: "12a", fullLabel: `${formatShortMonthDay(anchorDate)} · 12a–4a`, total: 0, entries: [] },
-        { id: "h4", label: "4a", fullLabel: `${formatShortMonthDay(anchorDate)} · 4a–8a`, total: 0, entries: [] },
-        { id: "h8", label: "8a", fullLabel: `${formatShortMonthDay(anchorDate)} · 8a–12p`, total: 0, entries: [] },
-        { id: "h12", label: "12p", fullLabel: `${formatShortMonthDay(anchorDate)} · 12p–4p`, total: 0, entries: [] },
-        { id: "h16", label: "4p", fullLabel: `${formatShortMonthDay(anchorDate)} · 4p–8p`, total: 0, entries: [] },
-        { id: "h20", label: "8p", fullLabel: `${formatShortMonthDay(anchorDate)} · 8p–12a`, total: 0, entries: [] },
-      ];
+      const buckets: SpendingBarBucket[] = [];
+
+      for (let h = 0; h < 24; h++) {
+        const hourLabel =
+          h === 0 ? "12a" : h === 6 ? "6a" : h === 12 ? "12p" : h === 18 ? "6p" : "";
+        const displayHour =
+          h === 0 ? "12 AM" : h < 12 ? `${h} AM` : h === 12 ? "12 PM" : `${h - 12} PM`;
+        buckets.push({
+          id: `h${h}`,
+          label: hourLabel,
+          fullLabel: `${formatShortMonthDay(anchorDate)} · ${displayHour}`,
+          total: 0,
+          entries: [],
+        });
+      }
+
       for (const tx of dayExpenses) {
-        const idx = Math.min(5, Math.floor(parseHourFromTimeIso(tx.timeIso) / 4));
-        buckets[idx].total += tx.amount;
-        buckets[idx].entries.push(tx);
+        const h = parseHourFromTimeIso(tx.timeIso);
+        buckets[h].total += tx.amount;
+        buckets[h].entries.push(tx);
       }
       buckets.forEach((b) => {
         b.entries = sortEntries(b.entries);
@@ -529,7 +537,7 @@ function SpendingChartCard({
       return {
         metricLabel: "Day total",
         metricValue: dayTotal,
-        metricSub: `${DAY_SHORT[anchorDate.getDay()]}, ${formatShortMonthDay(anchorDate)} · 4-hour blocks`,
+        metricSub: `${DAY_SHORT[anchorDate.getDay()]}, ${formatShortMonthDay(anchorDate)}`,
         buckets,
       };
     }
@@ -703,7 +711,7 @@ function SpendingChartCard({
 
             <div
               className={`relative z-10 flex items-end ${
-                range === "M" ? "gap-[2px]" : range === "Y" ? "gap-1" : "gap-1.5"
+                range === "M" || range === "D" ? "gap-[2px]" : range === "Y" ? "gap-1" : "gap-1.5"
               }`}
             >
               {chartData.buckets.map((bucket) => {
@@ -733,7 +741,7 @@ function SpendingChartCard({
                       {height > 0 && (
                         <div
                           className={`w-full transition-opacity group-hover:opacity-85 ${
-                            range === "M" ? "rounded-t-[2px]" : "rounded-t-[4px]"
+                            range === "M" || range === "D" ? "rounded-t-[2px]" : "rounded-t-[4px]"
                           }`}
                           style={{
                             height,
