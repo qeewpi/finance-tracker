@@ -1035,8 +1035,8 @@ export function MetricsViewContent({
                   );
                 })}
               </svg>
-              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-8 text-center">
-                <span className="truncate max-w-full text-xs font-medium text-muted-foreground">
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-11 text-center">
+                <span className="line-clamp-2 max-w-full text-xs font-medium leading-tight text-muted-foreground">
                   {centerTitle}
                 </span>
                 <span className="tabular-nums mt-0.5 text-2xl font-semibold leading-tight tracking-tight text-foreground">
