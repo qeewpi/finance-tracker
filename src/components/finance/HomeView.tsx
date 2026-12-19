@@ -29,6 +29,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
+import {
+  HomeMetricsCard,
+  MetricsViewContent,
+  computeMetricsSummary,
+} from "@/components/finance/MetricsView";
 import { PageHeader } from "@/components/finance/PageHeader";
 import {
   HomeDashboardSkeleton,
@@ -38,7 +43,7 @@ import {
 import { formatPesoCompact, formatPesoParts } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
-export type HomeSubView = "home" | "all-transactions" | "all-sources";
+export type HomeSubView = "home" | "all-transactions" | "all-sources" | "metrics";
 
 interface HomeViewProps {
   data: HomeDashboardData | null;
@@ -90,6 +95,9 @@ export function HomeView({
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
   const [hideFutureDates, setHideFutureDates] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [selectedMetricMonth, setSelectedMetricMonth] = useState<string | undefined>(
+    undefined,
+  );
 
   const toggleHideAmounts = () => {
     onToggleHideAmounts(!hideAmounts);
@@ -169,6 +177,17 @@ export function HomeView({
     [filteredTransactions, subView],
   );
 
+  const metricsSummary = useMemo(
+    () =>
+      computeMetricsSummary(
+        transactions,
+        todayIso,
+        selectedMetricMonth,
+        data?.monthLabel,
+      ),
+    [transactions, todayIso, selectedMetricMonth, data?.monthLabel],
+  );
+
   const heroParts = formatPesoParts(kpis.availableCash);
   const projectedParts = formatPesoParts(kpis.projectedMonthEnd);
 
@@ -177,7 +196,9 @@ export function HomeView({
       ? "All Transactions"
       : subView === "all-sources"
         ? "Sources"
-        : "Expenses";
+        : subView === "metrics"
+          ? "Metrics"
+          : "Expenses";
 
   const headerSubtitle =
     subView === "all-sources"
@@ -266,7 +287,7 @@ export function HomeView({
       </Dialog>
 
       {/* Collapsible Search */}
-      {searchOpen && subView !== "all-sources" && (
+      {searchOpen && subView !== "all-sources" && subView !== "metrics" && (
         <Input
           type="search"
           value={searchQuery}
@@ -283,6 +304,7 @@ export function HomeView({
         <TransactionsListSkeleton />
       )}
       {isInitialLoading && subView === "all-sources" && <SourcesListSkeleton />}
+      {isInitialLoading && subView === "metrics" && <HomeDashboardSkeleton />}
 
       {/* Home Hero & KPIs */}
       {!isInitialLoading && subView === "home" && (
@@ -491,6 +513,25 @@ export function HomeView({
         </Card>
       )}
 
+      {/* Metrics Sub-view */}
+      {!isInitialLoading && subView === "metrics" && (
+        <MetricsViewContent
+          summary={metricsSummary}
+          hideAmounts={hideAmounts}
+          onSelectMonth={setSelectedMetricMonth}
+          onSelectTransaction={onEditTransaction}
+        />
+      )}
+
+      {/* Home Metrics Card */}
+      {!isInitialLoading && subView === "home" && (
+        <HomeMetricsCard
+          summary={metricsSummary}
+          hideAmounts={hideAmounts}
+          onOpenMetrics={() => onSubViewChange("metrics")}
+        />
+      )}
+
       {/* Today's Transactions */}
       {!isInitialLoading && subView === "home" && todayTransactions.length > 0 && (
         <Card className="gap-3">
@@ -515,7 +556,7 @@ export function HomeView({
       )}
 
       {/* Recent / All Transactions */}
-      {!isInitialLoading && subView !== "all-sources" && (
+      {!isInitialLoading && subView !== "all-sources" && subView !== "metrics" && (
         <Card className="gap-3">
           <CardHeader>
             <CardTitle>

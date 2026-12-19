@@ -32,6 +32,14 @@
   --brand-red-tint: #ffecee;
   --brand-red-tint-2: #ffd3d9;
   --ink-3: #a1a1a6;
+
+  /* Metrics chart ramp: Wide Red Ramp (anchored on #e0192d) */
+  --metric-1: #e0192d;
+  --metric-2: #f04452;
+  --metric-3: #f87171;
+  --metric-4: #fca5a5;
+  --metric-5: #fecdd3;
+  --metric-6: #e5e5ea;
 }
 
 .dark {
@@ -62,6 +70,14 @@
   --brand-red-tint: rgba(224, 25, 45, 0.16);
   --brand-red-tint-2: rgba(224, 25, 45, 0.32);
   --ink-3: #71717a;
+
+  /* Metrics chart ramp: Wide Red Ramp (dark mode, anchored on --primary) */
+  --metric-1: var(--primary);
+  --metric-2: #ff6b78;
+  --metric-3: #fc8b8b;
+  --metric-4: #fda4af;
+  --metric-5: #fecdd3;
+  --metric-6: #52525b;
 }
 
 @theme inline {
