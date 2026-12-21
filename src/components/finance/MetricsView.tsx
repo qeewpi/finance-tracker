@@ -1042,7 +1042,7 @@ function CashFlowCard({
           </Button>
         </CardHeader>
 
-        <div className="flex h-3 w-full items-center gap-1 overflow-hidden rounded-full bg-muted">
+        <div className="flex h-3 w-full items-center gap-1">
           {expBarPct > 0 && (
             <div
               className="h-full rounded-full transition-all"
