@@ -45,6 +45,29 @@ import type {
   Transaction,
 } from "@/types/finance";
 
+const CATEGORY_BY_TYPE: Record<string, string[]> = {
+  Expense: [
+    "Loan / BNPL",
+    "Household & Lifestyle",
+    "Personal Care",
+    "Bills & Utilities",
+    "Food & Drinks",
+    "Personal Transfer",
+  ],
+  Income: ["Salary / Income"],
+  Savings: ["Savings"],
+  "Starting Cash": ["Starting Balance"],
+};
+
+function getCategoriesForType(
+  txType: string,
+  allCategories: string[],
+): string[] {
+  const mapped = CATEGORY_BY_TYPE[txType];
+  if (mapped) return mapped;
+  return allCategories;
+}
+
 interface ExpenseFormViewProps {
   bootstrap: AppBootstrapData | null;
   bootstrapLoading?: boolean;
@@ -169,6 +192,23 @@ export function ExpenseFormView({
 
     return [...matchedCatalog, ...matchedRecent].slice(0, 12);
   }, [quickQuery, bootstrap]);
+
+  const availableCategories = useMemo(() => {
+    const base = getCategoriesForType(type, bootstrap?.categories ?? []);
+    return Array.from(
+      new Set([...base, ...(category ? [category] : [])]),
+    );
+  }, [type, bootstrap?.categories, category]);
+
+  const handleTypeChange = (nextType: string) => {
+    setType(nextType);
+    const allowed = getCategoriesForType(nextType, bootstrap?.categories ?? []);
+    if (allowed.length === 1) {
+      setCategory(allowed[0]);
+    } else if (category && !allowed.includes(category)) {
+      setCategory("");
+    }
+  };
 
   const resetForm = () => {
     setAmount("");
@@ -297,7 +337,7 @@ export function ExpenseFormView({
 
           <div className="flex flex-col gap-1.5">
             <Label>Type</Label>
-            <Select value={type} onValueChange={setType}>
+            <Select value={type} onValueChange={handleTypeChange}>
               <SelectTrigger>
                 <div className="flex items-center gap-2">
                   <TypeStatusIcon value={type} />
@@ -482,26 +522,31 @@ export function ExpenseFormView({
             {!isEditing && bootstrapLoading ? (
               <Skeleton className="h-10 w-full rounded-md" />
             ) : (
-              <Select
-                value={category}
-                onValueChange={setCategory}
+              <div
+                className="flex flex-wrap gap-1.5"
+                role="radiogroup"
+                aria-label="Category"
               >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select category" />
-                </SelectTrigger>
-                <SelectContent>
-                  {Array.from(
-                    new Set([
-                      ...(bootstrap?.categories ?? []),
-                      ...(category ? [category] : []),
-                    ]),
-                  ).map((cat) => (
-                    <SelectItem key={cat} value={cat}>
+                {availableCategories.map((cat) => {
+                  const isSelected = category === cat;
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setCategory(cat)}
+                      className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                        isSelected
+                          ? "border-foreground bg-foreground text-background font-semibold"
+                          : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      }`}
+                    >
                       {cat}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </Field>
 
