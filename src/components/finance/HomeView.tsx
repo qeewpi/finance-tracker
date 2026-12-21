@@ -174,7 +174,6 @@ export function HomeView({
   ) => {
     setAllStatusFilter(nextStatus);
     setAllTypeFilters(nextTypes);
-    setHideFutureDates(false);
     setCurrentPage(1);
     onSubViewChange("all-transactions");
   };
