@@ -912,6 +912,310 @@ function SpendingChartCard({
   );
 }
 
+const MONTHLY_SALARY_KEY = "ft_monthly_salary";
+const SAVINGS_GOAL_PCT = 20;
+
+function readSavedMonthlySalary(): number {
+  try {
+    const raw = window.localStorage.getItem(MONTHLY_SALARY_KEY);
+    const num = raw ? Number(raw) : 0;
+    return Number.isFinite(num) && num > 0 ? num : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function CashFlowCard({
+  transactions,
+  monthKey,
+  hideAmounts,
+}: {
+  transactions: Transaction[];
+  monthKey: string;
+  hideAmounts: boolean;
+}) {
+  const [fixedSalary, setFixedSalary] = useState<number>(() => readSavedMonthlySalary());
+  const [isGoalOpen, setIsGoalOpen] = useState(false);
+  const [salaryDraft, setSalaryDraft] = useState("");
+
+  const {
+    income,
+    expenses,
+    savings,
+    leftover,
+    expPct,
+    savPct,
+    leftPct,
+    expBarPct,
+    savBarPct,
+    leftBarPct,
+    goalBase,
+    diff,
+    metGoal,
+  } = useMemo(() => {
+    let inc = 0;
+    let exp = 0;
+    let sav = 0;
+    for (const tx of transactions) {
+      if (monthKey && (!tx.dateIso || !tx.dateIso.startsWith(monthKey))) continue;
+      if (tx.amount <= 0) continue;
+      if (tx.type === "Income") inc += tx.amount;
+      else if (tx.type === "Expense") exp += tx.amount;
+      else if (tx.type === "Savings") sav += tx.amount;
+    }
+    const left = inc - exp - sav;
+    const ePct = inc > 0 ? Math.round((exp / inc) * 100) : 0;
+    const lPct = inc > 0 ? Math.max(0, 100 - ePct - Math.round((sav / inc) * 100)) : 0;
+
+    const base = fixedSalary > 0 ? fixedSalary : inc;
+    const goalAmount = base * (SAVINGS_GOAL_PCT / 100);
+    const sPct = base > 0 ? Math.round((sav / base) * 100) : 0;
+    const d = sav - goalAmount;
+    const met = base > 0 && sPct >= SAVINGS_GOAL_PCT;
+
+    const barTotal = inc > 0 ? Math.max(inc, exp + sav) : Math.max(exp + sav, 1);
+    const eBar = exp > 0 ? Math.max(4, Math.round((exp / barTotal) * 100)) : 0;
+    const sBar = sav > 0 ? Math.max(4, Math.round((sav / barTotal) * 100)) : 0;
+    const lBar = left > 0 ? Math.max(0, 100 - eBar - sBar) : 0;
+
+    return {
+      income: inc,
+      expenses: exp,
+      savings: sav,
+      leftover: left,
+      expPct: ePct,
+      savPct: sPct,
+      leftPct: lPct,
+      expBarPct: eBar,
+      savBarPct: sBar,
+      leftBarPct: lBar,
+      goalBase: base,
+      diff: d,
+      metGoal: met,
+    };
+  }, [transactions, monthKey, fixedSalary]);
+
+  const hasAny = income > 0 || expenses > 0 || savings > 0;
+  if (!hasAny) return null;
+
+  const savingsSub =
+    goalBase <= 0
+      ? "—"
+      : diff === 0
+        ? `${savPct}% · met`
+        : diff > 0
+          ? `${savPct}% · +${formatWholePeso(diff)}`
+          : `${savPct}% · ${formatWholePeso(Math.abs(diff))} left`;
+
+  const draftVal = Number(salaryDraft) || 0;
+
+  return (
+    <>
+      <Card className="gap-3">
+        <CardHeader>
+          <div className="flex min-w-0 items-center gap-2">
+            <CardTitle>Cash flow</CardTitle>
+            {goalBase > 0 && (
+              <span
+                className={`tabular-nums rounded-full border px-2 py-0.5 text-xs font-medium ${
+                  metGoal
+                    ? "border-[var(--success-border)] bg-[var(--success-tint)] text-[var(--success)]"
+                    : "border-border bg-muted text-muted-foreground"
+                }`}
+              >
+                {hideAmounts ? "••%" : `${savPct}% saved`}
+              </span>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="-my-1.5 -mr-2"
+            aria-label="Savings goal settings"
+            onClick={() => {
+              setSalaryDraft(fixedSalary > 0 ? String(fixedSalary) : "");
+              setIsGoalOpen(true);
+            }}
+          >
+            <Settings className="size-4" />
+          </Button>
+        </CardHeader>
+
+        <div className="flex h-3 w-full items-center gap-1 overflow-hidden rounded-full bg-muted">
+          {expBarPct > 0 && (
+            <div
+              className="h-full rounded-full transition-all"
+              style={{ width: `${expBarPct}%`, backgroundColor: "var(--metric-1)" }}
+            />
+          )}
+          {savBarPct > 0 && (
+            <div
+              className="h-full rounded-full transition-all"
+              style={{ width: `${savBarPct}%`, backgroundColor: "var(--success)" }}
+            />
+          )}
+          {leftBarPct > 0 && (
+            <div
+              className="h-full rounded-full bg-muted-foreground/35 transition-all"
+              style={{ width: `${leftBarPct}%` }}
+            />
+          )}
+        </div>
+
+        <div className="flex flex-col pt-1">
+          <div className="grid grid-cols-2 gap-x-5 border-b border-border pb-2.5">
+            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="h-6 w-1 shrink-0 rounded-full bg-foreground" />
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-xs font-medium text-muted-foreground">
+                    Income
+                  </div>
+                  <div className="text-xs text-muted-foreground">Total in</div>
+                </div>
+              </div>
+              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
+                {hideAmounts ? "•••" : formatWholePeso(income)}
+              </span>
+            </div>
+
+            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="h-6 w-1 shrink-0 rounded-full"
+                  style={{ backgroundColor: "var(--metric-1)" }}
+                />
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-xs font-medium text-muted-foreground">
+                    Expenses
+                  </div>
+                  <div className="tabular-nums text-xs text-muted-foreground">
+                    {income > 0 ? `${expPct}%` : "—"}
+                  </div>
+                </div>
+              </div>
+              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
+                {hideAmounts ? "•••" : formatWholePeso(expenses)}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-5 pt-2.5">
+            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className="h-6 w-1 shrink-0 rounded-full"
+                  style={{ backgroundColor: "var(--success)" }}
+                />
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-xs font-medium text-muted-foreground">
+                    Savings
+                  </div>
+                  <div
+                    className={`tabular-nums truncate text-xs ${
+                      metGoal ? "text-[var(--success)]" : "text-muted-foreground"
+                    }`}
+                  >
+                    {hideAmounts ? "••%" : savingsSub}
+                  </div>
+                </div>
+              </div>
+              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
+                {hideAmounts ? "•••" : formatWholePeso(savings)}
+              </span>
+            </div>
+
+            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="h-6 w-1 shrink-0 rounded-full bg-muted-foreground/45" />
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-xs font-medium text-muted-foreground">
+                    Leftover
+                  </div>
+                  <div className="tabular-nums text-xs text-muted-foreground">
+                    {income > 0 ? `${leftPct}%` : "—"}
+                  </div>
+                </div>
+              </div>
+              <span
+                className={`tabular-nums shrink-0 text-xs font-semibold ${
+                  leftover < 0 ? "text-destructive" : "text-foreground"
+                }`}
+              >
+                {hideAmounts ? "•••" : formatWholePeso(leftover)}
+              </span>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <Dialog open={isGoalOpen} onOpenChange={setIsGoalOpen}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Savings goal</DialogTitle>
+            <DialogDescription>
+              Set your fixed monthly salary (excludes 13th month &amp; vouchers). Goal is 20% of this amount.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form
+            className="space-y-4"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const next = Math.max(0, Number(salaryDraft) || 0);
+              setFixedSalary(next);
+              try {
+                if (next > 0) window.localStorage.setItem(MONTHLY_SALARY_KEY, String(next));
+                else window.localStorage.removeItem(MONTHLY_SALARY_KEY);
+              } catch {
+                // ignore storage errors
+              }
+              setIsGoalOpen(false);
+            }}
+          >
+            <div className="space-y-1.5">
+              <label
+                htmlFor="cashflow-salary-input"
+                className="text-xs font-medium text-foreground"
+              >
+                Monthly salary (₱)
+              </label>
+              <Input
+                id="cashflow-salary-input"
+                type="number"
+                min="0"
+                step="500"
+                value={salaryDraft}
+                onChange={(e) => setSalaryDraft(e.target.value)}
+                placeholder="e.g. 60000"
+                className="tabular-nums"
+              />
+              <p className="tabular-nums text-xs text-muted-foreground">
+                20% savings goal = {formatWholePeso(draftVal * (SAVINGS_GOAL_PCT / 100))}
+              </p>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="default"
+                onClick={() => setIsGoalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" size="default">
+                Save
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 export function MetricsViewContent({
   summary,
   transactions,
@@ -1091,6 +1395,13 @@ export function MetricsViewContent({
           {summary.yearLabel}
         </span>
       </div>
+
+      {/* Cash Flow Card: Income vs Expenses vs Savings vs Leftover */}
+      <CashFlowCard
+        transactions={transactions}
+        monthKey={summary.monthKey}
+        hideAmounts={hideAmounts}
+      />
 
       {/* Breakdown Card: Donut + 2-col vertical-pill grid */}
       <Card className="gap-3.5">
