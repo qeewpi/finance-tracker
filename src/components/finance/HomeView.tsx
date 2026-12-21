@@ -87,6 +87,25 @@ const SHEET_URL =
 const HOME_RECENT_LIMIT = 5;
 const ALL_TRANSACTIONS_PAGE_SIZE = TRANSACTIONS_PAGE_SIZE;
 
+const STORAGE_KEY_HIDE_FUTURE_DATES = "ft_hide_future_dates";
+
+function readHideFutureDates(): boolean {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_HIDE_FUTURE_DATES);
+    return saved === null ? true : saved === "1";
+  } catch {
+    return true;
+  }
+}
+
+function writeHideFutureDates(next: boolean) {
+  try {
+    localStorage.setItem(STORAGE_KEY_HIDE_FUTURE_DATES, next ? "1" : "0");
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function HomeView({
   data,
   loading,
@@ -119,7 +138,7 @@ export function HomeView({
   const [typeFilters, setTypeFilters] = useState<string[]>([]);
   const [allStatusFilter, setAllStatusFilter] = useState<"All" | "Pending">("All");
   const [allTypeFilters, setAllTypeFilters] = useState<string[]>([]);
-  const [hideFutureDates, setHideFutureDates] = useState(true);
+  const [hideFutureDates, setHideFutureDates] = useState<boolean>(readHideFutureDates);
   const [currentPage, setCurrentPage] = useState(1);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -662,6 +681,7 @@ export function HomeView({
                 checked={hideFutureDates}
                 onCheckedChange={(checked) => {
                   setHideFutureDates(checked);
+                  writeHideFutureDates(checked);
                   setCurrentPage(1);
                 }}
               />
