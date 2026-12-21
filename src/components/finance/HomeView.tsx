@@ -188,7 +188,7 @@ export function HomeView({
       )
         return false;
       if (activeTypeFilters.length > 0 && !activeTypeFilters.includes(tx.type)) return false;
-      if (subView === "all-transactions" && hideFutureDates && todayIso && tx.dateIso > todayIso) return false;
+      if (hideFutureDates && todayIso && tx.dateIso > todayIso) return false;
       if (q) {
         const hay = [
           tx.description,
