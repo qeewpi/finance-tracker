@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { BreakdownStatItem } from "@/components/finance/BreakdownStatItem";
 import { MetricAmount } from "@/components/finance/MetricAmount";
 import {
   TransactionFilterStrip,
@@ -1081,87 +1082,35 @@ function CashFlowCard({
 
         <div className="flex flex-col pt-1">
           <div className="grid grid-cols-2 gap-x-5 border-b border-border pb-2.5">
-            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="h-6 w-1 shrink-0 rounded-full bg-foreground" />
-                <div className="min-w-0 leading-tight">
-                  <div className="truncate text-xs font-medium text-foreground">
-                    Income
-                  </div>
-                  <div className="text-xs text-muted-foreground">Earned</div>
-                </div>
-              </div>
-              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
-                {hideAmounts ? "•••" : formatWholePeso(income)}
-              </span>
-            </div>
-
-            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className="h-6 w-1 shrink-0 rounded-full"
-                  style={{ backgroundColor: "var(--metric-1)" }}
-                />
-                <div className="min-w-0 leading-tight">
-                  <div className="truncate text-xs font-medium text-foreground">
-                    Expenses
-                  </div>
-                  <div className="tabular-nums text-xs text-muted-foreground">
-                    {income > 0 ? `${expPct}%` : "—"}
-                  </div>
-                </div>
-              </div>
-              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
-                {hideAmounts ? "•••" : formatWholePeso(expenses)}
-              </span>
-            </div>
+            <BreakdownStatItem
+              label="Income"
+              subtitle="Earned"
+              amount={hideAmounts ? "•••" : formatWholePeso(income)}
+              indicatorClassName="bg-foreground"
+            />
+            <BreakdownStatItem
+              label="Expenses"
+              subtitle={income > 0 ? `${expPct}%` : "—"}
+              amount={hideAmounts ? "•••" : formatWholePeso(expenses)}
+              indicatorColor="var(--metric-1)"
+            />
           </div>
 
           <div className="grid grid-cols-2 gap-x-5 pt-2.5">
-            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span
-                  className="h-6 w-1 shrink-0 rounded-full"
-                  style={{ backgroundColor: "var(--success)" }}
-                />
-                <div className="min-w-0 leading-tight">
-                  <div className="truncate text-xs font-medium text-foreground">
-                    Savings
-                  </div>
-                  <div
-                    className={`tabular-nums truncate text-xs ${
-                      metGoal ? "text-[var(--success)]" : "text-muted-foreground"
-                    }`}
-                  >
-                    {hideAmounts ? "••%" : savingsSub}
-                  </div>
-                </div>
-              </div>
-              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
-                {hideAmounts ? "•••" : formatWholePeso(savings)}
-              </span>
-            </div>
-
-            <div className="-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="h-6 w-1 shrink-0 rounded-full bg-muted-foreground/45" />
-                <div className="min-w-0 leading-tight">
-                  <div className="truncate text-xs font-medium text-foreground">
-                    Unspent
-                  </div>
-                  <div className="tabular-nums text-xs text-muted-foreground">
-                    {income > 0 ? `${leftPct}%` : "—"}
-                  </div>
-                </div>
-              </div>
-              <span
-                className={`tabular-nums shrink-0 text-xs font-semibold ${
-                  leftover < 0 ? "text-destructive" : "text-foreground"
-                }`}
-              >
-                {hideAmounts ? "•••" : formatWholePeso(leftover)}
-              </span>
-            </div>
+            <BreakdownStatItem
+              label="Savings"
+              subtitle={hideAmounts ? "••%" : savingsSub}
+              subtitleClassName={metGoal ? "text-[var(--success)]" : undefined}
+              amount={hideAmounts ? "•••" : formatWholePeso(savings)}
+              indicatorColor="var(--success)"
+            />
+            <BreakdownStatItem
+              label="Net cash flow"
+              subtitle={income > 0 ? `${leftPct}%` : "—"}
+              amount={hideAmounts ? "•••" : formatWholePeso(leftover)}
+              amountClassName={leftover < 0 ? "text-destructive" : undefined}
+              indicatorClassName="bg-muted-foreground/45"
+            />
           </div>
         </div>
       </Card>
@@ -1528,43 +1477,20 @@ export function MetricsViewContent({
                       const isSelected = selectedCat?.id === cat.id;
                       const isDimmed = selectedCat !== null && !isSelected;
                       return (
-                        <button
+                        <BreakdownStatItem
                           key={cat.id}
-                          type="button"
+                          label={cat.name}
+                          subtitle={`${Math.round(cat.pct)}%`}
+                          amount={hideAmounts ? "•••" : formatWholePeso(cat.total)}
+                          indicatorColor={cat.color}
+                          selected={isSelected}
+                          dimmed={isDimmed}
                           onClick={() =>
                             onSelectedCatIdChange(
                               selectedCatId === cat.id ? null : cat.id,
                             )
                           }
-                          className={`-mx-1.5 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring ${
-                            isSelected ? "bg-secondary" : ""
-                          }`}
-                          style={{ opacity: isDimmed ? 0.4 : 1 }}
-                        >
-                          <div className="flex min-w-0 items-center gap-2">
-                            <span
-                              className="h-6 w-1 shrink-0 rounded-full"
-                              style={{ backgroundColor: cat.color }}
-                            />
-                            <div className="min-w-0 leading-tight">
-                              <div
-                                className={`truncate text-xs font-medium ${
-                                  isSelected
-                                    ? "text-foreground"
-                                    : "text-muted-foreground"
-                                }`}
-                              >
-                                {cat.name}
-                              </div>
-                              <div className="tabular-nums text-xs text-muted-foreground">
-                                {Math.round(cat.pct)}%
-                              </div>
-                            </div>
-                          </div>
-                          <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
-                            {hideAmounts ? "•••" : formatWholePeso(cat.total)}
-                          </span>
-                        </button>
+                        />
                       );
                     })}
                   </div>
@@ -1590,43 +1516,20 @@ export function MetricsViewContent({
                             const isSelected = selectedCat?.id === cat.id;
                             const isDimmed = selectedCat !== null && !isSelected;
                             return (
-                              <button
+                              <BreakdownStatItem
                                 key={cat.id}
-                                type="button"
+                                label={cat.name}
+                                subtitle={`${Math.round(cat.pct)}%`}
+                                amount={hideAmounts ? "•••" : formatWholePeso(cat.total)}
+                                indicatorColor={cat.color}
+                                selected={isSelected}
+                                dimmed={isDimmed}
                                 onClick={() =>
                                   onSelectedCatIdChange(
                                     selectedCatId === cat.id ? null : cat.id,
                                   )
                                 }
-                                className={`-mx-1.5 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring ${
-                                  isSelected ? "bg-secondary" : ""
-                                }`}
-                                style={{ opacity: isDimmed ? 0.4 : 1 }}
-                              >
-                                <div className="flex min-w-0 items-center gap-2">
-                                  <span
-                                    className="h-6 w-1 shrink-0 rounded-full"
-                                    style={{ backgroundColor: cat.color }}
-                                  />
-                                  <div className="min-w-0 leading-tight">
-                                    <div
-                                      className={`truncate text-xs font-medium ${
-                                        isSelected
-                                          ? "text-foreground"
-                                          : "text-muted-foreground"
-                                      }`}
-                                    >
-                                      {cat.name}
-                                    </div>
-                                    <div className="tabular-nums text-xs text-muted-foreground">
-                                      {Math.round(cat.pct)}%
-                                    </div>
-                                  </div>
-                                </div>
-                                <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
-                                  {hideAmounts ? "•••" : formatWholePeso(cat.total)}
-                                </span>
-                              </button>
+                              />
                             );
                           })}
                         </div>
