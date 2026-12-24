@@ -3,9 +3,9 @@ import {
   ArrowLeft,
   Check,
   CheckCircle2,
+  ChevronDown,
   Loader2,
   MoreHorizontal,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -21,6 +21,11 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +46,7 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TypeStatusIcon } from "@/components/finance/Icons";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
 import { PageHeader } from "@/components/finance/PageHeader";
@@ -67,6 +73,15 @@ const CATEGORY_BY_TYPE: Record<string, string[]> = {
   Savings: ["Savings"],
   "Starting Cash": ["Starting Balance"],
 };
+
+function getTypeToggleVariant(
+  txType: string,
+): "expense" | "income" | "savings" | "default" {
+  if (txType === "Expense") return "expense";
+  if (txType === "Income") return "income";
+  if (txType === "Savings") return "savings";
+  return "default";
+}
 
 function getCategoriesForType(
   txType: string,
@@ -153,8 +168,20 @@ export function ExpenseFormView({
   const [notes, setNotes] = useState(editingTx?.notes || "");
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringUntil, setRecurringUntil] = useState("");
+  const [moreOpen, setMoreOpen] = useState(
+    Boolean(
+      editingTx?.storePlatform || editingTx?.timeIso || editingTx?.notes,
+    ),
+  );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+
+  const showDeadline = type === "Expense" && status === "Unpaid";
+  const moreFilledCount =
+    (storePlatform.trim() ? 1 : 0) +
+    (time.trim() ? 1 : 0) +
+    (notes.trim() ? 1 : 0) +
+    (!isEditing && isRecurring ? 1 : 0);
 
   const canSave =
     amount.trim() !== "" &&
@@ -472,146 +499,99 @@ export function ExpenseFormView({
       <form
         id="expenseForm"
         onSubmit={(e) => handleFormSubmit(e, false)}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-3.5"
         autoComplete="off"
       >
-        {/* Amount & Type */}
-        <Card>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="amountInput">Amount</Label>
-            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
-              <span className="text-2xl font-semibold text-muted-foreground">₱</span>
-              <input
-                id="amountInput"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[var(--ink-3)]"
+        {/* Unified Quick-Fill + Icon-only Receipt Scan (New entries only) */}
+        {!isEditing && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <div className="min-w-0 flex-1">
+                {bootstrapLoading ? (
+                  <Skeleton className="h-10 w-full rounded-md" />
+                ) : (
+                  <Autocomplete
+                    items={quickResults}
+                    value={quickQuery}
+                    onValueChange={setQuickQuery}
+                    itemToStringValue={(entry) => entry.label}
+                    filter={null}
+                  >
+                    <AutocompleteInput placeholder="Quick-fill catalog or recent..." />
+                    <AutocompleteContent>
+                      <AutocompleteEmpty>No matching items</AutocompleteEmpty>
+                      <AutocompleteList>
+                        {(entry: (typeof quickResults)[number]) =>
+                          entry.kind === "catalog" ? (
+                            <AutocompleteItem
+                              key={entry.id}
+                              value={entry}
+                              onClick={() => applyCatalogItem(entry.item)}
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold text-foreground">
+                                  {entry.item.name}
+                                </div>
+                                <div className="truncate text-xs text-muted-foreground">
+                                  Catalog · {entry.item.category || "Uncategorized"}
+                                </div>
+                              </div>
+                              <Badge variant="primary">
+                                {formatPesoCompact(entry.item.unitPrice)}
+                              </Badge>
+                            </AutocompleteItem>
+                          ) : (
+                            <AutocompleteItem
+                              key={entry.id}
+                              value={entry}
+                              onClick={() => applyRecentItem(entry.item)}
+                            >
+                              <div className="min-w-0">
+                                <div className="truncate text-sm font-semibold text-foreground">
+                                  {entry.item.name}
+                                </div>
+                                <div className="truncate text-xs text-muted-foreground">
+                                  Recent · {entry.item.account || "General"}
+                                </div>
+                              </div>
+                              <Badge variant="default">
+                                {formatPesoCompact(entry.item.amount)}
+                              </Badge>
+                            </AutocompleteItem>
+                          )
+                        }
+                      </AutocompleteList>
+                    </AutocompleteContent>
+                  </Autocomplete>
+                )}
+              </div>
+
+              <OcrUploadCard
+                accounts={bootstrap?.accounts ?? []}
+                categories={bootstrap?.categories ?? []}
+                categoriesByType={CATEGORY_BY_TYPE}
+                storePlatforms={bootstrap?.storePlatforms ?? []}
+                types={types}
+                statuses={statuses}
+                today={today}
+                onParsed={(res: ParsedExpenseResult) => {
+                  if (res.amount > 0) setAmount(String(res.amount));
+                  if (res.date) setDate(res.date);
+                  if (res.time) setTime(res.time);
+                  if (res.deadline) setDeadline(res.deadline);
+                  if (res.description) setDescription(res.description);
+                  if (res.account) setAccount(res.account);
+                  if (res.category) setCategory(res.category);
+                  if (res.storePlatform) setStorePlatform(res.storePlatform);
+                  if (res.type) setType(res.type);
+                  if (res.status) setStatus(res.status);
+                  if (res.notes) setNotes(res.notes);
+                  if (res.storePlatform || res.time || res.notes) {
+                    setMoreOpen(true);
+                  }
+                }}
               />
             </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Type</Label>
-            <Select value={type} onValueChange={handleTypeChange}>
-              <SelectTrigger>
-                <div className="flex items-center gap-2">
-                  <TypeStatusIcon value={type} />
-                  <SelectValue />
-                </div>
-              </SelectTrigger>
-              <SelectContent>
-                {types.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-        </Card>
-
-        {/* OCR Screenshot Upload (New entries only) */}
-        {!isEditing && (
-          <OcrUploadCard
-            accounts={bootstrap?.accounts ?? []}
-            categories={bootstrap?.categories ?? []}
-            categoriesByType={CATEGORY_BY_TYPE}
-            storePlatforms={bootstrap?.storePlatforms ?? []}
-            types={types}
-            statuses={statuses}
-            today={today}
-            onParsed={(res: ParsedExpenseResult) => {
-              if (res.amount > 0) setAmount(String(res.amount));
-              if (res.date) setDate(res.date);
-              if (res.time) setTime(res.time);
-              if (res.deadline) setDeadline(res.deadline);
-              if (res.description) setDescription(res.description);
-              if (res.account) setAccount(res.account);
-              if (res.category) setCategory(res.category);
-              if (res.storePlatform) setStorePlatform(res.storePlatform);
-              if (res.type) setType(res.type);
-              if (res.status) setStatus(res.status);
-              if (res.notes) setNotes(res.notes);
-            }}
-          />
-        )}
-
-        {/* Quick-Fill (New entries only) */}
-        {!isEditing && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-1.5">
-                <Sparkles className="size-3.5 text-primary" />
-                Quick-Fill
-              </CardTitle>
-              <span className="text-xs font-semibold text-muted-foreground">
-                Optional
-              </span>
-            </CardHeader>
-
-            {bootstrapLoading ? (
-              <Skeleton className="h-10 w-full rounded-md" />
-            ) : (
-              <Autocomplete
-                items={quickResults}
-                value={quickQuery}
-                onValueChange={setQuickQuery}
-                itemToStringValue={(entry) => entry.label}
-                filter={null}
-              >
-                <AutocompleteInput placeholder="Search catalog or recent expenses..." />
-                <AutocompleteContent>
-                  <AutocompleteEmpty>No matching items</AutocompleteEmpty>
-                  <AutocompleteList>
-                    {(entry: (typeof quickResults)[number]) =>
-                      entry.kind === "catalog" ? (
-                        <AutocompleteItem
-                          key={entry.id}
-                          value={entry}
-                          onClick={() => applyCatalogItem(entry.item)}
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-foreground">
-                              {entry.item.name}
-                            </div>
-                            <div className="truncate text-xs text-muted-foreground">
-                              Catalog · {entry.item.category || "Uncategorized"}
-                            </div>
-                          </div>
-                          <Badge variant="primary">
-                            {formatPesoCompact(entry.item.unitPrice)}
-                          </Badge>
-                        </AutocompleteItem>
-                      ) : (
-                        <AutocompleteItem
-                          key={entry.id}
-                          value={entry}
-                          onClick={() => applyRecentItem(entry.item)}
-                        >
-                          <div className="min-w-0">
-                            <div className="truncate text-sm font-semibold text-foreground">
-                              {entry.item.name}
-                            </div>
-                            <div className="truncate text-xs text-muted-foreground">
-                              Recent · {entry.item.account || "General"}
-                            </div>
-                          </div>
-                          <Badge variant="default">
-                            {formatPesoCompact(entry.item.amount)}
-                          </Badge>
-                        </AutocompleteItem>
-                      )
-                    }
-                  </AutocompleteList>
-                </AutocompleteContent>
-              </Autocomplete>
-            )}
 
             {selectedCatalog && (
               <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary p-3">
@@ -649,10 +629,56 @@ export function ExpenseFormView({
                 </div>
               </div>
             )}
-          </Card>
+          </div>
         )}
 
-        {/* Details */}
+        {/* Amount & Type */}
+        <Card>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="amountInput">Amount</Label>
+            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
+              <span className="text-2xl font-semibold text-muted-foreground">₱</span>
+              <input
+                id="amountInput"
+                type="number"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                required
+                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[var(--ink-3)]"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-1.5">
+            <Label>Type</Label>
+            <ToggleGroup<string>
+              value={[type]}
+              onValueChange={(next) => {
+                const picked = next[0];
+                if (picked) handleTypeChange(picked);
+              }}
+              aria-label="Type"
+              className="no-scrollbar flex w-full overflow-x-auto"
+            >
+              {types.map((t) => (
+                <ToggleGroupItem
+                  key={t}
+                  value={t}
+                  variant={getTypeToggleVariant(t)}
+                  className="flex-1"
+                >
+                  {t}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          </div>
+        </Card>
+
+        {/* Details (core fields) */}
         <Card>
           <CardHeader>
             <CardTitle>Details</CardTitle>
@@ -668,20 +694,54 @@ export function ExpenseFormView({
             />
           </Field>
 
-          <Field>
-            <FieldLabel>Source</FieldLabel>
-            {!isEditing && bootstrapLoading ? (
-              <Skeleton className="h-10 w-full rounded-md" />
-            ) : (
-              <StringAutocomplete
-                options={bootstrap?.accounts ?? []}
-                value={account}
-                onValueChange={setAccount}
-                placeholder="e.g. Maya, MariBank, Cash on Hand"
-                required
-              />
-            )}
-          </Field>
+          <div className="grid grid-cols-2 gap-2.5">
+            <Field>
+              <FieldLabel>Source</FieldLabel>
+              {!isEditing && bootstrapLoading ? (
+                <Skeleton className="h-10 w-full rounded-md" />
+              ) : (
+                <StringAutocomplete
+                  options={bootstrap?.accounts ?? []}
+                  value={account}
+                  onValueChange={setAccount}
+                  placeholder="Maya, MariBank..."
+                  required
+                />
+              )}
+            </Field>
+
+            <div className="flex flex-col gap-1.5">
+              <Label>Status</Label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger>
+                  <div className="flex items-center gap-2">
+                    <TypeStatusIcon value={status} />
+                    <SelectValue />
+                  </div>
+                </SelectTrigger>
+                <SelectContent>
+                  {statuses.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
+            <Button
+              type="button"
+              variant="success"
+              className="w-full"
+              disabled={saving}
+              onClick={() => onMarkPaid(editingTx.row)}
+            >
+              <CheckCircle2 className="size-4" />
+              Mark as Paid
+            </Button>
+          )}
 
           <Field>
             <FieldLabel>Category</FieldLabel>
@@ -716,60 +776,7 @@ export function ExpenseFormView({
             )}
           </Field>
 
-          <Field>
-            <FieldLabel>Store / Platform</FieldLabel>
-            <StringAutocomplete
-              options={bootstrap?.storePlatforms ?? []}
-              value={storePlatform}
-              onValueChange={setStorePlatform}
-              placeholder="e.g. Shopee, Pinduoduo, Lazada (Optional)"
-            />
-          </Field>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Status</Label>
-            <Select value={status} onValueChange={setStatus}>
-              <SelectTrigger>
-                <div className="flex items-center gap-2">
-                  <TypeStatusIcon value={status} />
-                  <SelectValue />
-                </div>
-              </SelectTrigger>
-              <SelectContent>
-                {statuses.map((s) => (
-                  <SelectItem key={s} value={s}>
-                    {s}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
-              <Button
-                type="button"
-                variant="success"
-                className="mt-1.5 w-full"
-                disabled={saving}
-                onClick={() => onMarkPaid(editingTx.row)}
-              >
-                <CheckCircle2 className="size-4" />
-                Mark as Paid
-              </Button>
-            )}
-          </div>
-
-          {type === "Expense" && status === "Unpaid" && (
-            <Field>
-              <FieldLabel>Deadline (Optional)</FieldLabel>
-              <Input
-                type="date"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                className="min-w-0 w-full appearance-none"
-              />
-            </Field>
-          )}
-
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className={showDeadline ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-1 gap-2.5"}>
             <Field>
               <FieldLabel>Date</FieldLabel>
               <Input
@@ -780,51 +787,101 @@ export function ExpenseFormView({
                 required
               />
             </Field>
-            <Field>
-              <FieldLabel>Time (Optional)</FieldLabel>
-              <Input
-                type="time"
-                value={time}
-                onChange={(e) => setTime(e.target.value)}
-                className="min-w-0 w-full appearance-none"
-              />
-            </Field>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="notesInput">Notes</Label>
-            <Textarea
-              id="notesInput"
-              placeholder="Optional memo..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-
-          {!isEditing && (
-            <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary p-3.5">
-              <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
-                <Checkbox
-                  checked={isRecurring}
-                  onCheckedChange={(checked) => setIsRecurring(Boolean(checked))}
+            {showDeadline && (
+              <Field>
+                <FieldLabel>Deadline</FieldLabel>
+                <Input
+                  type="date"
+                  value={deadline}
+                  onChange={(e) => setDeadline(e.target.value)}
+                  className="min-w-0 w-full appearance-none"
                 />
-                <span>Repeat monthly</span>
-              </label>
-
-              {isRecurring && (
-                <Field>
-                  <FieldLabel>Repeat until</FieldLabel>
-                  <Input
-                    type="date"
-                    value={recurringUntil}
-                    onChange={(e) => setRecurringUntil(e.target.value)}
-                    className="bg-card"
-                  />
-                </Field>
-              )}
-            </div>
-          )}
+              </Field>
+            )}
+          </div>
         </Card>
+
+        {/* Collapsible: More details */}
+        <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
+          <Card className="gap-0 p-0 overflow-hidden">
+            <CollapsibleTrigger className="px-4 py-3">
+              <span className="text-sm font-semibold tracking-tight text-foreground">
+                More details
+              </span>
+              <span className="flex items-center gap-2">
+                {moreFilledCount > 0 && (
+                  <span className="text-xs font-medium text-muted-foreground">
+                    {moreFilledCount} set
+                  </span>
+                )}
+                <ChevronDown
+                  className={`size-4 text-muted-foreground transition-transform duration-150 ${
+                    moreOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </span>
+            </CollapsibleTrigger>
+
+            <CollapsiblePanel>
+              <div className="flex flex-col gap-3.5 border-t border-border px-4 pt-3.5 pb-4">
+                <div className="grid grid-cols-2 gap-2.5">
+                  <Field>
+                    <FieldLabel>Store / Platform</FieldLabel>
+                    <StringAutocomplete
+                      options={bootstrap?.storePlatforms ?? []}
+                      value={storePlatform}
+                      onValueChange={setStorePlatform}
+                      placeholder="Shopee, Lazada..."
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel>Time</FieldLabel>
+                    <Input
+                      type="time"
+                      value={time}
+                      onChange={(e) => setTime(e.target.value)}
+                      className="min-w-0 w-full appearance-none"
+                    />
+                  </Field>
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="notesInput">Notes</Label>
+                  <Textarea
+                    id="notesInput"
+                    placeholder="Optional memo..."
+                    value={notes}
+                    onChange={(e) => setNotes(e.target.value)}
+                  />
+                </div>
+
+                {!isEditing && (
+                  <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary p-3.5">
+                    <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
+                      <Checkbox
+                        checked={isRecurring}
+                        onCheckedChange={(checked) => setIsRecurring(Boolean(checked))}
+                      />
+                      <span>Repeat monthly</span>
+                    </label>
+
+                    {isRecurring && (
+                      <Field>
+                        <FieldLabel>Repeat until</FieldLabel>
+                        <Input
+                          type="date"
+                          value={recurringUntil}
+                          onChange={(e) => setRecurringUntil(e.target.value)}
+                          className="bg-card"
+                        />
+                      </Field>
+                    )}
+                  </div>
+                )}
+              </div>
+            </CollapsiblePanel>
+          </Card>
+        </Collapsible>
       </form>
     </div>
   );

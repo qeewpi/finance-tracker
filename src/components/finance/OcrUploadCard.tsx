@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
-import { Camera, Loader2, Sparkles } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import { Image as ImageIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle } from "@/components/ui/card";
+import { showToast } from "@/components/ui/toast";
 import { runGas } from "@/lib/gas";
 import type { ParsedExpenseResult } from "@/types/finance";
 
@@ -86,20 +85,13 @@ export function OcrUploadCard({
 }: OcrUploadCardProps) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [scanning, setScanning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [scanSummary, setScanSummary] = useState<{
-    count: number;
-    hasAmount: boolean;
-  } | null>(null);
 
   const handleFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.type && !file.type.startsWith("image/")) {
-      setError("Please upload an image file.");
+      showToast("Please upload an image file.", true);
       return;
     }
-    setError(null);
-    setScanSummary(null);
     setScanning(true);
 
     try {
@@ -119,13 +111,16 @@ export function OcrUploadCard({
         },
       );
       onParsed(result);
-      setScanSummary({
-        count: countFilledFields(result),
-        hasAmount: result.amount > 0,
-      });
+      const count = countFilledFields(result);
+      if (result.amount > 0) {
+        showToast(`Auto-filled ${count} field${count === 1 ? "" : "s"} from receipt`);
+      } else {
+        showToast(`Partial scan (${count} field${count === 1 ? "" : "s"} filled)`);
+      }
     } catch (err) {
-      setError(
+      showToast(
         err instanceof Error ? err.message : "Failed to scan screenshot.",
+        true,
       );
     } finally {
       setScanning(false);
@@ -136,7 +131,7 @@ export function OcrUploadCard({
   };
 
   return (
-    <Card>
+    <>
       <input
         ref={inputRef}
         type="file"
@@ -144,49 +139,22 @@ export function OcrUploadCard({
         className="hidden"
         onChange={(e) => void handleFile(e.target.files?.[0])}
       />
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <Sparkles className="size-4 text-primary shrink-0" />
-            <CardTitle className="whitespace-nowrap">Scan Receipt</CardTitle>
-            {scanSummary && (
-              <Badge
-                variant={scanSummary.hasAmount ? "success" : "warning"}
-                className="shrink-0"
-              >
-                {scanSummary.hasAmount
-                  ? `Auto-filled ${scanSummary.count}`
-                  : `Partial scan (${scanSummary.count})`}
-              </Badge>
-            )}
-          </div>
-          <p className="text-xs font-medium text-muted-foreground mt-1">
-            Upload any receipt, transfer, bill, or order screenshot to pre-fill fields.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          disabled={scanning}
-          onClick={() => inputRef.current?.click()}
-          className="shrink-0"
-        >
-          {scanning ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              Scanning...
-            </>
-          ) : (
-            <>
-              <Camera className="size-4" />
-              Upload
-            </>
-          )}
-        </Button>
-      </div>
-      {error && (
-        <p className="text-xs text-destructive">{error}</p>
-      )}
-    </Card>
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        disabled={scanning}
+        onClick={() => inputRef.current?.click()}
+        title="Scan receipt or transfer screenshot"
+        aria-label="Scan receipt image"
+        className="shrink-0"
+      >
+        {scanning ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <ImageIcon className="size-4" />
+        )}
+      </Button>
+    </>
   );
 }
