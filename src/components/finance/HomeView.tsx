@@ -28,6 +28,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
+import { showToast } from "@/components/ui/toast";
 import { TransactionFilterStrip } from "@/components/finance/TransactionFilterStrip";
 import {
   TransactionPagination,
@@ -706,6 +707,7 @@ export function HomeView({
                   setHideFutureDates(checked);
                   writeHideFutureDates(checked);
                   setCurrentPage(1);
+                  showToast(checked ? "Future dates hidden" : "Future dates shown");
                 }}
               />
             </label>

@@ -1,5 +1,6 @@
 import * as React from "react";
 import { Toast as BaseToast } from "@base-ui/react/toast";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const toastManager = BaseToast.createToastManager();
@@ -11,6 +12,19 @@ function showToast(message: string, isError = false) {
     timeout: 3200,
     priority: isError ? "high" : "low",
   });
+}
+
+function showLoadingToast(message: string): string {
+  return toastManager.add({
+    title: message,
+    type: "loading",
+    timeout: 0,
+    priority: "low",
+  });
+}
+
+function dismissToast(id: string) {
+  toastManager.close(id);
 }
 
 function ToastList() {
@@ -34,7 +48,10 @@ function ToastList() {
                 : "border-border bg-card text-foreground",
             )}
           >
-            <BaseToast.Content>
+            <BaseToast.Content className="flex items-center gap-2">
+              {toast.type === "loading" && (
+                <Loader2 className="size-4 shrink-0 animate-spin" />
+              )}
               <BaseToast.Title>{toast.title}</BaseToast.Title>
             </BaseToast.Content>
           </BaseToast.Root>
@@ -53,4 +70,4 @@ function AppToastProvider({ children }: { children: React.ReactNode }) {
   );
 }
 
-export { AppToastProvider, toastManager, showToast };
+export { AppToastProvider, toastManager, showToast, showLoadingToast, dismissToast };

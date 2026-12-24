@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { Image as ImageIcon, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { showToast } from "@/components/ui/toast";
+import { dismissToast, showLoadingToast, showToast } from "@/components/ui/toast";
 import { runGas } from "@/lib/gas";
 import type { ParsedExpenseResult } from "@/types/finance";
 
@@ -93,6 +93,7 @@ export function OcrUploadCard({
       return;
     }
     setScanning(true);
+    const scanningToastId = showLoadingToast("Scanning receipt...");
 
     try {
       const base64 = await compressImageToBase64(file);
@@ -123,6 +124,7 @@ export function OcrUploadCard({
         true,
       );
     } finally {
+      dismissToast(scanningToastId);
       setScanning(false);
       if (inputRef.current) {
         inputRef.current.value = "";

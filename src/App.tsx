@@ -253,6 +253,11 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
             }
           : curr,
       );
+      showToast(
+        res.includeSavings
+          ? "Savings included in projection"
+          : "Savings excluded from projection",
+      );
     } catch (err) {
       setHomeData(prev);
       showToast(
@@ -269,7 +274,9 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     try {
       const res = await runGas<{ hideAmounts: boolean }>("setHideAmounts", next);
       if (hideAmountsVersionRef.current === toggleVersion) {
-        applyHideAmountsState(Boolean(res.hideAmounts));
+        const hidden = Boolean(res.hideAmounts);
+        applyHideAmountsState(hidden);
+        showToast(hidden ? "Amounts hidden" : "Amounts shown");
       }
     } catch (err) {
       if (hideAmountsVersionRef.current === toggleVersion) {
@@ -289,7 +296,9 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     try {
       const res = await runGas<{ darkMode: boolean }>("setDarkMode", next);
       if (darkModeVersionRef.current === toggleVersion) {
-        applyDarkModeState(Boolean(res.darkMode));
+        const dark = Boolean(res.darkMode);
+        applyDarkModeState(dark);
+        showToast(dark ? "Dark mode enabled" : "Light mode enabled");
       }
     } catch (err) {
       if (darkModeVersionRef.current === toggleVersion) {
@@ -337,12 +346,16 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   ): Promise<boolean> => {
     setSaving(true);
     try {
+      const label = payload.description?.trim();
+      const shortLabel =
+        label && label.length > 36 ? `${label.slice(0, 35)}…` : label;
+      const subject = shortLabel ? `"${shortLabel}"` : "Entry";
       if (payload.row) {
         await runGas("updateExpenseEntry", payload);
-        showToast("Entry updated");
+        showToast(`${subject} updated`);
       } else {
         await runGas("addExpenseEntry", payload);
-        showToast("Entry saved");
+        showToast(`${subject} saved`);
       }
       if (!addAnother) {
         const curr = routeRef.current;
