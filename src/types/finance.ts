@@ -104,6 +104,7 @@ export interface ParsedExpenseResult {
   amount: number;
   date: string;
   time: string;
+  deadline?: string;
   description: string;
   account: string;
   category: string;

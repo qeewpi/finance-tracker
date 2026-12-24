@@ -521,11 +521,16 @@ export function ExpenseFormView({
           <OcrUploadCard
             accounts={bootstrap?.accounts ?? []}
             categories={bootstrap?.categories ?? []}
+            categoriesByType={CATEGORY_BY_TYPE}
+            storePlatforms={bootstrap?.storePlatforms ?? []}
+            types={types}
+            statuses={statuses}
             today={today}
             onParsed={(res: ParsedExpenseResult) => {
               if (res.amount > 0) setAmount(String(res.amount));
               if (res.date) setDate(res.date);
               if (res.time) setTime(res.time);
+              if (res.deadline) setDeadline(res.deadline);
               if (res.description) setDescription(res.description);
               if (res.account) setAccount(res.account);
               if (res.category) setCategory(res.category);
