@@ -55,11 +55,17 @@ import type {
 const CATEGORY_BY_TYPE: Record<string, string[]> = {
   Expense: [
     "Loan / BNPL",
-    "Household & Lifestyle",
-    "Personal Care",
     "Bills & Utilities",
     "Food & Drinks",
+    "Personal Care & Health",
     "Personal Transfer",
+    "Shopping & Tech",
+    "Leisure & Stays",
+    "Gifts",
+    "Groceries",
+    "Household Items",
+    "Transport & Delivery",
+    "Cats",
   ],
   Income: ["Salary / Income"],
 };

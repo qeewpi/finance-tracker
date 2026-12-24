@@ -1,7 +1,12 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronRight, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   Dialog,
   DialogContent,
@@ -22,7 +27,7 @@ import {
 } from "@/components/finance/TransactionPagination";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
-import type { Transaction } from "@/types/finance";
+import type { SourceItem, Transaction } from "@/types/finance";
 
 const METRIC_VARS = [
   "var(--metric-1)",
@@ -31,7 +36,15 @@ const METRIC_VARS = [
   "var(--metric-4)",
   "var(--metric-5)",
   "var(--metric-6)",
+  "var(--metric-7)",
+  "var(--metric-8)",
+  "var(--metric-9)",
+  "var(--metric-10)",
+  "var(--metric-11)",
+  "var(--metric-12)",
 ] as const;
+
+const INITIAL_VISIBLE_CATEGORIES = 6;
 
 const MONTH_LONG = [
   "January",
@@ -276,10 +289,10 @@ function buildRoundedWedgePath(
   const rI = rInner + cornerR;
 
   const mid = (startAngle + endAngle) / 2;
-  const safeSO = Math.min(startAngle + padOuter, mid - 0.01);
-  const safeEO = Math.max(endAngle - padOuter, mid + 0.01);
-  const safeSI = Math.min(startAngle + padInner, mid - 0.01);
-  const safeEI = Math.max(endAngle - padInner, mid + 0.01);
+  const safeSO = Math.min(startAngle + padOuter, mid - 0.001);
+  const safeEO = Math.max(endAngle - padOuter, mid + 0.001);
+  const safeSI = Math.min(startAngle + padInner, mid - 0.001);
+  const safeEI = Math.max(endAngle - padInner, mid + 0.001);
 
   const p1 = polarToCartesian(cx, cy, rO, safeSO);
   const p2 = polarToCartesian(cx, cy, rO, safeEO);
@@ -923,10 +936,12 @@ function readSavedMonthlySalary(): number {
 
 function CashFlowCard({
   transactions,
+  sources,
   monthKey,
   hideAmounts,
 }: {
   transactions: Transaction[];
+  sources: SourceItem[];
   monthKey: string;
   hideAmounts: boolean;
 }) {
@@ -951,17 +966,22 @@ function CashFlowCard({
   } = useMemo(() => {
     let inc = 0;
     let exp = 0;
-    let sav = 0;
     for (const tx of transactions) {
       if (monthKey && (!tx.dateIso || !tx.dateIso.startsWith(monthKey))) continue;
       if (tx.amount <= 0) continue;
       if (tx.type === "Income") inc += tx.amount;
       else if (tx.type === "Expense") exp += tx.amount;
-      else if (tx.type === "Savings") sav += tx.amount;
     }
-    const left = inc - exp - sav;
+    // TODO: Expound sources so Savings source types can have a transaction list of
+    // their own (deposits/withdrawals) and derive monthly savings from those instead
+    // of reading the current Savings source balances directly.
+    const sav = sources.reduce(
+      (sum, src) => (src.type === "Savings" ? sum + Math.max(0, src.currentBalance || 0) : sum),
+      0,
+    );
+    const left = inc - exp;
     const ePct = inc > 0 ? Math.round((exp / inc) * 100) : 0;
-    const lPct = inc > 0 ? Math.max(0, 100 - ePct - Math.round((sav / inc) * 100)) : 0;
+    const lPct = inc > 0 ? Math.max(0, 100 - ePct) : 0;
 
     const base = fixedSalary > 0 ? fixedSalary : inc;
     const goalAmount = base * (SAVINGS_GOAL_PCT / 100);
@@ -989,7 +1009,7 @@ function CashFlowCard({
       diff: d,
       metGoal: met,
     };
-  }, [transactions, monthKey, fixedSalary]);
+  }, [transactions, sources, monthKey, fixedSalary]);
 
   const hasAny = income > 0 || expenses > 0 || savings > 0;
   if (!hasAny) return null;
@@ -1215,6 +1235,7 @@ function CashFlowCard({
 export function MetricsViewContent({
   summary,
   transactions,
+  sources,
   todayIso,
   hideAmounts,
   selectedCatId,
@@ -1231,6 +1252,7 @@ export function MetricsViewContent({
 }: {
   summary: MetricsSummary;
   transactions: Transaction[];
+  sources: SourceItem[];
   todayIso: string;
   hideAmounts: boolean;
   selectedCatId: string | null;
@@ -1252,6 +1274,7 @@ export function MetricsViewContent({
   const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
 
   const [catPage, setCatPage] = useState(1);
+  const [categoriesExpanded, setCategoriesExpanded] = useState(false);
 
   const selectedCat = useMemo(
     () =>
@@ -1282,67 +1305,86 @@ export function MetricsViewContent({
   const cy = size / 2;
   const rOuter = size / 2 - 5;
   const rInner = rOuter - 27;
-  const gapPx = 5.5;
-  const halfGapAngle = gapPx / 2 / rOuter;
-  const cornerR = 6;
+  const gapPx = 4.5;
 
   const wedges = useMemo(() => {
     if (summary.grandTotal <= 0 || summary.categories.length === 0) return [];
-    const maxWedges = 6;
-    const hasOverflow = summary.categories.length > maxWedges;
-    const ringItems = hasOverflow
-      ? [
-          ...summary.categories.slice(0, maxWedges - 1).map((cat) => ({
-            id: cat.id,
-            name: cat.name,
-            total: cat.total,
-            pct: cat.pct,
-            color: cat.color,
-            isOther: false,
-            memberIds: new Set([cat.id]),
-          })),
-          {
-            id: "__other_ring__",
-            name: "Other",
-            total: summary.categories
-              .slice(maxWedges - 1)
-              .reduce((sum, c) => sum + c.total, 0),
-            pct: summary.categories
-              .slice(maxWedges - 1)
-              .reduce((sum, c) => sum + c.pct, 0),
-            color: METRIC_VARS[maxWedges - 1],
-            isOther: true,
-            memberIds: new Set(summary.categories.slice(maxWedges - 1).map((c) => c.id)),
-          },
-        ]
-      : summary.categories.map((cat) => ({
-          id: cat.id,
-          name: cat.name,
-          total: cat.total,
-          pct: cat.pct,
-          color: cat.color,
-          isOther: false,
-          memberIds: new Set([cat.id]),
-        }));
+    const items = summary.categories;
+    const n = items.length;
 
-    let cursor = -Math.PI / 2;
-    const isSingle = ringItems.length === 1;
-    return ringItems.map((item) => {
-      const sweep = (item.total / summary.grandTotal) * Math.PI * 2;
-      const start = isSingle ? cursor + 0.02 : cursor + halfGapAngle;
-      const end = isSingle ? cursor + Math.PI * 2 - 0.02 : cursor + sweep - halfGapAngle;
-      cursor += sweep;
+    if (n === 1) {
+      const cornerR = 6;
+      return [
+        {
+          cat: items[0],
+          cornerR,
+          path: buildRoundedWedgePath(
+            cx,
+            cy,
+            rInner,
+            rOuter,
+            -Math.PI / 2 + 0.02,
+            -Math.PI / 2 + Math.PI * 2 - 0.02,
+            cornerR,
+          ),
+        },
+      ];
+    }
+
+    const gapAngle = gapPx / rOuter;
+    const available = Math.max(0.5, Math.PI * 2 - n * gapAngle);
+    const minSweep = Math.min(0.11, available / (n * 2));
+
+    const raw = items.map((c) => (c.total / summary.grandTotal) * available);
+    const floored = raw.map((a) => Math.max(minSweep, a));
+    const sumFloored = floored.reduce((s, a) => s + a, 0);
+    const excess = sumFloored - available;
+
+    let sweeps = floored;
+    if (excess > 0) {
+      const reducible = floored.map((a) => Math.max(0, a - minSweep));
+      const sumReducible = reducible.reduce((s, a) => s + a, 0);
+      if (sumReducible > 0) {
+        sweeps = floored.map((a, i) => a - (reducible[i] / sumReducible) * excess);
+      }
+    }
+
+    let cursor = -Math.PI / 2 + gapAngle / 2;
+    return items.map((item, idx) => {
+      const sweep = sweeps[idx];
+      const start = cursor;
+      const end = cursor + sweep;
+      cursor += sweep + gapAngle;
+      const cornerR = Math.min(4.5, Math.max(2, (sweep * rInner) / 2.6));
       return {
         cat: item,
+        cornerR,
         path: buildRoundedWedgePath(cx, cy, rInner, rOuter, start, end, cornerR),
       };
     });
-  }, [summary.categories, summary.grandTotal, cx, cy, rInner, rOuter, halfGapAngle]);
+  }, [summary.categories, summary.grandTotal, cx, cy, rInner, rOuter]);
 
-  const gridRows: CategoryMetric[][] = [];
-  for (let i = 0; i < summary.categories.length; i += 2) {
-    gridRows.push(summary.categories.slice(i, i + 2));
+  const primaryCategories = summary.categories.slice(0, INITIAL_VISIBLE_CATEGORIES);
+  const extraCategories = summary.categories.slice(INITIAL_VISIBLE_CATEGORIES);
+  const hasExtraCategories = extraCategories.length > 0;
+
+  const primaryGridRows: CategoryMetric[][] = [];
+  for (let i = 0; i < primaryCategories.length; i += 2) {
+    primaryGridRows.push(primaryCategories.slice(i, i + 2));
   }
+
+  const extraGridRows: CategoryMetric[][] = [];
+  for (let i = 0; i < extraCategories.length; i += 2) {
+    extraGridRows.push(extraCategories.slice(i, i + 2));
+  }
+
+  const handleSelectFromDonut = (catId: string, index: number) => {
+    const nextId = selectedCatId === catId ? null : catId;
+    onSelectedCatIdChange(nextId);
+    if (nextId && index >= INITIAL_VISIBLE_CATEGORIES && !categoriesExpanded) {
+      setCategoriesExpanded(true);
+    }
+  };
 
   const maxDay = Math.max(...summary.daily.map((d) => d.total), 1);
   const chartHeight = 112;
@@ -1395,6 +1437,7 @@ export function MetricsViewContent({
       {/* Cash Flow Card: Income vs Expenses vs Savings vs Leftover */}
       <CashFlowCard
         transactions={transactions}
+        sources={sources}
         monthKey={summary.monthKey}
         hideAmounts={hideAmounts}
       />
@@ -1431,34 +1474,26 @@ export function MetricsViewContent({
                 role="img"
                 aria-label="Spending breakdown donut chart"
               >
-                {wedges.map(({ cat, path }) => {
-                  const isDimmed = selectedCat !== null && !cat.memberIds.has(selectedCat.id);
+                {wedges.map(({ cat, cornerR, path }, idx) => {
+                  const isDimmed = selectedCat !== null && selectedCat.id !== cat.id;
                   return (
                     <path
                       key={cat.id}
                       d={path}
-                      role={cat.isOther ? undefined : "button"}
-                      tabIndex={cat.isOther ? undefined : 0}
+                      role="button"
+                      tabIndex={0}
                       aria-label={`${cat.name}: ${Math.round(cat.pct)}%`}
                       fill={cat.color}
                       stroke={cat.color}
                       strokeWidth={cornerR * 2}
                       strokeLinejoin="round"
                       opacity={isDimmed ? 0.22 : 1}
-                      className={`transition-opacity outline-none ${
-                        cat.isOther
-                          ? ""
-                          : "cursor-pointer hover:opacity-85 focus-visible:opacity-85 focus-visible:stroke-foreground"
-                      }`}
-                      onClick={() => {
-                        if (cat.isOther) return;
-                        onSelectedCatIdChange(selectedCatId === cat.id ? null : cat.id);
-                      }}
+                      className="cursor-pointer transition-opacity outline-none hover:opacity-85 focus-visible:opacity-85 focus-visible:stroke-foreground"
+                      onClick={() => handleSelectFromDonut(cat.id, idx)}
                       onKeyDown={(e) => {
-                        if (cat.isOther) return;
                         if (e.key === "Enter" || e.key === " ") {
                           e.preventDefault();
-                          onSelectedCatIdChange(selectedCatId === cat.id ? null : cat.id);
+                          handleSelectFromDonut(cat.id, idx);
                         }
                       }}
                     />
@@ -1479,13 +1514,14 @@ export function MetricsViewContent({
             </div>
 
             <div className="flex flex-col pt-2">
-              {gridRows.map((pair, rowIdx) => {
-                const isLast = rowIdx === gridRows.length - 1;
+              {primaryGridRows.map((pair, rowIdx) => {
+                const isLast = rowIdx === primaryGridRows.length - 1;
+                const showBottomBorder = !isLast || (hasExtraCategories && categoriesExpanded);
                 return (
                   <div
                     key={`row-${rowIdx}`}
                     className={`grid grid-cols-2 gap-x-5 ${
-                      !isLast ? "border-b border-border pb-2.5" : ""
+                      showBottomBorder ? "border-b border-border pb-2.5" : ""
                     } ${rowIdx > 0 ? "pt-2.5" : ""}`}
                   >
                     {pair.map((cat) => {
@@ -1534,6 +1570,86 @@ export function MetricsViewContent({
                   </div>
                 );
               })}
+
+              {hasExtraCategories && (
+                <Collapsible
+                  open={categoriesExpanded}
+                  onOpenChange={setCategoriesExpanded}
+                >
+                  <CollapsiblePanel>
+                    {extraGridRows.map((pair, rowIdx) => {
+                      const isLast = rowIdx === extraGridRows.length - 1;
+                      return (
+                        <div
+                          key={`extra-row-${rowIdx}`}
+                          className={`grid grid-cols-2 gap-x-5 pt-2.5 ${
+                            !isLast ? "border-b border-border pb-2.5" : ""
+                          }`}
+                        >
+                          {pair.map((cat) => {
+                            const isSelected = selectedCat?.id === cat.id;
+                            const isDimmed = selectedCat !== null && !isSelected;
+                            return (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                onClick={() =>
+                                  onSelectedCatIdChange(
+                                    selectedCatId === cat.id ? null : cat.id,
+                                  )
+                                }
+                                className={`-mx-1.5 flex cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1.5 text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring ${
+                                  isSelected ? "bg-secondary" : ""
+                                }`}
+                                style={{ opacity: isDimmed ? 0.4 : 1 }}
+                              >
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <span
+                                    className="h-6 w-1 shrink-0 rounded-full"
+                                    style={{ backgroundColor: cat.color }}
+                                  />
+                                  <div className="min-w-0 leading-tight">
+                                    <div
+                                      className={`truncate text-xs font-medium ${
+                                        isSelected
+                                          ? "text-foreground"
+                                          : "text-muted-foreground"
+                                      }`}
+                                    >
+                                      {cat.name}
+                                    </div>
+                                    <div className="tabular-nums text-xs text-muted-foreground">
+                                      {Math.round(cat.pct)}%
+                                    </div>
+                                  </div>
+                                </div>
+                                <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
+                                  {hideAmounts ? "•••" : formatWholePeso(cat.total)}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
+                  </CollapsiblePanel>
+
+                  <div className="mt-2.5 border-t border-border pt-2.5">
+                    <CollapsibleTrigger className="px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
+                      <span>
+                        {categoriesExpanded
+                          ? "Show less"
+                          : `Show ${extraCategories.length} more`}
+                      </span>
+                      <ChevronDown
+                        className={`size-4 transition-transform duration-200 ${
+                          categoriesExpanded ? "rotate-180" : ""
+                        }`}
+                      />
+                    </CollapsibleTrigger>
+                  </div>
+                </Collapsible>
+              )}
             </div>
           </>
         ) : (
