@@ -56,12 +56,41 @@ function writeCache(key: string, value: unknown) {
   }
 }
 
+function getRouteKey(route: RouteState): string {
+  return route.view === "home" ? `home:${route.subView}` : route.view;
+}
+
 export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const [route, setRoute] = useState<RouteState>(() =>
     initialRoute === "form"
       ? { view: "form", editingTx: null, returnTo: "home" }
       : { view: "home", subView: "home" },
   );
+  const scrollPositionsRef = useRef<Record<string, number>>({});
+  const pendingScrollTopRef = useRef<number | null>(null);
+  const routeRef = useRef(route);
+  routeRef.current = route;
+
+  const navigateTo = useCallback(
+    (next: RouteState, options?: { restoreScroll?: boolean }) => {
+      scrollPositionsRef.current[getRouteKey(routeRef.current)] = window.scrollY;
+      pendingScrollTopRef.current = options?.restoreScroll
+        ? (scrollPositionsRef.current[getRouteKey(next)] ?? 0)
+        : 0;
+      setRoute(next);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    const targetTop = pendingScrollTopRef.current;
+    if (targetTop === null) return;
+    pendingScrollTopRef.current = null;
+    const frameId = requestAnimationFrame(() => {
+      window.scrollTo({ top: targetTop, behavior: "instant" });
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [route]);
 
   const [homeData, setHomeData] = useState<HomeDashboardData | null>(() =>
     readCache<HomeDashboardData>(CACHE_KEY_HOME),
@@ -279,15 +308,19 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       await runGas("markTransactionPaid", row);
       showToast("Marked as Paid");
       await loadHome(true);
-      setRoute((prev) => ({
-        view: "home",
-        subView:
-          prev.view === "form"
-            ? prev.returnTo
-            : prev.view === "home"
-              ? prev.subView
-              : "home",
-      }));
+      const curr = routeRef.current;
+      navigateTo(
+        {
+          view: "home",
+          subView:
+            curr.view === "form"
+              ? curr.returnTo
+              : curr.view === "home"
+                ? curr.subView
+                : "home",
+        },
+        { restoreScroll: curr.view === "form" },
+      );
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to mark as paid",
@@ -312,10 +345,14 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         showToast("Entry saved");
       }
       if (!addAnother) {
-        setRoute((prev) => ({
-          view: "home",
-          subView: prev.view === "form" ? prev.returnTo : "home",
-        }));
+        const curr = routeRef.current;
+        navigateTo(
+          {
+            view: "home",
+            subView: curr.view === "form" ? curr.returnTo : "home",
+          },
+          { restoreScroll: true },
+        );
       }
       void Promise.all([loadHome(true), loadBootstrap(true)]);
       return true;
@@ -335,10 +372,14 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     try {
       await runGas("deleteExpenseEntry", row);
       showToast("Entry deleted");
-      setRoute((prev) => ({
-        view: "home",
-        subView: prev.view === "form" ? prev.returnTo : "home",
-      }));
+      const curr = routeRef.current;
+      navigateTo(
+        {
+          view: "home",
+          subView: curr.view === "form" ? curr.returnTo : "home",
+        },
+        { restoreScroll: true },
+      );
       void Promise.all([loadHome(true), loadBootstrap(true)]);
     } catch (err) {
       showToast(
@@ -372,7 +413,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           : "Source saved",
       );
       await Promise.all([loadHome(true), loadBootstrap(true)]);
-      setRoute({ view: "home", subView: returnTo });
+      navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to save source",
@@ -391,7 +432,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       await runGas("deleteSource", idOrName);
       showToast("Source deleted");
       await Promise.all([loadHome(true), loadBootstrap(true)]);
-      setRoute({ view: "home", subView: returnTo });
+      navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
     } catch (err) {
       showToast(
         err instanceof Error ? err.message : "Failed to delete source",
@@ -409,7 +450,12 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           data={homeData}
           loading={loading}
           subView={route.subView}
-          onSubViewChange={(subView) => setRoute({ view: "home", subView })}
+          onSubViewChange={(subView) =>
+            navigateTo(
+              { view: "home", subView },
+              { restoreScroll: subView === "home" },
+            )
+          }
           searchOpen={searchOpen}
           onSearchOpenChange={setSearchOpen}
           searchQuery={searchQuery}
@@ -430,13 +476,13 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onToggleIncludeSavings={handleToggleIncludeSavings}
           onMarkPaid={handleMarkPaid}
           onNewEntry={() =>
-            setRoute({ view: "form", editingTx: null, returnTo: route.subView })
+            navigateTo({ view: "form", editingTx: null, returnTo: route.subView })
           }
           onEditTransaction={(tx) =>
-            setRoute({ view: "form", editingTx: tx, returnTo: route.subView })
+            navigateTo({ view: "form", editingTx: tx, returnTo: route.subView })
           }
           onEditSource={(source) =>
-            setRoute({
+            navigateTo({
               view: "source-detail",
               source,
               returnTo: route.subView,
@@ -451,7 +497,12 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           bootstrapLoading={!bootstrap && bootstrapLoading}
           editingTx={route.editingTx}
           saving={saving}
-          onBack={() => setRoute({ view: "home", subView: route.returnTo })}
+          onBack={() =>
+            navigateTo(
+              { view: "home", subView: route.returnTo },
+              { restoreScroll: true },
+            )
+          }
           onSubmit={handleSaveEntry}
           onDelete={handleDeleteEntry}
           onMarkPaid={handleMarkPaid}
@@ -462,7 +513,12 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         <SourceDetailView
           source={route.source}
           saving={saving}
-          onBack={() => setRoute({ view: "home", subView: route.returnTo })}
+          onBack={() =>
+            navigateTo(
+              { view: "home", subView: route.returnTo },
+              { restoreScroll: true },
+            )
+          }
           onSave={handleSaveSource}
           onDelete={handleDeleteSource}
         />

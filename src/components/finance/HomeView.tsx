@@ -14,6 +14,7 @@ import {
   RefreshCw,
   Search,
   Sun,
+  X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -260,50 +261,88 @@ export function HomeView({
       : data?.monthLabel || "Monthly Cashflow";
 
   const isInitialLoading = !data && loading;
+  const isSearchActive =
+    searchOpen && subView !== "all-sources" && subView !== "metrics";
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
       {/* Top App Bar */}
-      <PageHeader
-        title={headerTitle}
-        left={
-          subView !== "home" ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={() => onSubViewChange("home")}
-              title="Back to Home"
-              aria-label="Back to Home"
-            >
-              <ArrowLeft className="size-4" />
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant={searchOpen ? "default" : "outline"}
-              size="icon"
-              onClick={() => setSearchOpen((v) => !v)}
-              title="Search transactions"
-              aria-label="Search transactions"
-            >
-              <Search className="size-4" />
-            </Button>
-          )
-        }
-        right={
+      {isSearchActive ? (
+        <PageHeader>
           <Button
             type="button"
             variant="outline"
             size="icon"
-            onClick={() => setMenuOpen(true)}
-            title="More options"
-            aria-label="More options"
+            onClick={() => setSearchOpen(false)}
+            title="Close search"
+            aria-label="Close search"
           >
-            <MoreHorizontal className="size-4" />
+            <ArrowLeft className="size-4" />
           </Button>
-        }
-      />
+          <Input
+            type="text"
+            enterKeyHint="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search description, source, category..."
+            className="min-w-0 flex-1 bg-card"
+            autoFocus
+          />
+          {searchQuery && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setSearchQuery("")}
+              title="Clear search"
+              aria-label="Clear search"
+            >
+              <X className="size-4" />
+            </Button>
+          )}
+        </PageHeader>
+      ) : (
+        <PageHeader
+          title={headerTitle}
+          left={
+            subView !== "home" ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => onSubViewChange("home")}
+                title="Back to Home"
+                aria-label="Back to Home"
+              >
+                <ArrowLeft className="size-4" />
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant={searchQuery.trim() ? "default" : "outline"}
+                size="icon"
+                onClick={() => setSearchOpen(true)}
+                title="Search transactions"
+                aria-label="Search transactions"
+              >
+                <Search className="size-4" />
+              </Button>
+            )
+          }
+          right={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={() => setMenuOpen(true)}
+              title="More options"
+              aria-label="More options"
+            >
+              <MoreHorizontal className="size-4" />
+            </Button>
+          }
+        />
+      )}
 
       <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
         <DialogContent>
@@ -339,18 +378,6 @@ export function HomeView({
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* Collapsible Search */}
-      {searchOpen && subView !== "all-sources" && subView !== "metrics" && (
-        <Input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Search description, source, category, store..."
-          className="bg-card"
-          autoFocus
-        />
-      )}
 
       {/* Initial Cold-Start Skeletons */}
       {isInitialLoading && subView === "home" && <HomeDashboardSkeleton />}

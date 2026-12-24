@@ -1,5 +1,12 @@
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Loader2 } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  Loader2,
+  MoreHorizontal,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,7 +27,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { TypeStatusIcon } from "@/components/finance/Icons";
@@ -68,6 +74,7 @@ export function SourceDetailView({
   const [shouldLog, setShouldLog] = useState(false);
   const [reason, setReason] = useState<string>("Interest");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   const parsedBalance = Number(balance);
   const isValidBalance = balance.trim() !== "" && Number.isFinite(parsedBalance);
@@ -82,6 +89,12 @@ export function SourceDetailView({
     ? reason
     : reasonOptions[0];
   const diffLabel = `${isPositiveDiff ? "+" : "-"}${formatPesoCompact(Math.abs(diff))}`;
+  const canSave = name.trim() !== "";
+  const isDirty = isNew
+    ? true
+    : name.trim() !== (source.name || "").trim() ||
+      hasDiff ||
+      type !== (source.type ?? "Spendable");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -120,7 +133,110 @@ export function SourceDetailView({
             <ArrowLeft className="size-4" />
           </Button>
         }
+        right={
+          <>
+            {!isNew && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setMenuOpen(true)}
+                title="More options"
+                aria-label="More options"
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            )}
+            <Button
+              type="submit"
+              form="sourceForm"
+              size="icon"
+              disabled={saving || !canSave || (!isNew && !isDirty)}
+              title={
+                hasDiff && shouldLog
+                  ? `Save & Log ${activeReason}`
+                  : isNew
+                    ? "Add source"
+                    : "Save changes"
+              }
+              aria-label={
+                hasDiff && shouldLog
+                  ? `Save & Log ${activeReason}`
+                  : isNew
+                    ? "Add source"
+                    : "Save changes"
+              }
+            >
+              {saving ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Check className="size-4" />
+              )}
+            </Button>
+          </>
+        }
       />
+
+      {!isNew && (
+        <>
+          <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Options</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col gap-2">
+                <Button
+                  type="button"
+                  variant="ghost-destructive"
+                  className="w-full justify-start"
+                  disabled={saving}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirmingDelete(true);
+                  }}
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete {source.name}?</DialogTitle>
+                <DialogDescription>
+                  This removes the source permanently.
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={saving}
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="w-full"
+                  disabled={saving}
+                  onClick={() => {
+                    setConfirmingDelete(false);
+                    onDelete(source.id || source.name);
+                  }}
+                >
+                  Delete
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
 
       <form id="sourceForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Card>
@@ -238,67 +354,6 @@ export function SourceDetailView({
             </Select>
           </div>
         </Card>
-
-        <Button type="submit" className="w-full" disabled={saving || !name.trim()}>
-          {saving ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              Saving...
-            </>
-          ) : hasDiff && shouldLog ? (
-            `Save & Log ${activeReason}`
-          ) : (
-            "Save"
-          )}
-        </Button>
-
-        {!isNew && (
-          <div className="flex flex-col gap-2.5 pt-1">
-            <Separator />
-            <Button
-              type="button"
-              variant="ghost-destructive"
-              className="w-full"
-              disabled={saving}
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Delete
-            </Button>
-            <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Delete {source.name}?</DialogTitle>
-                  <DialogDescription>
-                    This removes the source permanently.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    disabled={saving}
-                    onClick={() => setConfirmingDelete(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    className="w-full"
-                    disabled={saving}
-                    onClick={() => {
-                      setConfirmingDelete(false);
-                      onDelete(source.id || source.name);
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
-        )}
       </form>
     </div>
   );

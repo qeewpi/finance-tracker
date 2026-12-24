@@ -1,5 +1,14 @@
 import { useMemo, useState } from "react";
-import { ArrowLeft, CheckCircle2, Loader2, Sparkles, X } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  CheckCircle2,
+  Loader2,
+  MoreHorizontal,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
 import {
   Autocomplete,
   AutocompleteContent,
@@ -145,6 +154,45 @@ export function ExpenseFormView({
   const [isRecurring, setIsRecurring] = useState(false);
   const [recurringUntil, setRecurringUntil] = useState("");
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const canSave =
+    amount.trim() !== "" &&
+    Number.isFinite(Number(amount)) &&
+    description.trim() !== "" &&
+    account.trim() !== "" &&
+    date.trim() !== "";
+
+  const isDirty = useMemo(() => {
+    if (!editingTx) return true;
+    return (
+      Number(amount) !== Number(editingTx.amount) ||
+      type !== (editingTx.type || "Expense") ||
+      description.trim() !== (editingTx.description || "").trim() ||
+      account.trim() !== (editingTx.account || "").trim() ||
+      category.trim() !== (editingTx.category || "").trim() ||
+      storePlatform.trim() !== (editingTx.storePlatform || "").trim() ||
+      status !== (editingTx.status || "Paid") ||
+      date !== (editingTx.dateIso || today) ||
+      time !== (editingTx.timeIso || "") ||
+      deadline !== (editingTx.deadlineIso || "") ||
+      notes.trim() !== (editingTx.notes || "").trim()
+    );
+  }, [
+    editingTx,
+    amount,
+    type,
+    description,
+    account,
+    category,
+    storePlatform,
+    status,
+    date,
+    time,
+    deadline,
+    notes,
+    today,
+  ]);
 
   // Quick-fill state
   const [quickQuery, setQuickQuery] = useState("");
@@ -306,7 +354,120 @@ export function ExpenseFormView({
             <ArrowLeft className="size-4" />
           </Button>
         }
+        right={
+          <>
+            {isEditing && editingTx && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={() => setMenuOpen(true)}
+                title="More options"
+                aria-label="More options"
+              >
+                <MoreHorizontal className="size-4" />
+              </Button>
+            )}
+            <Button
+              type="submit"
+              form="expenseForm"
+              size="icon"
+              disabled={saving || !canSave || (isEditing && !isDirty)}
+              title={isEditing ? "Save changes" : "Add entry"}
+              aria-label={isEditing ? "Save changes" : "Add entry"}
+            >
+              {saving ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : (
+                <Check className="size-4" />
+              )}
+            </Button>
+          </>
+        }
       />
+
+      {isEditing && editingTx && (
+        <>
+          <Dialog open={menuOpen} onOpenChange={setMenuOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Options</DialogTitle>
+              </DialogHeader>
+              <div className="flex flex-col gap-2">
+                {editingTx.status === "Unpaid" && onMarkPaid && (
+                  <>
+                    <Button
+                      type="button"
+                      variant="success"
+                      className="w-full justify-start"
+                      disabled={saving}
+                      onClick={() => {
+                        setMenuOpen(false);
+                        onMarkPaid(editingTx.row);
+                      }}
+                    >
+                      <CheckCircle2 className="size-4" />
+                      Mark as Paid
+                    </Button>
+                    <Separator />
+                  </>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost-destructive"
+                  className="w-full justify-start"
+                  disabled={saving}
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setConfirmingDelete(true);
+                  }}
+                >
+                  <Trash2 className="size-4" />
+                  Delete
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+
+          <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Delete entry?</DialogTitle>
+                <DialogDescription>
+                  This permanently removes{" "}
+                  <span className="font-medium text-foreground">
+                    {editingTx.description}
+                  </span>
+                  .
+                </DialogDescription>
+              </DialogHeader>
+              <div className="grid grid-cols-2 gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  disabled={saving}
+                  onClick={() => setConfirmingDelete(false)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="destructive"
+                  className="w-full"
+                  disabled={saving}
+                  onClick={() => {
+                    setConfirmingDelete(false);
+                    onDelete(editingTx.row);
+                  }}
+                >
+                  Delete
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </>
+      )}
 
       <form
         id="expenseForm"
@@ -659,69 +820,6 @@ export function ExpenseFormView({
             </div>
           )}
         </Card>
-
-        {/* Primary Action */}
-        <Button type="submit" className="w-full" disabled={saving}>
-          {saving ? (
-            <>
-              <Loader2 className="size-4 animate-spin" />
-              {isEditing ? "Updating..." : "Saving..."}
-            </>
-          ) : isEditing ? (
-            "Update Entry"
-          ) : (
-            "Save Entry"
-          )}
-        </Button>
-
-        {/* Isolated Destructive Action */}
-        {isEditing && editingTx && (
-          <div className="flex flex-col gap-2.5 pt-1">
-            <Separator />
-            <Button
-              type="button"
-              variant="ghost-destructive"
-              className="w-full"
-              disabled={saving}
-              onClick={() => setConfirmingDelete(true)}
-            >
-              Delete
-            </Button>
-            <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Delete entry?</DialogTitle>
-                  <DialogDescription>
-                    This permanently removes <span className="font-medium text-foreground">{editingTx.description}</span>.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="w-full"
-                    disabled={saving}
-                    onClick={() => setConfirmingDelete(false)}
-                  >
-                    Cancel
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="destructive"
-                    className="w-full"
-                    disabled={saving}
-                    onClick={() => {
-                      setConfirmingDelete(false);
-                      onDelete(editingTx.row);
-                    }}
-                  >
-                    Delete
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
-          </div>
-        )}
       </form>
     </div>
   );
