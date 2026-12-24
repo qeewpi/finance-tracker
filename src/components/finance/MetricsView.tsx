@@ -1021,7 +1021,7 @@ function CashFlowCard({
         ? `${savPct}% · met`
         : diff > 0
           ? `${savPct}% · +${formatWholePeso(diff)}`
-          : `${savPct}% · ${formatWholePeso(Math.abs(diff))} left`;
+          : `${savPct}% · ${formatWholePeso(Math.abs(diff))} to go`;
 
   const draftVal = Number(salaryDraft) || 0;
 
@@ -1088,7 +1088,7 @@ function CashFlowCard({
                   <div className="truncate text-xs font-medium text-muted-foreground">
                     Income
                   </div>
-                  <div className="text-xs text-muted-foreground">Total in</div>
+                  <div className="text-xs text-muted-foreground">Earned</div>
                 </div>
               </div>
               <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
@@ -1147,7 +1147,7 @@ function CashFlowCard({
                 <span className="h-6 w-1 shrink-0 rounded-full bg-muted-foreground/45" />
                 <div className="min-w-0 leading-tight">
                   <div className="truncate text-xs font-medium text-muted-foreground">
-                    Leftover
+                    Unspent
                   </div>
                   <div className="tabular-nums text-xs text-muted-foreground">
                     {income > 0 ? `${leftPct}%` : "—"}
