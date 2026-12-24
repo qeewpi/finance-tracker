@@ -33,39 +33,39 @@ export function BreakdownStatItem({
   className,
 }: BreakdownStatItemProps) {
   const content = (
-    <>
-      <div className="flex min-w-0 items-center gap-2">
-        <span
-          className={cn("h-6 w-1 shrink-0 rounded-full", indicatorClassName)}
-          style={indicatorColor ? { backgroundColor: indicatorColor } : undefined}
-        />
-        <div className="min-w-0 leading-tight">
-          <div className="truncate text-xs font-medium text-foreground">
+    <div className="flex w-full items-center gap-2">
+      <span
+        className={cn("h-6 w-1 shrink-0 rounded-full", indicatorClassName)}
+        style={indicatorColor ? { backgroundColor: indicatorColor } : undefined}
+      />
+      <div className="min-w-0 flex-1 leading-tight">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-xs font-medium text-foreground">
             {label}
-          </div>
-          <div
+          </span>
+          <span
             className={cn(
-              "tabular-nums truncate text-xs text-muted-foreground",
-              subtitleClassName,
+              "tabular-nums shrink-0 text-xs font-semibold text-foreground",
+              amountClassName,
             )}
           >
-            {subtitle}
-          </div>
+            {amount}
+          </span>
+        </div>
+        <div
+          className={cn(
+            "tabular-nums truncate text-xs text-muted-foreground",
+            subtitleClassName,
+          )}
+        >
+          {subtitle}
         </div>
       </div>
-      <span
-        className={cn(
-          "tabular-nums shrink-0 text-xs font-semibold text-foreground",
-          amountClassName,
-        )}
-      >
-        {amount}
-      </span>
-    </>
+    </div>
   );
 
   const baseClassName = cn(
-    "-mx-1.5 flex items-center justify-between gap-2 rounded-md px-1.5 py-1.5",
+    "-mx-1.5 flex w-[calc(100%+0.75rem)] items-center rounded-md px-1.5 py-1.5",
     onClick &&
       "cursor-pointer text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring",
     selected && "bg-secondary",
