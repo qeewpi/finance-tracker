@@ -503,6 +503,7 @@ export function ExpenseFormView({
         onKeyDown={(e) => {
           if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
             e.preventDefault();
+            e.target.blur();
           }
         }}
         className="flex flex-col gap-3.5"

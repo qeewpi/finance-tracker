@@ -6,11 +6,13 @@ const Autocomplete = BaseAutocomplete.Root;
 
 function AutocompleteInput({
   className,
+  enterKeyHint = "done",
   ...props
 }: React.ComponentProps<typeof BaseAutocomplete.Input>) {
   return (
     <BaseAutocomplete.Input
       data-slot="autocomplete-input"
+      enterKeyHint={enterKeyHint}
       className={cn(
         "flex h-10 w-full rounded-md border border-border bg-card px-3 py-2 text-sm text-foreground placeholder:text-[var(--ink-3)] transition-colors outline-none focus-visible:border-ring focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring/40 data-[disabled]:cursor-not-allowed data-[disabled]:opacity-50",
         className,
