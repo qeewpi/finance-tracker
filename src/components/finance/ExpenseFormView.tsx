@@ -36,18 +36,10 @@ import {
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { TypeStatusIcon } from "@/components/finance/Icons";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
 import { PageHeader } from "@/components/finance/PageHeader";
 import { formatPesoCompact } from "@/lib/gas";
@@ -70,16 +62,13 @@ const CATEGORY_BY_TYPE: Record<string, string[]> = {
     "Personal Transfer",
   ],
   Income: ["Salary / Income"],
-  Savings: ["Savings"],
-  "Starting Cash": ["Starting Balance"],
 };
 
 function getTypeToggleVariant(
   txType: string,
-): "expense" | "income" | "savings" | "default" {
+): "expense" | "income" | "default" {
   if (txType === "Expense") return "expense";
   if (txType === "Income") return "income";
-  if (txType === "Savings") return "savings";
   return "default";
 }
 
@@ -144,12 +133,18 @@ export function ExpenseFormView({
 }: ExpenseFormViewProps) {
   const isEditing = Boolean(editingTx);
   const today = bootstrap?.today || new Date().toISOString().slice(0, 10);
-  const types = bootstrap?.types?.length
-    ? bootstrap.types
-    : ["Expense", "Income", "Savings", "Starting Cash"];
-  const statuses = bootstrap?.statuses?.length
-    ? bootstrap.statuses
-    : ["Paid", "Unpaid", "Expected", "On Hand"];
+  const types = useMemo(() => {
+    const allowed = (bootstrap?.types ?? []).filter(
+      (t) => t === "Expense" || t === "Income",
+    );
+    return allowed.length ? allowed : ["Expense", "Income"];
+  }, [bootstrap?.types]);
+  const statuses = useMemo(() => {
+    const allowed = (bootstrap?.statuses ?? []).filter(
+      (s) => s === "Completed" || s === "Pending",
+    );
+    return allowed.length ? allowed : ["Completed", "Pending"];
+  }, [bootstrap?.statuses]);
 
   const [amount, setAmount] = useState(
     editingTx ? String(editingTx.amount) : "",
@@ -161,7 +156,7 @@ export function ExpenseFormView({
   const [storePlatform, setStorePlatform] = useState(
     editingTx?.storePlatform || "",
   );
-  const [status, setStatus] = useState(editingTx?.status || "Paid");
+  const [status, setStatus] = useState(editingTx?.status || "Completed");
   const [date, setDate] = useState(editingTx?.dateIso || today);
   const [time, setTime] = useState(editingTx?.timeIso || "");
   const [deadline, setDeadline] = useState(editingTx?.deadlineIso || "");
@@ -176,7 +171,7 @@ export function ExpenseFormView({
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
-  const showDeadline = type === "Expense" && status === "Unpaid";
+  const showDeadline = type === "Expense" && status === "Pending";
   const moreFilledCount =
     (storePlatform.trim() ? 1 : 0) +
     (time.trim() ? 1 : 0) +
@@ -199,7 +194,7 @@ export function ExpenseFormView({
       account.trim() !== (editingTx.account || "").trim() ||
       category.trim() !== (editingTx.category || "").trim() ||
       storePlatform.trim() !== (editingTx.storePlatform || "").trim() ||
-      status !== (editingTx.status || "Paid") ||
+      status !== (editingTx.status || "Completed") ||
       date !== (editingTx.dateIso || today) ||
       time !== (editingTx.timeIso || "") ||
       deadline !== (editingTx.deadlineIso || "") ||
@@ -292,7 +287,7 @@ export function ExpenseFormView({
     setAccount("");
     setCategory("");
     setStorePlatform("");
-    setStatus("Paid");
+    setStatus("Completed");
     setDate(today);
     setTime("");
     setDeadline("");
@@ -348,7 +343,7 @@ export function ExpenseFormView({
     status,
     amount: Number(amount) || 0,
     notes: notes.trim(),
-    deadline: type === "Expense" && status === "Unpaid" ? deadline : "",
+    deadline: type === "Expense" && status === "Pending" ? deadline : "",
     isRecurring: !isEditing && isRecurring,
     recurringUntil: !isEditing && isRecurring ? recurringUntil : "",
   });
@@ -421,7 +416,7 @@ export function ExpenseFormView({
                 <DialogTitle>Options</DialogTitle>
               </DialogHeader>
               <div className="flex flex-col gap-2">
-                {editingTx.status === "Unpaid" && onMarkPaid && (
+                {editingTx.status === "Pending" && onMarkPaid && (
                   <>
                     <Button
                       type="button"
@@ -434,7 +429,7 @@ export function ExpenseFormView({
                       }}
                     >
                       <CheckCircle2 className="size-4" />
-                      Mark as Paid
+                      Mark as Completed
                     </Button>
                     <Separator />
                   </>
@@ -694,43 +689,46 @@ export function ExpenseFormView({
             />
           </Field>
 
-          <div className="grid grid-cols-2 gap-2.5">
-            <Field>
-              <FieldLabel>Source</FieldLabel>
-              {!isEditing && bootstrapLoading ? (
-                <Skeleton className="h-10 w-full rounded-md" />
-              ) : (
-                <StringAutocomplete
-                  options={bootstrap?.accounts ?? []}
-                  value={account}
-                  onValueChange={setAccount}
-                  placeholder="Maya, MariBank..."
-                  required
-                />
-              )}
-            </Field>
+          <Field>
+            <FieldLabel>Source</FieldLabel>
+            {!isEditing && bootstrapLoading ? (
+              <Skeleton className="h-10 w-full rounded-md" />
+            ) : (
+              <StringAutocomplete
+                options={bootstrap?.accounts ?? []}
+                value={account}
+                onValueChange={setAccount}
+                placeholder="Maya, MariBank..."
+                required
+              />
+            )}
+          </Field>
 
-            <div className="flex flex-col gap-1.5">
-              <Label>Status</Label>
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger>
-                  <div className="flex items-center gap-2">
-                    <TypeStatusIcon value={status} />
-                    <SelectValue />
-                  </div>
-                </SelectTrigger>
-                <SelectContent>
-                  {statuses.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Status</Label>
+            <ToggleGroup<string>
+              value={[status]}
+              onValueChange={(next) => {
+                const picked = next[0];
+                if (picked) setStatus(picked);
+              }}
+              aria-label="Status"
+              className="flex w-full"
+            >
+              {statuses.map((s) => (
+                <ToggleGroupItem
+                  key={s}
+                  value={s}
+                  variant={s === "Pending" ? "primary" : "default"}
+                  className="flex-1"
+                >
+                  {s}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
           </div>
 
-          {isEditing && editingTx?.status === "Unpaid" && onMarkPaid && (
+          {isEditing && editingTx?.status === "Pending" && onMarkPaid && (
             <Button
               type="button"
               variant="success"
@@ -739,7 +737,7 @@ export function ExpenseFormView({
               onClick={() => onMarkPaid(editingTx.row)}
             >
               <CheckCircle2 className="size-4" />
-              Mark as Paid
+              Mark as Completed
             </Button>
           )}
 

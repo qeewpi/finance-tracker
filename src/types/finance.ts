@@ -10,8 +10,8 @@ export interface Transaction {
   category: string;
   storePlatform: string;
   seller: string;
-  type: "Expense" | "Income" | "Savings" | "Starting Cash" | string;
-  status: "Paid" | "Unpaid" | "Expected" | "On Hand" | string;
+  type: "Expense" | "Income" | string;
+  status: "Completed" | "Pending" | string;
   amount: number;
   cashBalance: number;
   notes: string;

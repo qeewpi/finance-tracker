@@ -1,13 +1,10 @@
 import {
   ArrowDownLeft,
   ArrowUpRight,
-  Banknote,
   CheckCircle2,
   Clock,
   CreditCard,
   Landmark,
-  Wallet,
-  XCircle,
   Circle,
 } from "lucide-react";
 
@@ -21,16 +18,10 @@ export function TypeStatusIcon({ value, className = "size-4" }: { value: string;
       return <Landmark className={className} />;
     case "Spendable":
       return <CreditCard className={className} />;
-    case "Starting Cash":
-      return <Banknote className={className} />;
-    case "Paid":
+    case "Completed":
       return <CheckCircle2 className={className} />;
-    case "Unpaid":
-      return <XCircle className={className} />;
-    case "Expected":
+    case "Pending":
       return <Clock className={className} />;
-    case "On Hand":
-      return <Wallet className={className} />;
     default:
       return <Circle className={className} />;
   }

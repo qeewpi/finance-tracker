@@ -182,11 +182,7 @@ export function HomeView({
   const filteredTransactions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return transactions.filter((tx) => {
-      if (
-        activeStatusFilter === "Pending" &&
-        tx.status !== "Unpaid" &&
-        tx.status !== "Expected"
-      )
+      if (activeStatusFilter === "Pending" && tx.status !== "Pending")
         return false;
       if (activeTypeFilters.length > 0 && !activeTypeFilters.includes(tx.type)) return false;
       if (hideFutureDates && todayIso && tx.dateIso > todayIso) return false;
@@ -421,11 +417,11 @@ export function HomeView({
             <Card
               role="button"
               tabIndex={0}
-              onClick={() => navigateToTransactions("All", ["Savings"])}
+              onClick={() => onSubViewChange("all-sources")}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
-                  navigateToTransactions("All", ["Savings"]);
+                  onSubViewChange("all-sources");
                 }
               }}
               className="cursor-pointer items-center gap-0.5 px-2.5 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"

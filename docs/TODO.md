@@ -23,6 +23,7 @@
   - Add a **Sources** section on Home (expandable to its own page) showing cards for each source; clicking a card lets you set its balance and type (**Spendable** / **On Hand** vs **Savings**).
   - Rename **Account** to **Source** in the expense form, and deduct expenses from the selected source's balance automatically.
   - Review and standardize **"On Hand"** terminology across the app (consider **Spendable** or **Available** for money you can spend).
+- [ ] **Transfer between sources:** Add a lightweight "Transfer" action inside **Sources** to move money between two sources (e.g., MariBank → Maya) without cluttering the New Entry transaction types.
 
 ## Archived
 

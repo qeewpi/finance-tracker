@@ -8,11 +8,11 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 118;
+const HTML_CACHE_VERSION = 119;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v8";
-const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v3";
+const CACHE_KEY_HOME = "home_data_v9";
+const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v4";
 const PROP_HIDE_AMOUNTS = "HIDE_AMOUNTS";
 const PROP_DARK_MODE = "DARK_MODE";
 const MONTH_NAMES = [
@@ -38,6 +38,13 @@ function normalizeCategory_(value) {
   if (["salary", "13th month pay"].includes(key)) return "Salary / Income";
   if (key === "money transfer") return "Personal Transfer";
   return category;
+}
+
+function normalizeStatus_(value) {
+  const s = String(value || "").trim();
+  if (!s || s === "Paid" || s === "On Hand" || s === "Completed") return "Completed";
+  if (s === "Unpaid" || s === "Expected" || s === "Pending") return "Pending";
+  return s;
 }
 
 function getWorkbook_() {
@@ -349,7 +356,7 @@ function parseTransactionsFromRows_(rows, startRow, fmt) {
       storePlatform: storePlatform,
       seller: storePlatform,
       type: String(row[5] || "").trim() || "Expense",
-      status: String(row[6] || "").trim() || "Paid",
+      status: normalizeStatus_(row[6]),
       amount: amount,
       cashBalance: Number(row[8]) || 0,
       notes: String(row[10] || "").trim(),
@@ -420,7 +427,7 @@ function getHomeDashboardData(forceRefresh) {
     .filter(
       (tx) =>
         tx.type === "Expense" &&
-        tx.status === "Unpaid" &&
+        tx.status === "Pending" &&
         (!tx.deadlineIso || tx.deadlineIso.slice(0, 7) === currentMonthPrefix),
     )
     .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
@@ -602,10 +609,10 @@ function parseExpenseImage(base64Data, mimeType, context) {
   const storePlatforms = (context && Array.isArray(context.storePlatforms)) ? context.storePlatforms : [];
   const allowedTypes = (context && Array.isArray(context.types) && context.types.length)
     ? context.types
-    : ["Expense", "Income", "Savings", "Starting Cash"];
+    : ["Expense", "Income"];
   const allowedStatuses = (context && Array.isArray(context.statuses) && context.statuses.length)
     ? context.statuses
-    : ["Paid", "Unpaid", "Expected", "On Hand"];
+    : ["Completed", "Pending"];
   const today = (context && context.today)
     ? context.today
     : Utilities.formatDate(new Date(), getTimeZone_(), "yyyy-MM-dd");
@@ -625,11 +632,11 @@ function parseExpenseImage(base64Data, mimeType, context) {
     '- "time": transaction time in 24-hour HH:mm format, or "" if not visible.',
     '- "deadline": payment due date / deadline in YYYY-MM-DD ONLY if this is an unpaid bill, invoice, loan/BNPL (SPayLater/SLoan), or credit card statement with a due date; otherwise "".',
     '- "description": concise, human-readable English title (e.g. merchant/store name, item summary, bill name, "Transfer to <Name>", "Salary / Payout"). If the screenshot is in Chinese or another language, translate/summarize concisely into English.',
-    '- "account": source bank/wallet/account used to pay (or destination account for Income/Savings). Prefer matching one of: ' + JSON.stringify(accounts) + '. Leave "" if unclear.',
-    '- "type": pick one from ' + JSON.stringify(allowedTypes) + '. Use "Income" for received money, salary, payroll, refunds, cashback, or interest; "Savings" for deposits/transfers into savings; "Starting Cash" only for pure balance snapshots; default "Expense".',
+    '- "account": source bank/wallet/account used to pay (or destination account for Income). Prefer matching one of: ' + JSON.stringify(accounts) + '. Leave "" if unclear.',
+    '- "type": pick one from ' + JSON.stringify(allowedTypes) + '. Use "Income" for received money, salary, payroll, refunds, cashback, or interest; default "Expense".',
     '- "category": best match for the chosen type from ' + categoryGuidance + ', or "" if unsure.',
     '- "storePlatform": merchant, store, app, or destination bank/e-wallet. Prefer matching one of: ' + JSON.stringify(storePlatforms) + ' when applicable, otherwise use the clean visible name or "".',
-    '- "status": pick one from ' + JSON.stringify(allowedStatuses) + '. Use "Unpaid" for credit card transactions, "Posting in Progress", "Pending", "Processing", or unpaid bills/orders/checkouts with a balance due; use "Expected" for upcoming/scheduled income; use "On Hand" only for cash balance snapshots; otherwise default "Paid".',
+    '- "status": pick one from ' + JSON.stringify(allowedStatuses) + '. Use "Pending" for credit card transactions, "Posting in Progress", "Pending", "Processing", unpaid bills/orders/checkouts with a balance due, or upcoming/scheduled income; otherwise default "Completed".',
     '- "notes": compact useful details separated by " | " (reference/order number, transfer method like InstaPay/PESONet, recipient/account number, transfer fee, original foreign currency amount, or key purchased items translated to English).',
   ].join("\n");
 
@@ -702,7 +709,7 @@ function parseExpenseImage(base64Data, mimeType, context) {
 
   const parsed = extractJsonObject_(rawText);
   const type = matchAllowedOption_(parsed.type, allowedTypes, false) || "Expense";
-  const status = matchAllowedOption_(parsed.status, allowedStatuses, false) || "Paid";
+  const status = matchAllowedOption_(parsed.status, allowedStatuses, false) || "Completed";
   const allowedCategoriesForType = (categoriesByType && Array.isArray(categoriesByType[type]))
     ? categoriesByType[type]
     : rawCategories;
@@ -736,7 +743,7 @@ function markTransactionPaid(rowNumber) {
     const row = Number(rowNumber);
     if (row < FIRST_DATA_ROW) throw new Error("Invalid row");
 
-    sheet.getRange(row, 7).setValue("Paid");
+    sheet.getRange(row, 7).setValue("Completed");
     sheet.getRange(row, 12).setValue(new Date());
     sheet.getRange(row, 13).clearContent();
     invalidateDataCaches_();
@@ -840,7 +847,7 @@ function getAppBootstrapData(forceRefresh) {
     const acct = String(r[2] || "").trim();
     const cat = normalizeCategory_(r[3]);
     const store = String(r[4] || "").trim();
-    const status = String(r[6] || "").trim() || "Paid";
+    const status = normalizeStatus_(r[6]);
     const amount = Math.abs(Number(r[7]) || 0);
     const notes = String(r[10] || "").trim();
 
@@ -875,8 +882,8 @@ function getAppBootstrapData(forceRefresh) {
     if (recentExpenses.length >= 80) break;
   }
 
-  let types = ["Expense", "Income", "Savings", "Starting Cash"];
-  let statuses = ["Paid", "Unpaid", "Expected", "On Hand"];
+  let types = ["Expense", "Income"];
+  let statuses = ["Completed", "Pending"];
 
   const validations = expenseSheet.getRange("F9:G9").getDataValidations()[0];
   const typeRule = validations[0];
@@ -965,7 +972,7 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
   const category = normalizeCategory_(payload.category);
   const storePlatform = String(payload.storePlatform ?? payload.seller ?? "").trim();
   const entryType = String(payload.type || "Expense").trim();
-  const entryStatus = String(payload.status || "Paid").trim();
+  const entryStatus = normalizeStatus_(payload.status);
   const notes = String(payload.notes || "").trim();
   const rawAmount = Math.abs(Number(payload.amount) || 0);
   const qty = Math.max(1, Number(payload.quantity) || 1);
@@ -978,11 +985,11 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
     amountCellVal = rawAmount;
   }
 
-  const runningCashFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Savings", $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
-  const runningTotalFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "<>Expense") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
+  const runningCashFormula = `=IF(A${targetRow}="", "", SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Income") - SUMIFS($H$9:H${targetRow}, $F$9:F${targetRow}, "Expense"))`;
+  const runningTotalFormula = `=IF(A${targetRow}="", "", I${targetRow} + $C$5)`;
 
   let deadlineVal = "";
-  if (entryType === "Expense" && entryStatus === "Unpaid" && payload.deadline) {
+  if (entryType === "Expense" && entryStatus === "Pending" && payload.deadline) {
     const dParts = String(payload.deadline).trim().split("-");
     if (dParts.length === 3) {
       const parsedDeadline = new Date(
@@ -1021,15 +1028,15 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
 }
 
 function syncSummaryFormulas_(sheet, lastRow) {
-  if (lastRow <= 117) return;
+  if (lastRow < FIRST_DATA_ROW) return;
   sheet.getRange("C5").setFormula(
-    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Savings", G9:G${lastRow}, "On Hand") + SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Savings", G9:G${lastRow}, "Paid")`,
+    `=SUMIF(Sources!D5:D, "Savings", Sources!C5:C)`,
   );
   sheet.getRange("H5").setFormula(
-    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Income", G9:G${lastRow}, "Expected")`,
+    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Income", G9:G${lastRow}, "Pending")`,
   );
   sheet.getRange("J5").setFormula(
-    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Expense", G9:G${lastRow}, "Unpaid")`,
+    `=SUMIFS(H9:H${lastRow}, F9:F${lastRow}, "Expense", G9:G${lastRow}, "Pending")`,
   );
 }
 
@@ -1106,7 +1113,7 @@ function updateExpenseEntry(payload) {
     const previousRow = sheet.getRange(row, 1, 1, 13).getValues()[0];
     const previousStatus = String(previousRow[6] || "");
     const previousActivityAt = previousRow[11];
-    const nextStatus = String(payload.status || "Paid");
+    const nextStatus = normalizeStatus_(payload.status);
     const activityAt = previousStatus !== nextStatus ? new Date() : previousActivityAt;
     const built = buildEntryRowValues_(row, payload, activityAt);
     sheet.getRange(row, 1, 1, 13).setValues([built.rowValues]);
@@ -1156,8 +1163,8 @@ function deleteExpenseEntry(rowNumber) {
         const formulas = [];
         for (let r = row; r <= newLast; r++) {
           formulas.push([
-            `=IF(A${r}="", "", SUMIFS($H$9:H${r}, $F$9:F${r}, "<>Savings", $F$9:F${r}, "<>Expense") - SUMIFS($H$9:H${r}, $F$9:F${r}, "Expense"))`,
-            `=IF(A${r}="", "", SUMIFS($H$9:H${r}, $F$9:F${r}, "<>Expense") - SUMIFS($H$9:H${r}, $F$9:F${r}, "Expense"))`,
+            `=IF(A${r}="", "", SUMIFS($H$9:H${r}, $F$9:F${r}, "Income") - SUMIFS($H$9:H${r}, $F$9:F${r}, "Expense"))`,
+            `=IF(A${r}="", "", I${r} + $C$5)`,
           ]);
         }
         sheet.getRange(row, 9, count, 2).setFormulas(formulas);
@@ -1236,10 +1243,10 @@ function parseSheetTimestamp_(value) {
 }
 
 function transactionBalanceDelta_(tx) {
-  const status = String(tx.status || "").trim();
-  if (status !== "Paid" && status !== "On Hand") return 0;
+  const status = normalizeStatus_(tx.status);
+  if (status !== "Completed") return 0;
   const type = String(tx.type || "Expense").trim();
-  if (type === "Starting Cash" || /^current balance\s*[—-]/i.test(tx.description || "")) return 0;
+  if (type !== "Expense" && type !== "Income") return 0;
   const amount = Math.abs(Number(tx.amount) || 0);
   return type === "Expense" ? -amount : amount;
 }
@@ -1340,7 +1347,7 @@ function upsertSource(payload) {
         category: entryType === "Income" ? (reason === "Interest" ? "Salary / Income" : "Other Income") : "Adjustment",
         storePlatform: name,
         type: entryType,
-        status: "Paid",
+        status: "Completed",
         amount: logAmount,
         notes: "Logged while reconciling " + name + " balance",
       },
@@ -1541,7 +1548,7 @@ function processDueRecurringExpenses_() {
           category: String(r[3] || "").trim(),
           storePlatform: String(r[4] || "").trim(),
           type: String(r[5] || "Expense"),
-          status: "Unpaid",
+          status: "Pending",
           amount: Number(r[6]) || 0,
           quantity: Number(r[7]) || 1,
           notes: String(r[8] || "").trim(),

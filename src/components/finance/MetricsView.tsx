@@ -694,11 +694,7 @@ function SpendingChartCard({
 
   const filteredBucketEntries = useMemo(() => {
     return selectedBucketAllEntries.filter((tx) => {
-      if (
-        statusFilter === "Pending" &&
-        tx.status !== "Unpaid" &&
-        tx.status !== "Expected"
-      ) {
+      if (statusFilter === "Pending" && tx.status !== "Pending") {
         return false;
       }
       if (typeFilters.length > 0 && !typeFilters.includes(tx.type)) {

@@ -306,7 +306,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     setSaving(true);
     try {
       await runGas("markTransactionPaid", row);
-      showToast("Marked as Paid");
+      showToast("Marked as Completed");
       await loadHome(true);
       const curr = routeRef.current;
       navigateTo(
@@ -323,7 +323,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       );
     } catch (err) {
       showToast(
-        err instanceof Error ? err.message : "Failed to mark as paid",
+        err instanceof Error ? err.message : "Failed to mark as completed",
         true,
       );
     } finally {

@@ -13,7 +13,6 @@ interface TransactionFilterStripProps {
 const TYPE_OPTIONS = [
   { value: "Expense", label: "Expenses", variant: "expense" },
   { value: "Income", label: "Income", variant: "income" },
-  { value: "Savings", label: "Savings", variant: "savings" },
 ] as const;
 
 export function TransactionFilterStrip({

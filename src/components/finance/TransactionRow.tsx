@@ -17,8 +17,9 @@ export function TransactionRow({
   showStatus = true,
   showCategory = true,
 }: TransactionRowProps) {
-  const isInflow = tx.type === "Income" || tx.type === "Starting Cash";
-  const isUnpaid = tx.status === "Unpaid";
+  const isInflow = tx.type === "Income";
+  const isPending = tx.status === "Pending";
+  const isPendingExpense = isPending && !isInflow;
   const initial = (tx.description || "?").charAt(0).toUpperCase();
 
   return (
@@ -31,7 +32,7 @@ export function TransactionRow({
         className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
           isInflow
             ? "bg-[var(--success-tint)] text-[var(--success)]"
-            : isUnpaid
+            : isPendingExpense
               ? "bg-[var(--brand-red-tint)] text-[var(--brand-red)]"
               : "bg-secondary text-foreground"
         }`}
@@ -61,15 +62,14 @@ export function TransactionRow({
               {tx.dateLabel} · {tx.account}
             </span>
             {showStatus &&
-              (isUnpaid ? (
-                <Badge variant="primary" className="h-4 shrink-0 py-0 text-[10px] leading-none">
-                  Unpaid
+              isPending && (
+                <Badge
+                  variant={isPendingExpense ? "primary" : "outline"}
+                  className="h-4 shrink-0 py-0 text-[10px] leading-none"
+                >
+                  Pending
                 </Badge>
-              ) : tx.status !== "Paid" ? (
-                <Badge variant="outline" className="h-4 shrink-0 py-0 text-[10px] leading-none">
-                  {tx.status}
-                </Badge>
-              ) : null)}
+              )}
           </div>
           {showCategory && tx.category && (
             <div className="max-w-[40%] shrink-0 truncate text-right text-xs font-medium text-muted-foreground">
