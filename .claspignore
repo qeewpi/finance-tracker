@@ -8,3 +8,6 @@ vite.config.ts
 components.json
 README.md
 TODO.md
+.agents/**
+AGENTS.md
+docs/**
