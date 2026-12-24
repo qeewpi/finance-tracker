@@ -1502,7 +1502,7 @@ export function MetricsViewContent({
                   open={categoriesExpanded}
                   onOpenChange={setCategoriesExpanded}
                 >
-                  <CollapsiblePanel className="-mx-1.5 px-1.5">
+                  <CollapsiblePanel>
                     {extraGridRows.map((pair, rowIdx) => {
                       const isLast = rowIdx === extraGridRows.length - 1;
                       return (
