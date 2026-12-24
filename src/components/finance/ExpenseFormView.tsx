@@ -856,7 +856,7 @@ export function ExpenseFormView({
                 </div>
 
                 {!isEditing && (
-                  <div className="flex flex-col gap-3 rounded-lg border border-border bg-secondary p-3.5">
+                  <div className="flex flex-col gap-3">
                     <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
                       <Checkbox
                         checked={isRecurring}
@@ -872,7 +872,6 @@ export function ExpenseFormView({
                           type="date"
                           value={recurringUntil}
                           onChange={(e) => setRecurringUntil(e.target.value)}
-                          className="bg-card"
                         />
                       </Field>
                     )}
