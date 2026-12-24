@@ -4,7 +4,6 @@ import {
   ArrowDownLeft,
   ArrowLeft,
   ChevronLeft,
-  ChevronRight,
   Eye,
   EyeOff,
   Landmark,
@@ -17,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardHeaderLink, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
@@ -512,22 +511,13 @@ export function HomeView({
         <Card className="gap-2">
           <CardHeader>
             <CardTitle>Sources</CardTitle>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-semibold text-muted-foreground">
-                {sources.length}{" "}
-                {sources.length === 1 ? "account" : "accounts"}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="-my-1.5 -mr-2"
-                aria-label="View all sources"
-                onClick={() => onSubViewChange("all-sources")}
-              >
-                <ChevronRight className="size-4" />
-              </Button>
-            </div>
+            <CardHeaderLink
+              aria-label="View all sources"
+              onClick={() => onSubViewChange("all-sources")}
+            >
+              {sources.length}{" "}
+              {sources.length === 1 ? "account" : "accounts"}
+            </CardHeaderLink>
           </CardHeader>
 
           {sources.length === 0 ? (
@@ -691,24 +681,20 @@ export function HomeView({
                 ? "Transactions"
                 : "Recent transactions"}
             </CardTitle>
-            <div className="flex items-center gap-2">
+            {subView === "home" ? (
+              <CardHeaderLink
+                aria-label="View all transactions"
+                onClick={() => navigateToTransactions("All", [])}
+              >
+                {filteredTransactions.length}{" "}
+                {filteredTransactions.length === 1 ? "entry" : "entries"}
+              </CardHeaderLink>
+            ) : (
               <span className="text-xs font-semibold text-muted-foreground">
                 {filteredTransactions.length}{" "}
                 {filteredTransactions.length === 1 ? "entry" : "entries"}
               </span>
-              {subView === "home" && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="-my-1.5 -mr-2"
-                  aria-label="View all transactions"
-                  onClick={() => navigateToTransactions("All", [])}
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
-              )}
-            </div>
+            )}
           </CardHeader>
 
           {/* Filter Strip */}

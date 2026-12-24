@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Settings, X } from "lucide-react";
+import { ChevronDown, Settings, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardHeaderLink, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -349,21 +349,12 @@ export function HomeMetricsCard({
     <Card className="gap-3">
       <CardHeader>
         <CardTitle>Metrics</CardTitle>
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-muted-foreground">
-            {summary.monthLabel}
-          </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="-my-1.5 -mr-2"
-            aria-label="View metrics"
-            onClick={onOpenMetrics}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-        </div>
+        <CardHeaderLink
+          aria-label="View metrics"
+          onClick={onOpenMetrics}
+        >
+          {summary.monthLabel}
+        </CardHeaderLink>
       </CardHeader>
 
       <div className="flex flex-col gap-3">

@@ -23,7 +23,7 @@ Current UI rules for `finance-tracker` (React + Tailwind + Base UI `@base-ui/rea
 ## Shared Primitives
 
 Always reuse:
-- Base UI wrappers in `src/components/ui/`: `Button`, `Card`, `CardTitle`, `Input`, `Textarea`, `Label`, `Field`, `Badge`, `Switch`, `Checkbox`, `Select`, `Autocomplete`, `Dialog`, `Collapsible`, `ToggleGroup`, `Separator`, `Toast`, `Skeleton`
+- Base UI wrappers in `src/components/ui/`: `Button`, `Card`, `CardHeader`, `CardHeaderLink`, `CardTitle`, `Input`, `Textarea`, `Label`, `Field`, `Badge`, `Switch`, `Checkbox`, `Select`, `Autocomplete`, `Dialog`, `Collapsible`, `ToggleGroup`, `Separator`, `Toast`, `Skeleton`
 - Domain helpers in `src/components/finance/`
 
 If a repeated UI pattern has no shared component yet, add it to `src/components/ui/` or `src/components/finance/` and reuse it wherever needed.
@@ -40,6 +40,9 @@ If a repeated UI pattern has no shared component yet, add it to `src/components/
 - **Rule of two for semantic UI**: The second time a visual role appears (e.g., primary metric amount, section label, empty state), extract it into `src/components/finance/` or `src/components/ui/`.
 - **Reuse & extend composite components**: Never hand-roll a second copy of a composite section (e.g., transaction lists, filter strips, pagination). Always extract a single shared component and **extend it via props/slots** (such as custom header accents, close buttons, or optional switches) so every view shares the exact same filters, empty states, and pagination automatically.
 - **Consistent card headers**: Keep `<CardTitle>` flush left across every card (no ad-hoc decorative accent bars beside titles) so heading alignment and sizing stay uniform across views.
+- **Icon buttons vs. inline card header drill-down links**:
+  - Use `<Button variant="ghost" | "outline" size="icon">` (`40×40` hoverable button) **only** for standalone icon-only actions that are not paired inline as a phrase suffix—for example, Back (`ArrowLeft`), Search (`Search`), More (`MoreHorizontal`), Settings (`Settings`), Dismiss/Clear (`X`), Delete (`Trash2`), and standalone Pagination arrows (`ChevronLeft`/`ChevronRight`).
+  - Use `<CardHeaderLink>` for card header drill-downs paired with right-aligned contextual metadata (`3 accounts >`, `December >`, `109 entries >`), where the label and `ChevronRight` read as a single phrase. **Never** keep the label in a static `<span>` outside a `<Button size="icon">`—doing so adds excessive dead space (`12px` button padding + `gap-2`), highlights a detached square box around a small chevron, and misaligns the label relative to static card header counts (such as `6 entries`). `<CardHeaderLink>` keeps label and chevron unified (`gap-1`), aligns flush-right with static counts, preserves a comfortable invisible hit target (`-my-2 py-2 -mr-1.5 px-1.5`), and uses a subtle unified hover state (`hover:text-foreground` + chevron nudge) instead of a square button box.
 - **Name by purpose, not appearance**: Prefer `<MetricAmount>` over `<BigBoldText>` so design changes propagate cleanly everywhere that role is used.
 - **Restrict overrides**: Components own their size, weight, and spacing; feature views only pass layout positioning (`mt-0.5`, `block`) or semantic color when needed.
 - **Automate over reminding**: Put hard rules in `scripts/check-ui.mjs`, keep the conformance gate high-signal, and run `audit-ui` periodically to catch new drift and promote it into shared components.
