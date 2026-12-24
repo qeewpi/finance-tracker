@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Pencil, Plus, Settings, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, Settings, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -17,6 +17,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BreakdownStatItem } from "@/components/finance/BreakdownStatItem";
+import {
+  CategoryManagerDialog,
+  type ManagedCategoryItem,
+} from "@/components/finance/CategoryManagerDialog";
 import { MetricAmount } from "@/components/finance/MetricAmount";
 import {
   TransactionFilterStrip,
@@ -28,7 +32,7 @@ import {
 } from "@/components/finance/TransactionPagination";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
-import type { SourceItem, Transaction } from "@/types/finance";
+import type { CategoryStylesMap, SourceItem, Transaction } from "@/types/finance";
 
 const METRIC_VARS = [
   "var(--metric-1)",
@@ -490,6 +494,7 @@ function formatShortMonthDay(date: Date): string {
 
 function SpendingChartCard({
   transactions,
+  categoryStyles,
   todayIso,
   monthKey,
   hideAmounts,
@@ -500,6 +505,7 @@ function SpendingChartCard({
   onSelectTransaction,
 }: {
   transactions: Transaction[];
+  categoryStyles?: CategoryStylesMap;
   todayIso: string;
   monthKey: string;
   hideAmounts: boolean;
@@ -901,6 +907,7 @@ function SpendingChartCard({
                 <TransactionRow
                   key={`spending-tx-${tx.row}`}
                   tx={tx}
+                  categoryStyles={categoryStyles}
                   onSelect={onSelectTransaction}
                   hideAmounts={hideAmounts}
                   showStatus={false}
@@ -1185,6 +1192,7 @@ export function MetricsViewContent({
   summary,
   transactions,
   sources,
+  categoryStyles,
   todayIso,
   hideAmounts,
   selectedCatId,
@@ -1196,12 +1204,13 @@ export function MetricsViewContent({
   onSelectMonth,
   onSelectTransaction,
   onAddCategory,
-  onRenameCategory,
+  onUpdateCategory,
   onDeleteCategory,
 }: {
   summary: MetricsSummary;
   transactions: Transaction[];
   sources: SourceItem[];
+  categoryStyles?: CategoryStylesMap;
   todayIso: string;
   hideAmounts: boolean;
   selectedCatId: string | null;
@@ -1212,18 +1221,39 @@ export function MetricsViewContent({
   onSelectedBucketIdChange: (id: string | null) => void;
   onSelectMonth: (monthKey: string) => void;
   onSelectTransaction: (tx: Transaction) => void;
-  onAddCategory?: (name: string) => void | Promise<void>;
-  onRenameCategory?: (oldName: string, newName: string) => void | Promise<void>;
+  onAddCategory?: (name: string, icon: string, color: string) => void | Promise<void>;
+  onUpdateCategory?: (
+    oldName: string,
+    newName: string,
+    icon: string,
+    color: string,
+  ) => void | Promise<void>;
   onDeleteCategory?: (name: string) => void | Promise<void>;
 }) {
   const [isManageOpen, setIsManageOpen] = useState(false);
-  const [newCategoryName, setNewCategoryName] = useState("");
-  const [editingCatId, setEditingCatId] = useState<string | null>(null);
-  const [editingCatName, setEditingCatName] = useState("");
-  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(null);
 
   const [catPage, setCatPage] = useState(1);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
+
+  const managedCategories = useMemo<ManagedCategoryItem[]>(() => {
+    const byKey = new Map<string, ManagedCategoryItem>();
+    for (const cat of summary.categories) {
+      byKey.set(cat.name.toLowerCase(), {
+        id: cat.id,
+        name: cat.name,
+        count: cat.count,
+      });
+    }
+    for (const tx of transactions) {
+      const name = tx.category?.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!byKey.has(key)) {
+        byKey.set(key, { id: key, name, count: 0 });
+      }
+    }
+    return Array.from(byKey.values());
+  }, [summary.categories, transactions]);
 
   const selectedCat = useMemo(
     () =>
@@ -1401,11 +1431,7 @@ export function MetricsViewContent({
             size="icon"
             className="-my-1.5 -mr-2"
             aria-label="Manage categories"
-            onClick={() => {
-              setEditingCatId(null);
-              setConfirmDeleteCatId(null);
-              setIsManageOpen(true);
-            }}
+            onClick={() => setIsManageOpen(true)}
           >
             <Settings className="size-4" />
           </Button>
@@ -1590,6 +1616,7 @@ export function MetricsViewContent({
               <TransactionRow
                 key={`metric-tx-${tx.row}`}
                 tx={tx}
+                categoryStyles={categoryStyles}
                 onSelect={onSelectTransaction}
                 hideAmounts={hideAmounts}
                 showStatus={false}
@@ -1611,6 +1638,7 @@ export function MetricsViewContent({
       {!selectedCat && summary.categories.length > 0 && (
         <SpendingChartCard
           transactions={transactions}
+          categoryStyles={categoryStyles}
           todayIso={todayIso}
           monthKey={summary.monthKey}
           hideAmounts={hideAmounts}
@@ -1622,193 +1650,21 @@ export function MetricsViewContent({
         />
       )}
 
-      {/* Manage Categories Dialog */}
-      <Dialog open={isManageOpen} onOpenChange={setIsManageOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>Manage categories</DialogTitle>
-            <DialogDescription>
-              Add, rename, or remove categories used in expenses.
-            </DialogDescription>
-          </DialogHeader>
-
-          <form
-            className="flex items-stretch gap-2"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const trimmed = newCategoryName.trim();
-              if (!trimmed) return;
-              await onAddCategory?.(trimmed);
-              setNewCategoryName("");
-            }}
-          >
-            <Input
-              value={newCategoryName}
-              onChange={(e) => setNewCategoryName(e.target.value)}
-              placeholder="New category name"
-              className="min-w-0 flex-1"
-            />
-            <Button type="submit" size="default">
-              <Plus className="size-4" />
-              Add
-            </Button>
-          </form>
-
-          <div className="max-h-72 divide-y divide-border overflow-y-auto pr-1">
-            {summary.categories.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
-                No categories yet.
-              </p>
-            ) : (
-              summary.categories.map((cat) => {
-                const isEditing = editingCatId === cat.id;
-                const isConfirmingDelete = confirmDeleteCatId === cat.id;
-                return (
-                  <div
-                    key={cat.id}
-                    className="flex items-center justify-between gap-2 py-2.5"
-                  >
-                    {isEditing ? (
-                      <>
-                        <Input
-                          autoFocus
-                          value={editingCatName}
-                          onChange={(e) => setEditingCatName(e.target.value)}
-                          onKeyDown={async (e) => {
-                            if (e.key === "Escape") {
-                              e.preventDefault();
-                              setEditingCatId(null);
-                            } else if (e.key === "Enter") {
-                              e.preventDefault();
-                              const nextName = editingCatName.trim();
-                              if (nextName && nextName !== cat.name) {
-                                await onRenameCategory?.(cat.name, nextName);
-                              }
-                              setEditingCatId(null);
-                            }
-                          }}
-                          className="min-w-0 flex-1 focus-visible:ring-inset"
-                          aria-label={`Rename ${cat.name}`}
-                        />
-                        <div className="flex shrink-0 items-center gap-1">
-                          <Button
-                            type="button"
-                            size="icon"
-                            aria-label="Save category name"
-                            onClick={async () => {
-                              const nextName = editingCatName.trim();
-                              if (nextName && nextName !== cat.name) {
-                                await onRenameCategory?.(cat.name, nextName);
-                              }
-                              setEditingCatId(null);
-                            }}
-                          >
-                            <Check className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="icon"
-                            aria-label="Cancel rename"
-                            onClick={() => setEditingCatId(null)}
-                          >
-                            <X className="size-4" />
-                          </Button>
-                        </div>
-                      </>
-                    ) : isConfirmingDelete ? (
-                      <>
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-medium text-foreground">
-                            Delete &ldquo;{cat.name}&rdquo;?
-                          </div>
-                          {cat.count > 0 && (
-                            <div className="text-xs text-muted-foreground">
-                              {cat.count} {cat.count === 1 ? "entry" : "entries"} → Uncategorized
-                            </div>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="default"
-                            onClick={() => setConfirmDeleteCatId(null)}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="destructive"
-                            size="default"
-                            onClick={async () => {
-                              await onDeleteCategory?.(cat.name);
-                              if (selectedCatId === cat.id) onSelectedCatIdChange(null);
-                              setConfirmDeleteCatId(null);
-                            }}
-                          >
-                            Delete
-                          </Button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className="min-w-0">
-                          <div className="truncate text-sm font-medium text-foreground">
-                            {cat.name}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
-                            {cat.count} {cat.count === 1 ? "entry" : "entries"}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={`Rename ${cat.name}`}
-                            onClick={() => {
-                              setConfirmDeleteCatId(null);
-                              setEditingCatId(cat.id);
-                              setEditingCatName(cat.name);
-                            }}
-                          >
-                            <Pencil className="size-4" />
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            className="text-muted-foreground hover:text-destructive"
-                            aria-label={`Delete ${cat.name}`}
-                            onClick={() => {
-                              setEditingCatId(null);
-                              setConfirmDeleteCatId(cat.id);
-                            }}
-                          >
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                );
-              })
-            )}
-          </div>
-
-          <div className="flex justify-end">
-            <Button
-              type="button"
-              variant="outline"
-              size="default"
-              onClick={() => setIsManageOpen(false)}
-            >
-              Done
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* 2-Step Manage Categories Dialog */}
+      <CategoryManagerDialog
+        open={isManageOpen}
+        onOpenChange={setIsManageOpen}
+        categories={managedCategories}
+        categoryStyles={categoryStyles}
+        onAddCategory={onAddCategory}
+        onUpdateCategory={onUpdateCategory}
+        onDeleteCategory={async (name) => {
+          await onDeleteCategory?.(name);
+          if (selectedCatId === name.toLowerCase()) {
+            onSelectedCatIdChange(null);
+          }
+        }}
+      />
     </div>
   );
 }

@@ -11,10 +11,11 @@ const CACHE_TTL_HTML = 300;
 const HTML_CACHE_VERSION = 131;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v10";
+const CACHE_KEY_HOME = "home_data_v11";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v5";
 const PROP_HIDE_AMOUNTS = "HIDE_AMOUNTS";
 const PROP_DARK_MODE = "DARK_MODE";
+const PROP_CATEGORY_STYLES = "CATEGORY_STYLES";
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -456,6 +457,7 @@ function getHomeDashboardData(forceRefresh) {
     balances: [],
     sources: sources,
     transactions: transactions,
+    categoryStyles: getCategoryStyles_(),
   };
 
   putChunkedCache_(cache, CACHE_KEY_HOME, result, CACHE_TTL_HOME);
@@ -1653,7 +1655,52 @@ function saveCustomCategories_(list) {
   return unique;
 }
 
-function addCategory(name) {
+function getCategoryStyles_() {
+  try {
+    const raw = PropertiesService.getScriptProperties().getProperty(PROP_CATEGORY_STYLES);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (e) {
+    return {};
+  }
+}
+
+function saveCategoryStyles_(map) {
+  const cleaned = {};
+  if (map && typeof map === "object") {
+    Object.keys(map).forEach((k) => {
+      const key = String(k || "").trim().toLowerCase();
+      const entry = map[k];
+      if (!key || !entry || typeof entry !== "object") return;
+      const icon = String(entry.icon || "").trim();
+      const color = String(entry.color || "").trim();
+      if (icon || color) {
+        cleaned[key] = { icon: icon, color: color };
+      }
+    });
+  }
+  PropertiesService.getScriptProperties().setProperty(
+    PROP_CATEGORY_STYLES,
+    JSON.stringify(cleaned),
+  );
+  return cleaned;
+}
+
+function setCategoryStyle(name, icon, color) {
+  const trimmed = String(name || "").trim();
+  if (!trimmed) throw new Error("Category name is required.");
+  const key = trimmed.toLowerCase();
+  const styles = getCategoryStyles_();
+  styles[key] = {
+    icon: String(icon || "").trim(),
+    color: String(color || "").trim(),
+  };
+  const saved = saveCategoryStyles_(styles);
+  invalidateDataCaches_();
+  return { ok: true, name: trimmed, categoryStyles: saved };
+}
+
+function addCategory(name, icon, color) {
   const trimmed = String(name || "").trim();
   if (!trimmed) throw new Error("Category name is required.");
   const list = getCustomCategories_();
@@ -1661,38 +1708,78 @@ function addCategory(name) {
     list.push(trimmed);
     saveCustomCategories_(list);
   }
-  return { ok: true, name: trimmed, categories: getCustomCategories_() };
+  if (icon || color) {
+    const styles = getCategoryStyles_();
+    styles[trimmed.toLowerCase()] = {
+      icon: String(icon || "").trim(),
+      color: String(color || "").trim(),
+    };
+    saveCategoryStyles_(styles);
+  }
+  invalidateDataCaches_();
+  return {
+    ok: true,
+    name: trimmed,
+    categories: getCustomCategories_(),
+    categoryStyles: getCategoryStyles_(),
+  };
 }
 
-function renameCategory(oldName, newName) {
+function renameCategory(oldName, newName, icon, color) {
   const from = String(oldName || "").trim();
   const to = String(newName || "").trim();
   if (!from || !to) throw new Error("Both old and new category names are required.");
   const fromKey = from.toLowerCase();
+  const toKey = to.toLowerCase();
 
-  const ss = getWorkbook_();
-  const sheet = ss.getSheetByName(SHEET_EXPENSES);
   let updatedCount = 0;
-  if (sheet && sheet.getLastRow() >= FIRST_DATA_ROW) {
-    const numRows = sheet.getLastRow() - FIRST_DATA_ROW + 1;
-    const range = sheet.getRange(FIRST_DATA_ROW, 4, numRows, 1);
-    const values = range.getValues();
-    let changed = false;
-    for (let i = 0; i < values.length; i++) {
-      const current = String(values[i][0] || "").trim();
-      if (current.toLowerCase() === fromKey) {
-        values[i][0] = to;
-        updatedCount++;
-        changed = true;
+  if (fromKey !== toKey) {
+    const ss = getWorkbook_();
+    const sheet = ss.getSheetByName(SHEET_EXPENSES);
+    if (sheet && sheet.getLastRow() >= FIRST_DATA_ROW) {
+      const numRows = sheet.getLastRow() - FIRST_DATA_ROW + 1;
+      const range = sheet.getRange(FIRST_DATA_ROW, 4, numRows, 1);
+      const values = range.getValues();
+      let changed = false;
+      for (let i = 0; i < values.length; i++) {
+        const current = String(values[i][0] || "").trim();
+        if (current.toLowerCase() === fromKey) {
+          values[i][0] = to;
+          updatedCount++;
+          changed = true;
+        }
       }
+      if (changed) range.setValues(values);
     }
-    if (changed) range.setValues(values);
+
+    const list = getCustomCategories_().map((c) => (c.toLowerCase() === fromKey ? to : c));
+    saveCustomCategories_(list);
   }
 
-  const list = getCustomCategories_().map((c) => (c.toLowerCase() === fromKey ? to : c));
-  saveCustomCategories_(list);
+  const styles = getCategoryStyles_();
+  const prevStyle = styles[fromKey];
+  if (fromKey !== toKey && prevStyle) {
+    delete styles[fromKey];
+  }
+  if (icon || color) {
+    styles[toKey] = {
+      icon: String(icon || "").trim(),
+      color: String(color || "").trim(),
+    };
+    saveCategoryStyles_(styles);
+  } else if (fromKey !== toKey && prevStyle) {
+    styles[toKey] = prevStyle;
+    saveCategoryStyles_(styles);
+  }
+
   invalidateDataCaches_();
-  return { ok: true, oldName: from, newName: to, updatedCount: updatedCount };
+  return {
+    ok: true,
+    oldName: from,
+    newName: to,
+    updatedCount: updatedCount,
+    categoryStyles: getCategoryStyles_(),
+  };
 }
 
 function deleteCategory(name) {
@@ -1721,6 +1808,17 @@ function deleteCategory(name) {
 
   const list = getCustomCategories_().filter((c) => c.toLowerCase() !== targetKey);
   saveCustomCategories_(list);
+  const styles = getCategoryStyles_();
+  if (styles[targetKey]) {
+    delete styles[targetKey];
+    saveCategoryStyles_(styles);
+  }
   invalidateDataCaches_();
-  return { ok: true, deleted: target, reassignedTo: "Uncategorized", updatedCount: updatedCount };
+  return {
+    ok: true,
+    deleted: target,
+    reassignedTo: "Uncategorized",
+    updatedCount: updatedCount,
+    categoryStyles: getCategoryStyles_(),
+  };
 }

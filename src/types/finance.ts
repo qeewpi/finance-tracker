@@ -38,6 +38,13 @@ export interface HomeKPIs {
   includeSavings: boolean;
 }
 
+export interface CategoryStyle {
+  icon: string;
+  color: string;
+}
+
+export type CategoryStylesMap = Record<string, CategoryStyle>;
+
 export interface HomeDashboardData {
   monthLabel: string;
   todayIso: string;
@@ -47,6 +54,7 @@ export interface HomeDashboardData {
   balances: unknown[];
   sources: SourceItem[];
   transactions: Transaction[];
+  categoryStyles?: CategoryStylesMap;
 }
 
 export interface CatalogItem {

@@ -1,10 +1,12 @@
 import { Badge } from "@/components/ui/badge";
+import { CategoryAvatar } from "@/components/finance/Icons";
 import { formatPesoCompact } from "@/lib/gas";
-import type { Transaction } from "@/types/finance";
+import type { CategoryStylesMap, Transaction } from "@/types/finance";
 
 interface TransactionRowProps {
   tx: Transaction;
   onSelect: (tx: Transaction) => void;
+  categoryStyles?: CategoryStylesMap;
   hideAmounts?: boolean;
   showStatus?: boolean;
   showCategory?: boolean;
@@ -13,6 +15,7 @@ interface TransactionRowProps {
 export function TransactionRow({
   tx,
   onSelect,
+  categoryStyles,
   hideAmounts = false,
   showStatus = true,
   showCategory = true,
@@ -20,7 +23,6 @@ export function TransactionRow({
   const isInflow = tx.type === "Income";
   const isPending = tx.status === "Pending";
   const isPendingExpense = isPending && !isInflow;
-  const initial = (tx.description || "?").charAt(0).toUpperCase();
 
   return (
     <button
@@ -28,17 +30,10 @@ export function TransactionRow({
       onClick={() => onSelect(tx)}
       className="-mx-2 flex h-14 w-[calc(100%+1rem)] shrink-0 cursor-pointer items-center gap-3 rounded-md px-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
     >
-      <span
-        className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-          isInflow
-            ? "bg-[var(--success-tint)] text-[var(--success)]"
-            : isPendingExpense
-              ? "bg-[var(--brand-red-tint)] text-[var(--brand-red)]"
-              : "bg-secondary text-foreground"
-        }`}
-      >
-        {initial}
-      </span>
+      <CategoryAvatar
+        category={tx.category}
+        categoryStyles={categoryStyles}
+      />
 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">

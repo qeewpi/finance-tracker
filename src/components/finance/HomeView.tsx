@@ -598,6 +598,7 @@ export function HomeView({
           summary={metricsSummary}
           transactions={transactions}
           sources={sources}
+          categoryStyles={data?.categoryStyles}
           todayIso={todayIso}
           hideAmounts={hideAmounts}
           selectedCatId={selectedMetricCatId}
@@ -608,12 +609,16 @@ export function HomeView({
           onSelectedBucketIdChange={onSelectedSpendingBucketIdChange}
           onSelectMonth={setSelectedMetricMonth}
           onSelectTransaction={onEditTransaction}
-          onAddCategory={async (name) => {
-            await runGas("addCategory", name);
+          onAddCategory={async (name, icon, color) => {
+            await runGas("addCategory", name, icon, color);
             onRefresh();
           }}
-          onRenameCategory={async (oldName, newName) => {
-            await runGas("renameCategory", oldName, newName);
+          onUpdateCategory={async (oldName, newName, icon, color) => {
+            if (oldName.toLowerCase() === newName.toLowerCase() && oldName === newName) {
+              await runGas("setCategoryStyle", oldName, icon, color);
+            } else {
+              await runGas("renameCategory", oldName, newName, icon, color);
+            }
             onRefresh();
           }}
           onDeleteCategory={async (name) => {
@@ -647,6 +652,7 @@ export function HomeView({
               <TransactionRow
                 key={`today-${tx.row}`}
                 tx={tx}
+                categoryStyles={data?.categoryStyles}
                 onSelect={onEditTransaction}
                 hideAmounts={hideAmounts}
               />
@@ -718,6 +724,7 @@ export function HomeView({
               <TransactionRow
                 key={tx.row}
                 tx={tx}
+                categoryStyles={data?.categoryStyles}
                 onSelect={onEditTransaction}
                 hideAmounts={hideAmounts}
               />

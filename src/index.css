@@ -52,6 +52,38 @@
   --metric-10: #c8c8ce;
   --metric-11: #d8d8de;
   --metric-12: #e5e5ea;
+
+  /* Category icon Soft Tint tokens (light mode) */
+  --cat-blue-fg: #1d4ed8;
+  --cat-blue-bg: #eaf1ff;
+  --cat-blue-solid: #2563eb;
+  --cat-orange-fg: #c2410c;
+  --cat-orange-bg: #fff1e6;
+  --cat-orange-solid: #ea580c;
+  --cat-amber-fg: #b45309;
+  --cat-amber-bg: #fef6e4;
+  --cat-amber-solid: #d97706;
+  --cat-green-fg: #146c2e;
+  --cat-green-bg: #e9f7ee;
+  --cat-green-solid: #16a34a;
+  --cat-teal-fg: #0f766e;
+  --cat-teal-bg: #e6f7f5;
+  --cat-teal-solid: #0d9488;
+  --cat-indigo-fg: #4338ca;
+  --cat-indigo-bg: #eef0ff;
+  --cat-indigo-solid: #4f46e5;
+  --cat-purple-fg: #7e22ce;
+  --cat-purple-bg: #f5ebff;
+  --cat-purple-solid: #9333ea;
+  --cat-pink-fg: #be185d;
+  --cat-pink-bg: #fdebf3;
+  --cat-pink-solid: #db2777;
+  --cat-red-fg: #e0192d;
+  --cat-red-bg: #ffecee;
+  --cat-red-solid: #e0192d;
+  --cat-neutral-fg: #222222;
+  --cat-neutral-bg: #f5f5f7;
+  --cat-neutral-solid: #52525b;
 }
 
 .dark {
@@ -102,6 +134,38 @@
   --metric-10: #5c5c66;
   --metric-11: #484852;
   --metric-12: #3a3a42;
+
+  /* Category icon Soft Tint tokens (dark mode) */
+  --cat-blue-fg: #60a5fa;
+  --cat-blue-bg: rgba(59, 130, 246, 0.18);
+  --cat-blue-solid: #2563eb;
+  --cat-orange-fg: #fb923c;
+  --cat-orange-bg: rgba(234, 88, 12, 0.18);
+  --cat-orange-solid: #ea580c;
+  --cat-amber-fg: #fbbf24;
+  --cat-amber-bg: rgba(217, 119, 6, 0.18);
+  --cat-amber-solid: #d97706;
+  --cat-green-fg: #34d399;
+  --cat-green-bg: rgba(16, 185, 129, 0.16);
+  --cat-green-solid: #16a34a;
+  --cat-teal-fg: #2dd4bf;
+  --cat-teal-bg: rgba(20, 184, 166, 0.16);
+  --cat-teal-solid: #0d9488;
+  --cat-indigo-fg: #818cf8;
+  --cat-indigo-bg: rgba(99, 102, 241, 0.18);
+  --cat-indigo-solid: #4f46e5;
+  --cat-purple-fg: #c084fc;
+  --cat-purple-bg: rgba(168, 85, 247, 0.18);
+  --cat-purple-solid: #9333ea;
+  --cat-pink-fg: #f472b6;
+  --cat-pink-bg: rgba(236, 72, 153, 0.18);
+  --cat-pink-solid: #db2777;
+  --cat-red-fg: #ff6b78;
+  --cat-red-bg: rgba(224, 25, 45, 0.18);
+  --cat-red-solid: #e0192d;
+  --cat-neutral-fg: #f4f4f5;
+  --cat-neutral-bg: #222226;
+  --cat-neutral-solid: #3f3f46;
 }
 
 @theme inline {
