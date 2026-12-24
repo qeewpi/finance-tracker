@@ -500,6 +500,11 @@ export function ExpenseFormView({
       <form
         id="expenseForm"
         onSubmit={(e) => handleFormSubmit(e, false)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && e.target instanceof HTMLInputElement) {
+            e.preventDefault();
+          }
+        }}
         className="flex flex-col gap-3.5"
         autoComplete="off"
       >
