@@ -118,18 +118,18 @@ export function HomeDashboardSkeleton() {
   return (
     <>
       <section className="flex flex-col gap-3">
-        <div className="flex flex-col items-center gap-2 py-2">
+        <div className="flex flex-col items-center gap-2 py-3">
           <Skeleton className="h-4 w-24 rounded-md" />
           <Skeleton className="h-11 w-48 rounded-lg" />
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2.5">
           {[0, 1, 2].map((idx) => (
             <Card
               key={idx}
-              className="items-center gap-1.5 rounded-xl px-2.5 py-3 text-center"
+              className="items-center gap-1.5 rounded-xl px-2.5 py-3.5 text-center"
             >
-              <Skeleton className="mb-0.5 size-7 rounded-full" />
+              <Skeleton className="mb-1 size-7 rounded-full" />
               <Skeleton className="h-4 w-12 rounded-md" />
               <Skeleton className="h-3 w-14 rounded-md" />
             </Card>

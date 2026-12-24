@@ -386,8 +386,8 @@ export function HomeView({
       {/* Home Hero & KPIs */}
       {!isInitialLoading && subView === "home" && (
         <section className="flex flex-col gap-3">
-          <div className="py-1 text-center">
-            <div className="mb-1 flex items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground">
+          <div className="py-3 text-center">
+            <div className="mb-1.5 flex items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground">
               <span>Total Balance</span>
               <button
                 type="button"
@@ -413,7 +413,7 @@ export function HomeView({
             </div>
           </div>
 
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-3 gap-2.5">
             <Card
               role="button"
               tabIndex={0}
@@ -424,9 +424,9 @@ export function HomeView({
                   onSubViewChange("all-sources");
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 px-2.5 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="cursor-pointer items-center gap-1 px-2.5 py-3.5 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
+              <span className="mb-1.5 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <Landmark className="size-3.5" />
               </span>
               <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
@@ -447,9 +447,9 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Income"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 px-2.5 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="cursor-pointer items-center gap-1 px-2.5 py-3.5 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
+              <span className="mb-1.5 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <ArrowDownLeft className="size-3.5" />
               </span>
               <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
@@ -470,9 +470,9 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Expense"]);
                 }
               }}
-              className="cursor-pointer items-center gap-0.5 px-2.5 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="cursor-pointer items-center gap-1 px-2.5 py-3.5 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="mb-1 inline-flex size-7 items-center justify-center rounded-full bg-[var(--brand-red-tint)] text-[var(--brand-red)]">
+              <span className="mb-1.5 inline-flex size-7 items-center justify-center rounded-full bg-[var(--brand-red-tint)] text-[var(--brand-red)]">
                 <AlertCircle className="size-3.5" />
               </span>
               <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
@@ -596,6 +596,7 @@ export function HomeView({
         <MetricsViewContent
           summary={metricsSummary}
           transactions={transactions}
+          sources={sources}
           todayIso={todayIso}
           hideAmounts={hideAmounts}
           selectedCatId={selectedMetricCatId}
