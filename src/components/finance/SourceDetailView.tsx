@@ -187,7 +187,7 @@ export function SourceDetailView({
               <div className="flex flex-col gap-2">
                 <Button
                   type="button"
-                  variant="ghost-destructive"
+                  variant="destructive"
                   className="w-full justify-start"
                   disabled={saving}
                   onClick={() => {
