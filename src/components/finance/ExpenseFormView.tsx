@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  Clock,
   Loader2,
   MoreHorizontal,
   Trash2,
@@ -20,7 +21,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -38,6 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
@@ -85,6 +86,39 @@ function getCategoriesForType(
   const mapped = CATEGORY_BY_TYPE[txType];
   if (mapped) return mapped;
   return allCategories;
+}
+
+function formatTime12(time24: string): string {
+  const [hStr, mStr] = time24.split(":");
+  const hNum = Number(hStr);
+  if (!Number.isFinite(hNum) || !mStr) return time24;
+  const suffix = hNum >= 12 ? "PM" : "AM";
+  const h12 = hNum % 12 || 12;
+  return `${h12}:${mStr.slice(0, 2)} ${suffix}`;
+}
+
+function getCurrentTime24(): string {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  return `${hh}:${mm}`;
+}
+
+function getOrdinalDay(dateIso: string): string {
+  const day = Number(dateIso.split("-")[2]);
+  if (!Number.isFinite(day) || day < 1 || day > 31) return "the same day";
+  const mod100 = day % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1:
+      return `${day}st`;
+    case 2:
+      return `${day}nd`;
+    case 3:
+      return `${day}rd`;
+    default:
+      return `${day}th`;
+  }
 }
 
 interface ExpenseFormViewProps {
@@ -178,11 +212,14 @@ export function ExpenseFormView({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const showDeadline = type === "Expense" && status === "Pending";
-  const moreFilledCount =
-    (storePlatform.trim() ? 1 : 0) +
-    (time.trim() ? 1 : 0) +
-    (notes.trim() ? 1 : 0) +
-    (!isEditing && isRecurring ? 1 : 0);
+  const moreSummaryText = useMemo(() => {
+    const parts: string[] = [];
+    if (storePlatform.trim()) parts.push(storePlatform.trim());
+    if (time.trim()) parts.push(formatTime12(time.trim()));
+    if (notes.trim()) parts.push("Note");
+    if (!isEditing && isRecurring) parts.push("Monthly");
+    return parts.length > 0 ? parts.join(" · ") : "Optional";
+  }, [storePlatform, time, notes, isEditing, isRecurring]);
 
   const canSave =
     amount.trim() !== "" &&
@@ -813,19 +850,17 @@ export function ExpenseFormView({
 
         {/* Collapsible: More details */}
         <Collapsible open={moreOpen} onOpenChange={setMoreOpen}>
-          <Card className="gap-0 p-0 overflow-hidden">
+          <Card className="gap-0 overflow-hidden p-0">
             <CollapsibleTrigger className="px-4 py-3">
               <span className="text-sm font-semibold tracking-tight text-foreground">
                 More details
               </span>
-              <span className="flex items-center gap-2">
-                {moreFilledCount > 0 && (
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {moreFilledCount} set
-                  </span>
-                )}
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="max-w-[190px] truncate text-xs font-medium text-muted-foreground">
+                  {moreSummaryText}
+                </span>
                 <ChevronDown
-                  className={`size-4 text-muted-foreground transition-transform duration-150 ${
+                  className={`size-4 shrink-0 text-muted-foreground transition-transform duration-150 ${
                     moreOpen ? "rotate-180" : ""
                   }`}
                 />
@@ -834,26 +869,59 @@ export function ExpenseFormView({
 
             <CollapsiblePanel>
               <div className="flex flex-col gap-3.5 border-t border-border px-4 pt-3.5 pb-4">
-                <div className="grid grid-cols-2 gap-2.5">
-                  <Field>
-                    <FieldLabel>Store / Platform</FieldLabel>
-                    <StringAutocomplete
-                      options={bootstrap?.storePlatforms ?? []}
-                      value={storePlatform}
-                      onValueChange={setStorePlatform}
-                      placeholder="Shopee, Lazada..."
-                    />
-                  </Field>
-                  <Field>
-                    <FieldLabel>Time</FieldLabel>
-                    <Input
-                      type="time"
-                      value={time}
-                      onChange={(e) => setTime(e.target.value)}
-                      className="min-w-0 w-full appearance-none"
-                    />
-                  </Field>
-                </div>
+                <Field>
+                  <FieldLabel>Store / Platform</FieldLabel>
+                  <StringAutocomplete
+                    options={bootstrap?.storePlatforms ?? []}
+                    value={storePlatform}
+                    onValueChange={setStorePlatform}
+                    placeholder="Shopee, Lazada, Grab..."
+                  />
+                </Field>
+
+                <Field>
+                  <div className="flex items-center justify-between gap-2">
+                    <FieldLabel htmlFor="timeInput">Time</FieldLabel>
+                    <button
+                      type="button"
+                      onClick={() => setTime(getCurrentTime24())}
+                      className="cursor-pointer rounded-md border border-border bg-secondary px-2 py-0.5 text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    >
+                      Use now ({formatTime12(getCurrentTime24())})
+                    </button>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="relative min-w-0 flex-1">
+                      <Input
+                        id="timeInput"
+                        type="time"
+                        value={time}
+                        onChange={(e) => setTime(e.target.value)}
+                        className={`min-w-0 w-full appearance-none ${
+                          time ? "" : "text-transparent"
+                        }`}
+                      />
+                      {!time && (
+                        <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center gap-2 text-sm text-[var(--ink-3)]">
+                          <Clock className="size-3.5 shrink-0" />
+                          <span>Select time (optional)</span>
+                        </div>
+                      )}
+                    </div>
+                    {time && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        onClick={() => setTime("")}
+                        title="Clear time"
+                        aria-label="Clear time"
+                      >
+                        <X className="size-4" />
+                      </Button>
+                    )}
+                  </div>
+                </Field>
 
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor="notesInput">Notes</Label>
@@ -866,22 +934,36 @@ export function ExpenseFormView({
                 </div>
 
                 {!isEditing && (
-                  <div className="flex flex-col gap-3">
-                    <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium text-foreground">
-                      <Checkbox
+                  <div className="-mx-4 flex flex-col gap-3 border-t border-border px-4 pt-3.5">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <label
+                          htmlFor="repeatMonthlySwitch"
+                          className="cursor-pointer text-sm font-medium text-foreground"
+                        >
+                          Repeat monthly
+                        </label>
+                        <div className="text-xs text-muted-foreground">
+                          {isRecurring
+                            ? `Duplicates every ${getOrdinalDay(date)} of the month`
+                            : "One-time entry"}
+                        </div>
+                      </div>
+                      <Switch
+                        id="repeatMonthlySwitch"
                         checked={isRecurring}
                         onCheckedChange={(checked) => setIsRecurring(Boolean(checked))}
                       />
-                      <span>Repeat monthly</span>
-                    </label>
+                    </div>
 
                     {isRecurring && (
                       <Field>
-                        <FieldLabel>Repeat until</FieldLabel>
+                        <FieldLabel>Repeat until (optional)</FieldLabel>
                         <Input
                           type="date"
                           value={recurringUntil}
                           onChange={(e) => setRecurringUntil(e.target.value)}
+                          className="min-w-0 w-full appearance-none"
                         />
                       </Field>
                     )}
