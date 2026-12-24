@@ -1085,13 +1085,13 @@ function CashFlowCard({
               <div className="flex min-w-0 items-center gap-2">
                 <span className="h-6 w-1 shrink-0 rounded-full bg-foreground" />
                 <div className="min-w-0 leading-tight">
-                  <div className="truncate text-sm font-medium text-foreground">
+                  <div className="truncate text-xs font-medium text-foreground">
                     Income
                   </div>
                   <div className="text-xs text-muted-foreground">Earned</div>
                 </div>
               </div>
-              <span className="tabular-nums shrink-0 text-sm font-semibold text-foreground">
+              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
                 {hideAmounts ? "•••" : formatWholePeso(income)}
               </span>
             </div>
@@ -1103,7 +1103,7 @@ function CashFlowCard({
                   style={{ backgroundColor: "var(--metric-1)" }}
                 />
                 <div className="min-w-0 leading-tight">
-                  <div className="truncate text-sm font-medium text-foreground">
+                  <div className="truncate text-xs font-medium text-foreground">
                     Expenses
                   </div>
                   <div className="tabular-nums text-xs text-muted-foreground">
@@ -1111,7 +1111,7 @@ function CashFlowCard({
                   </div>
                 </div>
               </div>
-              <span className="tabular-nums shrink-0 text-sm font-semibold text-foreground">
+              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
                 {hideAmounts ? "•••" : formatWholePeso(expenses)}
               </span>
             </div>
@@ -1125,7 +1125,7 @@ function CashFlowCard({
                   style={{ backgroundColor: "var(--success)" }}
                 />
                 <div className="min-w-0 leading-tight">
-                  <div className="truncate text-sm font-medium text-foreground">
+                  <div className="truncate text-xs font-medium text-foreground">
                     Savings
                   </div>
                   <div
@@ -1137,7 +1137,7 @@ function CashFlowCard({
                   </div>
                 </div>
               </div>
-              <span className="tabular-nums shrink-0 text-sm font-semibold text-foreground">
+              <span className="tabular-nums shrink-0 text-xs font-semibold text-foreground">
                 {hideAmounts ? "•••" : formatWholePeso(savings)}
               </span>
             </div>
@@ -1146,7 +1146,7 @@ function CashFlowCard({
               <div className="flex min-w-0 items-center gap-2">
                 <span className="h-6 w-1 shrink-0 rounded-full bg-muted-foreground/45" />
                 <div className="min-w-0 leading-tight">
-                  <div className="truncate text-sm font-medium text-foreground">
+                  <div className="truncate text-xs font-medium text-foreground">
                     Unspent
                   </div>
                   <div className="tabular-nums text-xs text-muted-foreground">
@@ -1155,7 +1155,7 @@ function CashFlowCard({
                 </div>
               </div>
               <span
-                className={`tabular-nums shrink-0 text-sm font-semibold ${
+                className={`tabular-nums shrink-0 text-xs font-semibold ${
                   leftover < 0 ? "text-destructive" : "text-foreground"
                 }`}
               >
