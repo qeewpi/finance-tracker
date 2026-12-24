@@ -16,9 +16,9 @@ import {
   Sun,
   X,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { Separator } from "@/components/ui/separator";
 import {
   Dialog,
   DialogContent,
@@ -34,7 +34,7 @@ import {
   TransactionPagination,
   TRANSACTIONS_PAGE_SIZE,
 } from "@/components/finance/TransactionPagination";
-import { SourceAvatar, getSourceCardClass } from "@/components/finance/Icons";
+import { SourceRow } from "@/components/finance/SourceRow";
 import {
   HomeMetricsCard,
   MetricsViewContent,
@@ -507,90 +507,111 @@ export function HomeView({
         </section>
       )}
 
-      {/* Sources Carousel (Home) or Full Sources List */}
-      {!isInitialLoading && (subView === "home" || subView === "all-sources") && (
-        <Card className="gap-3">
-          {subView === "home" && (
-            <CardHeader>
-              <CardTitle>Sources</CardTitle>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-muted-foreground">
-                  {sources.length}{" "}
-                  {sources.length === 1 ? "account" : "accounts"}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="-my-1.5 -mr-2"
-                  aria-label="View all sources"
-                  onClick={() => onSubViewChange("all-sources")}
-                >
-                  <ChevronRight className="size-4" />
-                </Button>
-              </div>
-            </CardHeader>
-          )}
+      {/* Sources List (Home) */}
+      {!isInitialLoading && subView === "home" && (
+        <Card className="gap-2">
+          <CardHeader>
+            <CardTitle>Sources</CardTitle>
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-muted-foreground">
+                {sources.length}{" "}
+                {sources.length === 1 ? "account" : "accounts"}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="-my-1.5 -mr-2"
+                aria-label="View all sources"
+                onClick={() => onSubViewChange("all-sources")}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          </CardHeader>
 
-          <div
-            className={
-              subView === "all-sources"
-                ? "flex flex-col gap-2.5"
-                : "no-scrollbar flex snap-x snap-proximity gap-2.5 overflow-x-auto pb-1"
-            }
-          >
-            {sources.map((src) => {
-              const parts = formatPesoParts(src.currentBalance);
-              return (
-                <button
-                  key={src.id}
-                  type="button"
-                  onClick={() => onEditSource(src)}
-                  className={`flex cursor-pointer flex-col justify-between gap-2 rounded-lg border border-border p-3.5 text-left transition-colors outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring ${getSourceCardClass(
-                    src.name,
-                  )} ${
-                    subView === "all-sources"
-                      ? "w-full"
-                      : "min-w-[80%] shrink-0 snap-start"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <SourceAvatar name={src.name} size="sm" />
-                      <span className="truncate text-sm font-semibold text-muted-foreground">
-                        {src.name}
-                      </span>
-                    </div>
-                    <Badge
-                      variant={src.type === "Savings" ? "default" : "primary"}
-                      className="shrink-0"
-                    >
-                      {src.type}
-                    </Badge>
-                  </div>
-                  <div className="tabular-nums text-2xl font-semibold tracking-tight text-foreground">
-                    {hideAmounts ? (
-                      "•••••"
-                    ) : (
-                      <>
-                        {parts.sign}₱{parts.whole}
-                        <span className="text-sm text-muted-foreground">
-                          .{parts.cents}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-            {sources.length === 0 && (
-              <p className="py-2 text-center text-sm text-muted-foreground">
-                No sources yet.
-              </p>
-            )}
-          </div>
+          {sources.length === 0 ? (
+            <p className="py-3 text-center text-sm text-muted-foreground">
+              No sources yet.
+            </p>
+          ) : (
+            <div className="flex flex-col">
+              {sources.map((src, idx) => (
+                <div key={src.id}>
+                  {idx > 0 && <Separator />}
+                  <SourceRow
+                    source={src}
+                    onSelect={onEditSource}
+                    hideAmounts={hideAmounts}
+                    showType
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </Card>
       )}
+
+      {/* Full Sources View (Grouped Inset Cards) */}
+      {!isInitialLoading && subView === "all-sources" && (() => {
+        const spendableSources = sources.filter((s) => s.type !== "Savings");
+        const savingsSources = sources.filter((s) => s.type === "Savings");
+        const groups = [
+          {
+            label: "Spendable",
+            items: spendableSources,
+            total: spendableSources.reduce((sum, s) => sum + s.currentBalance, 0),
+          },
+          {
+            label: "Savings",
+            items: savingsSources,
+            total: savingsSources.reduce((sum, s) => sum + s.currentBalance, 0),
+          },
+        ].filter((g) => g.items.length > 0);
+
+        if (groups.length === 0) {
+          return (
+            <Card>
+              <p className="py-4 text-center text-sm text-muted-foreground">
+                No sources yet.
+              </p>
+            </Card>
+          );
+        }
+
+        return (
+          <div className="flex flex-col gap-4">
+            {groups.map((group) => {
+              const totalParts = formatPesoParts(group.total);
+              return (
+                <Card key={group.label} className="gap-2">
+                  <CardHeader>
+                    <CardTitle>{group.label}</CardTitle>
+                    <span className="tabular-nums text-xs font-semibold text-muted-foreground">
+                      {hideAmounts
+                        ? "•••••"
+                        : `${totalParts.sign}₱${totalParts.whole}.${totalParts.cents}`}
+                    </span>
+                  </CardHeader>
+                  <div className="flex flex-col">
+                    {group.items.map((src, idx) => (
+                      <div key={src.id}>
+                        {idx > 0 && <Separator />}
+                        <SourceRow
+                          source={src}
+                          onSelect={onEditSource}
+                          hideAmounts={hideAmounts}
+                          showType={false}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        );
+      })()}
 
       {/* Metrics Sub-view */}
       {!isInitialLoading && subView === "metrics" && (
