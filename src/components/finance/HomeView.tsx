@@ -508,7 +508,7 @@ export function HomeView({
 
       {/* Sources List (Home) */}
       {!isInitialLoading && subView === "home" && (
-        <Card className="gap-2">
+        <Card className="gap-2 pb-2">
           <CardHeader>
             <CardTitle>Sources</CardTitle>
             <CardHeaderLink
@@ -574,7 +574,7 @@ export function HomeView({
             {groups.map((group) => {
               const totalParts = formatPesoParts(group.total);
               return (
-                <Card key={group.label} className="gap-2">
+                <Card key={group.label} className="gap-2 pb-2">
                   <CardHeader>
                     <CardTitle>{group.label}</CardTitle>
                     <span className="tabular-nums text-xs font-semibold text-muted-foreground">

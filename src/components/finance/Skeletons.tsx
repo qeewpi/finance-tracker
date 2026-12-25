@@ -209,7 +209,7 @@ export function SourcesListSkeleton() {
   return (
     <div className="flex flex-col gap-4">
       {[0, 1].map((groupIdx) => (
-        <Card key={groupIdx} className="gap-2">
+        <Card key={groupIdx} className="gap-2 pb-2">
           <CardHeader>
             <Skeleton className="h-5 w-20 rounded-md" />
             <Skeleton className="h-4 w-20 rounded-md" />
