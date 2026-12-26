@@ -28,16 +28,32 @@
 
   /* App-specific semantic tokens */
   --brand-red: #e0192d;
+  --brand-red-ink: #bf1124;
   --brand-red-press: #bf1124;
+  --brand-red-active: #a60e1f;
   --brand-red-tint: #ffecee;
   --brand-red-tint-2: #ffd3d9;
   --ink-3: #a1a1a6;
+  --overlay: rgba(0, 0, 0, 0.3);
+  --switch-thumb: #ffffff;
 
   /* Semantic success tokens */
   --success: #146c2e;
   --success-tint: #e9f7ee;
   --success-tint-2: #d8f1e0;
   --success-border: #c7ecd3;
+
+  /* Semantic warning & info tokens */
+  --warning: #b25e09;
+  --warning-tint: #fff4e5;
+  --warning-border: #fde2ba;
+  --info: #0060df;
+  --info-tint: #eef5ff;
+
+  /* Semantic error toast tokens */
+  --toast-error-border: #ffd3d9;
+  --toast-error-bg: #ffecee;
+  --toast-error-fg: #d70015;
 
   /* Metrics chart ramp: 12-step Red-to-Neutral Ramp (anchored on #e0192d) */
   --metric-1: #e0192d;
@@ -110,16 +126,32 @@
 
   /* App-specific semantic tokens */
   --brand-red: #ff4d5e;
+  --brand-red-ink: #ff6b7a;
   --brand-red-press: #e0192d;
+  --brand-red-active: #bf1124;
   --brand-red-tint: rgba(224, 25, 45, 0.16);
   --brand-red-tint-2: rgba(224, 25, 45, 0.32);
   --ink-3: #71717a;
+  --overlay: rgba(0, 0, 0, 0.55);
+  --switch-thumb: #ffffff;
 
   /* Semantic success tokens (dark mode) */
   --success: #34d399;
   --success-tint: rgba(2, 44, 34, 0.6);
   --success-tint-2: rgba(6, 78, 59, 0.7);
   --success-border: rgba(6, 95, 70, 0.6);
+
+  /* Semantic warning & info tokens (dark mode) */
+  --warning: #fbbf24;
+  --warning-tint: rgba(120, 53, 15, 0.35);
+  --warning-border: rgba(146, 64, 14, 0.6);
+  --info: #60a5fa;
+  --info-tint: rgba(23, 37, 84, 0.6);
+
+  /* Semantic error toast tokens (dark mode) */
+  --toast-error-border: #6e1b26;
+  --toast-error-bg: #2a1216;
+  --toast-error-fg: #ff6b7a;
 
   /* Metrics chart ramp: 12-step Red-to-Neutral Ramp (dark mode, anchored on --primary) */
   --metric-1: var(--primary);
@@ -168,6 +200,35 @@
   --cat-neutral-solid: #3f3f46;
 }
 
+/* Deterministic Tailwind v4 compiler lock-in:
+ * - Removes default Tailwind palette colors (only semantic tokens compile)
+ * - Removes all drop shadows (flat aesthetic)
+ * - Locks typography to the canonical 6-step, 4px-aligned vertical rhythm scale
+ */
+@theme {
+  --color-*: initial;
+  --shadow-*: initial;
+  --inset-shadow-*: initial;
+  --drop-shadow-*: initial;
+  --text-*: initial;
+
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1rem;
+  --text-sm: 0.875rem;
+  --text-sm--line-height: 1.25rem;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5rem;
+  --text-2xl: 1.5rem;
+  --text-2xl--line-height: 1.75rem;
+  --text-3xl: 1.875rem;
+  --text-3xl--line-height: 2.25rem;
+  --text-4xl: 2.25rem;
+  --text-4xl--line-height: 2.5rem;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -188,6 +249,26 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+  --color-switch-thumb: var(--switch-thumb);
+  --color-brand-red: var(--brand-red);
+  --color-brand-red-ink: var(--brand-red-ink);
+  --color-brand-red-press: var(--brand-red-press);
+  --color-brand-red-active: var(--brand-red-active);
+  --color-brand-red-tint: var(--brand-red-tint);
+  --color-brand-red-tint-2: var(--brand-red-tint-2);
+  --color-success: var(--success);
+  --color-success-tint: var(--success-tint);
+  --color-success-tint-2: var(--success-tint-2);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-tint: var(--warning-tint);
+  --color-warning-border: var(--warning-border);
+  --color-info: var(--info);
+  --color-info-tint: var(--info-tint);
+  --color-toast-error-border: var(--toast-error-border);
+  --color-toast-error-bg: var(--toast-error-bg);
+  --color-toast-error-fg: var(--toast-error-fg);
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 4px);

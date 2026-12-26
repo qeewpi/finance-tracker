@@ -21,6 +21,7 @@ export function SourceRow({
   return (
     <button
       type="button"
+      data-slot="source-row"
       onClick={() => onSelect(source)}
       className="-mx-2 flex h-14 w-[calc(100%+1rem)] shrink-0 cursor-pointer items-center justify-between gap-3 rounded-md px-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
     >
@@ -38,7 +39,7 @@ export function SourceRow({
         </div>
       </div>
 
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-2">
         <div className="tabular-nums text-right text-sm font-semibold text-foreground">
           {hideAmounts ? (
             "•••••"

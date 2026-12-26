@@ -65,7 +65,7 @@ export function BreakdownStatItem({
   );
 
   const baseClassName = cn(
-    "flex w-full items-center rounded-md px-1.5 py-1.5",
+    "flex w-full items-center rounded-md px-2 py-2",
     onClick &&
       "cursor-pointer text-left transition-colors outline-none hover:bg-secondary focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring",
     selected && "bg-secondary",

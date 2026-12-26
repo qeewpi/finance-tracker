@@ -17,7 +17,7 @@ function Switch({
     >
       <BaseSwitch.Thumb
         data-slot="switch-thumb"
-        className="pointer-events-none block aspect-square h-full rounded-full bg-white transition-transform duration-150 data-[checked]:translate-x-4 data-[unchecked]:translate-x-0"
+        className="pointer-events-none block aspect-square h-full rounded-full bg-switch-thumb transition-transform duration-150 data-[checked]:translate-x-4 data-[unchecked]:translate-x-0"
       />
     </BaseSwitch.Root>
   );

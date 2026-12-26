@@ -3,15 +3,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 
 export function TransactionRowSkeleton() {
   return (
-    <div className="flex items-center justify-between gap-3 py-2.5">
+    <div className="flex items-center justify-between gap-3 py-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <Skeleton className="size-9 shrink-0 rounded-full" />
-        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <Skeleton className="h-4 w-36 max-w-full rounded-md" />
           <Skeleton className="h-3 w-24 max-w-full rounded-md" />
         </div>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1.5">
+      <div className="flex shrink-0 flex-col items-end gap-2">
         <Skeleton className="h-4 w-16 rounded-md" />
         <Skeleton className="h-3 w-12 rounded-md" />
       </div>
@@ -21,7 +21,7 @@ export function TransactionRowSkeleton() {
 
 function FilterStripSkeleton() {
   return (
-    <div className="flex w-full items-center gap-1.5">
+    <div className="flex w-full items-center gap-2">
       <div className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-border bg-card p-0.5">
         <Skeleton className="h-7 w-10 rounded-sm" />
         <Skeleton className="h-7 w-14 rounded-sm" />
@@ -44,14 +44,14 @@ export function HomeMetricsCardSkeleton() {
         <Skeleton className="h-4 w-20 rounded-md" />
       </CardHeader>
       <div className="flex flex-col gap-3">
-        <div className="flex items-baseline gap-2.5">
+        <div className="flex items-baseline gap-2">
           <Skeleton className="h-7 w-28 rounded-md" />
           <Skeleton className="h-3.5 w-24 rounded-md" />
         </div>
         <div className="flex w-full items-center gap-1">
-          <Skeleton className="h-3.5 flex-[3] rounded-[5px]" />
-          <Skeleton className="h-3.5 flex-[2] rounded-[5px]" />
-          <Skeleton className="h-3.5 flex-1 rounded-[5px]" />
+          <Skeleton className="h-3.5 flex-[3] rounded-sm" />
+          <Skeleton className="h-3.5 flex-[2] rounded-sm" />
+          <Skeleton className="h-3.5 flex-1 rounded-sm" />
         </div>
         <div className="flex items-center gap-3">
           <Skeleton className="h-3.5 w-16 rounded-md" />
@@ -71,11 +71,11 @@ export function MetricsViewSkeleton() {
         <Skeleton className="h-4 w-16 rounded-md" />
       </div>
 
-      <Card className="gap-3.5">
+      <Card className="gap-3">
         <div className="mx-auto flex size-[208px] items-center justify-center">
           <Skeleton className="size-[196px] rounded-full" />
         </div>
-        <div className="grid grid-cols-2 gap-x-4 gap-y-2.5 pt-1">
+        <div className="grid grid-cols-2 gap-x-4 gap-y-3 pt-1">
           {[0, 1, 2, 3].map((idx) => (
             <div key={idx} className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -96,12 +96,12 @@ export function MetricsViewSkeleton() {
           <Skeleton className="h-5 w-28 rounded-md" />
           <Skeleton className="h-4 w-24 rounded-md" />
         </CardHeader>
-        <div className="flex items-end gap-1.5 pt-1">
+        <div className="flex items-end gap-2 pt-1">
           {[32, 68, 48, 84, 56, 40, 72].map((h, idx) => (
             <div key={idx} className="flex flex-1 flex-col items-center gap-2">
               <div className="flex h-[112px] w-full items-end">
                 <Skeleton
-                  className="w-full rounded-[6px]"
+                  className="w-full rounded-sm"
                   style={{ height: h }}
                 />
               </div>
@@ -123,11 +123,11 @@ export function HomeDashboardSkeleton() {
           <Skeleton className="h-11 w-48 rounded-lg" />
         </div>
 
-        <div className="grid grid-cols-3 gap-2.5">
+        <div className="grid grid-cols-3 gap-2">
           {[0, 1, 2].map((idx) => (
             <Card
               key={idx}
-              className="items-center gap-1.5 rounded-xl px-2.5 py-3.5 text-center"
+              className="items-center gap-2 rounded-xl px-3 py-3 text-center"
             >
               <Skeleton className="mb-1 size-7 rounded-full" />
               <Skeleton className="h-4 w-12 rounded-md" />
@@ -136,8 +136,8 @@ export function HomeDashboardSkeleton() {
           ))}
         </div>
 
-        <Card className="flex-row items-center justify-between rounded-xl px-4 py-3.5">
-          <div className="flex flex-col gap-1.5">
+        <Card className="flex-row items-center justify-between rounded-xl px-4 py-3">
+          <div className="flex flex-col gap-2">
             <Skeleton className="h-3 w-28 rounded-md" />
             <Skeleton className="h-5 w-24 rounded-md" />
           </div>
@@ -155,7 +155,7 @@ export function HomeDashboardSkeleton() {
             <div key={idx} className="flex h-14 items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Skeleton className="size-9 rounded-full" />
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <Skeleton className="h-4 w-24 rounded-md" />
                   <Skeleton className="h-3 w-16 rounded-md" />
                 </div>

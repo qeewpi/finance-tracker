@@ -28,7 +28,7 @@ function CollapsiblePanel({
     <BaseCollapsible.Panel
       data-slot="collapsible-panel"
       className={cn(
-        "overflow-hidden transition-[height,opacity] duration-200 ease-out h-[var(--collapsible-panel-height)] data-[starting-style]:h-0 data-[starting-style]:opacity-0 data-[ending-style]:h-0 data-[ending-style]:opacity-0",
+        "overflow-hidden transition-[height,opacity] duration-200 ease-out motion-reduce:transition-none h-[var(--collapsible-panel-height)] data-[starting-style]:h-0 data-[starting-style]:opacity-0 data-[ending-style]:h-0 data-[ending-style]:opacity-0",
         className,
       )}
       {...props}

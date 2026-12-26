@@ -358,7 +358,7 @@ export function HomeMetricsCard({
       </CardHeader>
 
       <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <MetricAmount className="leading-none">
             {primaryAmount}
           </MetricAmount>
@@ -379,7 +379,7 @@ export function HomeMetricsCard({
                     onClick={() =>
                       setSelectedId((curr) => (curr === cat.id ? null : cat.id))
                     }
-                    className="h-3.5 min-w-[10px] cursor-pointer rounded-[5px] transition-opacity outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
+                    className="h-3.5 min-w-[10px] cursor-pointer rounded-sm transition-opacity outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
                     style={{
                       flex: `${cat.total} 1 0%`,
                       backgroundColor: cat.color,
@@ -396,7 +396,7 @@ export function HomeMetricsCard({
               })}
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {legendItems.map((cat) => {
                 const isSelected = selected?.id === cat.id;
                 const isDimmed = selected !== null && !isSelected;
@@ -407,7 +407,7 @@ export function HomeMetricsCard({
                     onClick={() =>
                       setSelectedId((curr) => (curr === cat.id ? null : cat.id))
                     }
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-sm text-xs transition-opacity outline-none focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                    className={`inline-flex cursor-pointer items-center gap-2 rounded-sm text-xs transition-opacity outline-none focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                       isSelected
                         ? "font-semibold text-foreground"
                         : "font-medium text-muted-foreground"
@@ -470,7 +470,7 @@ function getNiceMax(maxValue: number): number {
   if (maxValue <= 0) return 1000;
   const mag = Math.pow(10, Math.floor(Math.log10(maxValue)));
   const norm = maxValue / mag;
-  let nice = 1;
+  let nice: number;
   if (norm <= 1) nice = 1;
   else if (norm <= 2) nice = 2;
   else if (norm <= 4) nice = 4;
@@ -764,7 +764,7 @@ function SpendingChartCard({
         </div>
 
         <div className="space-y-0.5">
-          <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-xs font-medium uppercase text-muted-foreground">
             {chartData.metricLabel}
           </div>
           <MetricAmount className="block text-[var(--metric-1)]">
@@ -805,7 +805,7 @@ function SpendingChartCard({
                       hideAmounts ? "hidden" : formatPesoCompact(bucket.total)
                     }`}
                     aria-pressed={isSelected}
-                    className="group flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-end gap-1.5 rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+                    className="group flex min-w-0 flex-1 cursor-pointer flex-col items-center justify-end gap-2 rounded-sm outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
                   >
                     <div
                       className="flex w-full items-end justify-center"
@@ -813,7 +813,7 @@ function SpendingChartCard({
                     >
                       {height > 0 && (
                         <div
-                          className="w-[65%] rounded-t-[4px] transition-opacity group-hover:opacity-85"
+                          className="w-[65%] rounded-t-sm transition-opacity group-hover:opacity-85"
                           style={{
                             height,
                             backgroundColor: "var(--metric-1)",
@@ -862,7 +862,7 @@ function SpendingChartCard({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="-my-1.5 -mr-2"
+                className="-my-2 -mr-2"
                 aria-label="Clear selection"
                 onClick={() => onSelectedIdChange(null)}
               >
@@ -1046,7 +1046,7 @@ function CashFlowCard({
             type="button"
             variant="ghost"
             size="icon"
-            className="-my-1.5 -mr-2"
+            className="-my-2 -mr-2"
             aria-label="Savings goal settings"
             onClick={() => {
               setSalaryDraft(fixedSalary > 0 ? String(fixedSalary) : "");
@@ -1079,7 +1079,7 @@ function CashFlowCard({
         </div>
 
         <div className="flex flex-col pt-1">
-          <div className="grid grid-cols-2 gap-x-5 border-b border-border pb-2.5">
+          <div className="grid grid-cols-2 gap-x-4 border-b border-border pb-3">
             <BreakdownStatItem
               label="Income"
               subtitle="Earned"
@@ -1094,7 +1094,7 @@ function CashFlowCard({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-x-5 pt-2.5">
+          <div className="grid grid-cols-2 gap-x-4 pt-3">
             <BreakdownStatItem
               label="Savings"
               subtitle={hideAmounts ? "••%" : savingsSub}
@@ -1137,7 +1137,7 @@ function CashFlowCard({
               setIsGoalOpen(false);
             }}
           >
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <label
                 htmlFor="cashflow-salary-input"
                 className="text-xs font-medium text-foreground"
@@ -1356,10 +1356,6 @@ export function MetricsViewContent({
     }
   };
 
-  const maxDay = Math.max(...summary.daily.map((d) => d.total), 1);
-  const chartHeight = 112;
-  const avgBottom = Math.min(chartHeight - 4, Math.round((summary.dailyAvg / maxDay) * chartHeight));
-
   const centerTitle = selectedCat ? selectedCat.name : "Total expenses";
   const centerValue = hideAmounts
     ? "•••••"
@@ -1413,14 +1409,14 @@ export function MetricsViewContent({
       />
 
       {/* Breakdown Card: Donut + 2-col vertical-pill grid */}
-      <Card className="gap-3.5">
+      <Card className="gap-3">
         <CardHeader>
           <CardTitle>Spending breakdown</CardTitle>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="-my-1.5 -mr-2"
+            className="-my-2 -mr-2"
             aria-label="Manage categories"
             onClick={() => setIsManageOpen(true)}
           >
@@ -1437,7 +1433,7 @@ export function MetricsViewContent({
                 width={size}
                 height={size}
                 viewBox={`0 0 ${size} ${size}`}
-                role="img"
+                role="group"
                 aria-label="Spending breakdown donut chart"
               >
                 {wedges.map(({ cat, cornerR, path }, idx) => {
@@ -1486,9 +1482,9 @@ export function MetricsViewContent({
                 return (
                   <div
                     key={`row-${rowIdx}`}
-                    className={`grid grid-cols-2 gap-x-5 ${
-                      showBottomBorder ? "border-b border-border pb-2.5" : ""
-                    } ${rowIdx > 0 ? "pt-2.5" : ""}`}
+                    className={`grid grid-cols-2 gap-x-4 ${
+                      showBottomBorder ? "border-b border-border pb-3" : ""
+                    } ${rowIdx > 0 ? "pt-3" : ""}`}
                   >
                     {pair.map((cat) => {
                       const isSelected = selectedCat?.id === cat.id;
@@ -1525,8 +1521,8 @@ export function MetricsViewContent({
                       return (
                         <div
                           key={`extra-row-${rowIdx}`}
-                          className={`grid grid-cols-2 gap-x-5 pt-2.5 ${
-                            !isLast ? "border-b border-border pb-2.5" : ""
+                          className={`grid grid-cols-2 gap-x-4 pt-3 ${
+                            !isLast ? "border-b border-border pb-3" : ""
                           }`}
                         >
                           {pair.map((cat) => {
@@ -1554,7 +1550,7 @@ export function MetricsViewContent({
                     })}
                   </CollapsiblePanel>
 
-                  <div className="mt-2.5 border-t border-border pt-2.5">
+                  <div className="mt-3 border-t border-border pt-3">
                     <CollapsibleTrigger className="px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
                       <span>
                         {categoriesExpanded
@@ -1593,7 +1589,7 @@ export function MetricsViewContent({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="-my-1.5 -mr-2"
+                className="-my-2 -mr-2"
                 aria-label="Clear filter"
                 onClick={() => onSelectedCatIdChange(null)}
               >

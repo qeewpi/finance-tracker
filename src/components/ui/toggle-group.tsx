@@ -5,20 +5,20 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const toggleChipVariants = cva(
-  "inline-flex h-7 cursor-pointer items-center justify-center rounded-sm px-2.5 text-xs font-medium whitespace-nowrap transition-colors select-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+  "inline-flex h-7 cursor-pointer items-center justify-center rounded-sm px-3 text-xs font-medium whitespace-nowrap transition-colors select-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
   {
     variants: {
       variant: {
         default:
           "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-foreground data-[pressed]:text-card",
         primary:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[var(--brand-red-tint)] data-[pressed]:text-[var(--brand-red)]",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-brand-red-tint data-[pressed]:text-brand-red-ink",
         expense:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[var(--brand-red-tint)] data-[pressed]:text-[var(--brand-red)]",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-brand-red-tint data-[pressed]:text-brand-red-ink",
         income:
           "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[var(--success-tint)] data-[pressed]:text-[var(--success)]",
         savings:
-          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-[#eef5ff] data-[pressed]:text-[#0060df] dark:data-[pressed]:bg-blue-950/60 dark:data-[pressed]:text-blue-400",
+          "text-muted-foreground hover:bg-secondary hover:text-foreground data-[pressed]:bg-info-tint data-[pressed]:text-info",
       },
     },
     defaultVariants: {

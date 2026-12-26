@@ -3,7 +3,6 @@ import {
   AlertCircle,
   ArrowDownLeft,
   ArrowLeft,
-  ChevronLeft,
   Eye,
   EyeOff,
   Landmark,
@@ -25,7 +24,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { showToast } from "@/components/ui/toast";
 import { TransactionFilterStrip } from "@/components/finance/TransactionFilterStrip";
@@ -40,6 +38,7 @@ import {
   computeMetricsSummary,
   type SpendingRange,
 } from "@/components/finance/MetricsView";
+import { MetricAmount, MetricAmountCents } from "@/components/finance/MetricAmount";
 import { PageHeader } from "@/components/finance/PageHeader";
 import {
   HomeDashboardSkeleton,
@@ -81,9 +80,6 @@ interface HomeViewProps {
   onEditTransaction: (tx: Transaction) => void;
   onEditSource: (source: SourceItem | null) => void;
 }
-
-const SHEET_URL =
-  "https://docs.google.com/spreadsheets/d/1zGsdHthSIj3ssypEpSt0McRdNKK0bRrIoQwW70Uk6jA/edit#gid=728913347";
 
 const HOME_RECENT_LIMIT = 5;
 const ALL_TRANSACTIONS_PAGE_SIZE = TRANSACTIONS_PAGE_SIZE;
@@ -130,7 +126,7 @@ export function HomeView({
   darkMode,
   onToggleDarkMode,
   onToggleIncludeSavings,
-  onMarkPaid,
+  onMarkPaid: _onMarkPaid,
   onNewEntry,
   onEditTransaction,
   onEditSource,
@@ -154,7 +150,7 @@ export function HomeView({
   const setActiveStatusFilter =
     subView === "all-transactions" ? setAllStatusFilter : setStatusFilter;
 
-  const transactions = data?.transactions ?? [];
+  const transactions = useMemo(() => data?.transactions ?? [], [data?.transactions]);
   const sources = data?.sources ?? [];
   const todayIso = data?.todayIso ?? "";
   const kpis = data?.kpis ?? {
@@ -201,7 +197,7 @@ export function HomeView({
       }
       return true;
     });
-  }, [transactions, activeStatusFilter, activeTypeFilters, subView, hideFutureDates, todayIso, searchQuery]);
+  }, [transactions, activeStatusFilter, activeTypeFilters, hideFutureDates, todayIso, searchQuery]);
 
   const totalPages = Math.max(
     1,
@@ -244,11 +240,6 @@ export function HomeView({
         : subView === "metrics"
           ? "Metrics"
           : "Expenses";
-
-  const headerSubtitle =
-    subView === "all-sources"
-      ? `${sources.length} ${sources.length === 1 ? "account" : "accounts"}`
-      : data?.monthLabel || "Monthly Cashflow";
 
   const isInitialLoading = !data && loading;
   const isSearchActive =
@@ -381,7 +372,7 @@ export function HomeView({
       {!isInitialLoading && subView === "home" && (
         <section className="flex flex-col gap-3">
           <div className="py-3 text-center">
-            <div className="mb-1.5 flex items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground">
+            <div className="mb-2 flex items-center justify-center gap-2 text-sm font-medium text-muted-foreground">
               <span>Total Balance</span>
               <button
                 type="button"
@@ -393,21 +384,19 @@ export function HomeView({
                 {hideAmounts ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               </button>
             </div>
-            <div className="tabular-nums text-4xl font-semibold leading-tight tracking-tight text-foreground">
+            <MetricAmount size="hero" className="block">
               {hideAmounts ? (
                 "•••••"
               ) : (
                 <>
                   {heroParts.sign}₱{heroParts.whole}
-                  <span className="text-2xl font-medium text-muted-foreground">
-                    .{heroParts.cents}
-                  </span>
+                  <MetricAmountCents>.{heroParts.cents}</MetricAmountCents>
                 </>
               )}
-            </div>
+            </MetricAmount>
           </div>
 
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-3 gap-2">
             <Card
               role="button"
               tabIndex={0}
@@ -418,9 +407,9 @@ export function HomeView({
                   onSubViewChange("all-sources");
                 }
               }}
-              className="cursor-pointer items-center gap-1 px-2.5 py-3.5 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="cursor-pointer items-center gap-1 px-3 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="mb-1.5 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
+              <span className="mb-2 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <Landmark className="size-3.5" />
               </span>
               <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
@@ -441,9 +430,9 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Income"]);
                 }
               }}
-              className="cursor-pointer items-center gap-1 px-2.5 py-3.5 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="cursor-pointer items-center gap-1 px-3 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="mb-1.5 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
+              <span className="mb-2 inline-flex size-7 items-center justify-center rounded-full bg-secondary text-foreground">
                 <ArrowDownLeft className="size-3.5" />
               </span>
               <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
@@ -464,9 +453,9 @@ export function HomeView({
                   navigateToTransactions("Pending", ["Expense"]);
                 }
               }}
-              className="cursor-pointer items-center gap-1 px-2.5 py-3.5 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className="cursor-pointer items-center gap-1 px-3 py-3 text-center transition-colors outline-none hover:bg-secondary/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <span className="mb-1.5 inline-flex size-7 items-center justify-center rounded-full bg-[var(--brand-red-tint)] text-[var(--brand-red)]">
+              <span className="mb-2 inline-flex size-7 items-center justify-center rounded-full bg-[var(--brand-red-tint)] text-[var(--brand-red)]">
                 <AlertCircle className="size-3.5" />
               </span>
               <div className="tabular-nums text-sm font-semibold leading-snug text-foreground">
@@ -478,16 +467,16 @@ export function HomeView({
             </Card>
           </div>
 
-          <Card className="flex-row items-center justify-between px-4 py-3.5">
+          <Card className="flex-row items-center justify-between px-4 py-3">
             <div className="flex flex-col gap-0.5">
               <span className="text-xs font-medium text-muted-foreground">
                 Projected Month-End
               </span>
-              <span className="tabular-nums text-lg font-semibold leading-snug text-foreground">
+              <MetricAmount size="compact">
                 {hideAmounts
                   ? "•••••"
                   : `${projectedParts.sign}₱${projectedParts.whole}.${projectedParts.cents}`}
-              </span>
+              </MetricAmount>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
               <span>+ Savings</span>

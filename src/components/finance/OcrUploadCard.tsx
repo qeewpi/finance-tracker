@@ -44,6 +44,7 @@ async function compressImageToBase64(file: File): Promise<string> {
           reject(new Error("Canvas not supported."));
           return;
         }
+        // eslint-disable-next-line design-system/no-hardcoded-colors -- JPEG receipt photo canvas backdrop before OCR upload
         ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, canvas.width, canvas.height);

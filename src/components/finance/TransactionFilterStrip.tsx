@@ -22,7 +22,7 @@ export function TransactionFilterStrip({
   onTypeFiltersChange,
 }: TransactionFilterStripProps) {
   return (
-    <div className="no-scrollbar flex w-full items-center gap-1.5 overflow-x-auto pb-0.5">
+    <div className="no-scrollbar flex w-full items-center gap-2 overflow-x-auto pb-0.5">
       <ToggleGroup<TransactionStatusFilter>
         value={[statusFilter]}
         onValueChange={(next) => {

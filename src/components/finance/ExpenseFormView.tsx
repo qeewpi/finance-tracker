@@ -40,6 +40,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CurrencyInput } from "@/components/finance/CurrencyInput";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
 import { PageHeader } from "@/components/finance/PageHeader";
 import { formatPesoCompact } from "@/lib/gas";
@@ -543,7 +544,7 @@ export function ExpenseFormView({
             e.target.blur();
           }
         }}
-        className="flex flex-col gap-3.5"
+        className="flex flex-col gap-3"
         autoComplete="off"
       >
         {/* Unified Quick-Fill + Icon-only Receipt Scan (New entries only) */}
@@ -650,7 +651,7 @@ export function ExpenseFormView({
                     Clear
                   </button>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-2 gap-3">
                   <Field className="gap-1">
                     <FieldLabel>Unit Price</FieldLabel>
                     <Input
@@ -678,26 +679,17 @@ export function ExpenseFormView({
 
         {/* Amount & Type */}
         <Card>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="amountInput">Amount</Label>
-            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
-              <span className="text-2xl font-semibold text-muted-foreground">₱</span>
-              <input
-                id="amountInput"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                required
-                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[var(--ink-3)]"
-              />
-            </div>
+            <CurrencyInput
+              id="amountInput"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+              required
+            />
           </div>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label>Type</Label>
             <ToggleGroup<string>
               value={[type]}
@@ -753,7 +745,7 @@ export function ExpenseFormView({
             )}
           </Field>
 
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label>Status</Label>
             <ToggleGroup<string>
               value={[status]}
@@ -796,7 +788,7 @@ export function ExpenseFormView({
               <Skeleton className="h-10 w-full rounded-md" />
             ) : (
               <div
-                className="flex flex-wrap gap-1.5"
+                className="flex flex-wrap gap-2"
                 role="radiogroup"
                 aria-label="Category"
               >
@@ -809,7 +801,7 @@ export function ExpenseFormView({
                       role="radio"
                       aria-checked={isSelected}
                       onClick={() => setCategory(cat)}
-                      className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1.5 text-xs font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      className={`inline-flex cursor-pointer items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                         isSelected
                           ? "border-foreground bg-foreground text-background font-semibold"
                           : "border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground"
@@ -823,7 +815,7 @@ export function ExpenseFormView({
             )}
           </Field>
 
-          <div className={showDeadline ? "grid grid-cols-2 gap-2.5" : "grid grid-cols-1 gap-2.5"}>
+          <div className={showDeadline ? "grid grid-cols-2 gap-3" : "grid grid-cols-1 gap-3"}>
             <Field>
               <FieldLabel>Date</FieldLabel>
               <Input
@@ -868,7 +860,7 @@ export function ExpenseFormView({
             </CollapsibleTrigger>
 
             <CollapsiblePanel>
-              <div className="flex flex-col gap-3.5 border-t border-border px-4 pt-3.5 pb-4">
+              <div className="flex flex-col gap-3 border-t border-border px-4 pt-3 pb-4">
                 <Field>
                   <FieldLabel>Store / Platform</FieldLabel>
                   <StringAutocomplete
@@ -921,7 +913,7 @@ export function ExpenseFormView({
                   </div>
                 </Field>
 
-                <div className="flex flex-col gap-1.5">
+                <div className="flex flex-col gap-2">
                   <Label htmlFor="notesInput">Notes</Label>
                   <Textarea
                     id="notesInput"
@@ -932,7 +924,7 @@ export function ExpenseFormView({
                 </div>
 
                 {!isEditing && (
-                  <div className="-mx-4 flex flex-col gap-3 border-t border-border px-4 pt-3.5">
+                  <div className="-mx-4 flex flex-col gap-3 border-t border-border px-4 pt-3">
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <label

@@ -27,6 +27,7 @@ export function TransactionRow({
   return (
     <button
       type="button"
+      data-slot="transaction-row"
       onClick={() => onSelect(tx)}
       className="-mx-2 flex h-14 w-[calc(100%+1rem)] shrink-0 cursor-pointer items-center gap-3 rounded-md px-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
     >
@@ -51,8 +52,8 @@ export function TransactionRow({
           </div>
         </div>
 
-        <div className="mt-0.5 flex h-4 items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <div className="mt-0.5 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
             <span className="truncate">
               {tx.dateLabel} · {tx.account}
             </span>
@@ -60,7 +61,7 @@ export function TransactionRow({
               isPending && (
                 <Badge
                   variant={isPendingExpense ? "primary" : "outline"}
-                  className="h-4 shrink-0 py-0 text-[10px] leading-none"
+                  className="shrink-0"
                 >
                   Pending
                 </Badge>

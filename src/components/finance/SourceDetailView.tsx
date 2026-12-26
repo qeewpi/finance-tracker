@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { CurrencyInput } from "@/components/finance/CurrencyInput";
 import { TypeStatusIcon } from "@/components/finance/Icons";
 import { PageHeader } from "@/components/finance/PageHeader";
 import { formatPesoCompact } from "@/lib/gas";
@@ -240,31 +241,22 @@ export function SourceDetailView({
 
       <form id="sourceForm" onSubmit={handleSubmit} className="flex flex-col gap-4">
         <Card>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label htmlFor="editSourceBalance">Balance</Label>
-            <div className="flex items-center gap-2 rounded-md border border-border bg-card px-3.5 py-2.5 focus-within:border-ring focus-within:outline-2 focus-within:-outline-offset-1 focus-within:outline-ring/40">
-              <span className="text-2xl font-semibold text-muted-foreground">₱</span>
-              <input
-                id="editSourceBalance"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={balance}
-                onChange={(e) => {
-                  setBalance(e.target.value);
-                  if (e.target.value.trim() === "") setShouldLog(false);
-                }}
-                className="tabular-nums w-full bg-transparent text-3xl font-semibold tracking-tight text-foreground outline-none placeholder:text-[var(--ink-3)]"
-              />
-            </div>
+            <CurrencyInput
+              id="editSourceBalance"
+              value={balance}
+              onChange={(e) => {
+                setBalance(e.target.value);
+                if (e.target.value.trim() === "") setShouldLog(false);
+              }}
+            />
           </div>
 
           {hasDiff && (
-            <div className="flex flex-col gap-2.5 border-t border-border pt-3">
+            <div className="flex flex-col gap-3 border-t border-border pt-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 text-xs tabular-nums">
+                <div className="flex items-center gap-2 text-xs tabular-nums">
                   <span className="text-muted-foreground">
                     {formatPesoCompact(originalBalance)}
                   </span>
@@ -335,7 +327,7 @@ export function SourceDetailView({
               required
             />
           </Field>
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2">
             <Label>Type</Label>
             <Select
               value={type}

@@ -1,0 +1,123 @@
+import { expect, test } from "@playwright/test";
+import { mountApp, openExpenseForm, openMetrics } from "./fixtures";
+
+test.describe("Niche UX Quirks Regression Suite (docs/UI_QUIRKS.md)", () => {
+  test("Q-01: Enter inside Expense Form inputs blurs input and does NOT submit", async ({
+    page,
+  }) => {
+    await mountApp(page);
+    await openExpenseForm(page);
+
+    const amountInput = page.getByLabel("Amount");
+    await amountInput.fill("250");
+    await amountInput.press("Enter");
+
+    const isFocused = await amountInput.evaluate(
+      (el) => document.activeElement === el,
+    );
+    expect(isFocused).toBe(false);
+
+    const submitCalls = await page.evaluate(() => {
+      const calls = (window as unknown as { __gasCalls?: Array<{ fn: string }> })
+        .__gasCalls ?? [];
+      return calls.filter(
+        (c) => c.fn === "addExpenseEntry" || c.fn === "updateExpenseEntry",
+      ).length;
+    });
+    expect(submitCalls).toBe(0);
+  });
+
+  test("Q-02: Empty unfocused time input hides browser --:-- -- mask and shows clean Optional label", async ({
+    page,
+  }) => {
+    await mountApp(page);
+    await openExpenseForm(page);
+
+    await page.getByRole("button", { name: /More details/i }).click();
+    const timeInput = page.locator('input[type="time"].masked-time');
+    await timeInput.waitFor({ state: "visible" });
+
+    const timePlaceholder = timeInput.locator("..").getByText("Optional", { exact: true });
+    await expect(timeInput).toHaveClass(/is-empty/);
+    await expect(timePlaceholder).toBeVisible();
+
+    const color = await timeInput.evaluate((el) => getComputedStyle(el).color);
+    expect(color).toBe("rgba(0, 0, 0, 0)");
+
+    await timeInput.focus();
+    await expect(timePlaceholder).toBeHidden();
+  });
+
+  test("Q-03: CollapsiblePanel expansion does not clip BreakdownStatItem inside Metrics card", async ({
+    page,
+  }) => {
+    await mountApp(page);
+    await openMetrics(page);
+
+    const showMoreBtn = page.getByRole("button", { name: /Show \d+ more/i });
+    await showMoreBtn.waitFor({ state: "visible" });
+    await showMoreBtn.click();
+
+    await expect(page.getByRole("button", { name: /Show less/i })).toBeVisible();
+
+    await expect
+      .poll(async () =>
+        page.evaluate(() => {
+          const violations: string[] = [];
+          for (const item of document.querySelectorAll('[data-slot="breakdown-stat-item"]')) {
+            const card = item.closest('[data-slot="card"]');
+            const panel = item.closest('[data-slot="collapsible-panel"]');
+            const ir = item.getBoundingClientRect();
+            if (ir.width === 0 || ir.height === 0) continue;
+            for (const container of [card, panel]) {
+              if (!container) continue;
+              const cr = container.getBoundingClientRect();
+              if (
+                ir.left < cr.left - 1 ||
+                ir.right > cr.right + 1 ||
+                ir.top < cr.top - 1 ||
+                ir.bottom > cr.bottom + 1
+              ) {
+                violations.push(
+                  `item(${ir.left.toFixed(0)},${ir.top.toFixed(0)}..${ir.right.toFixed(0)},${ir.bottom.toFixed(0)}) outside ${container.getAttribute("data-slot")}(${cr.left.toFixed(0)},${cr.top.toFixed(0)}..${cr.right.toFixed(0)},${cr.bottom.toFixed(0)})`,
+                );
+              }
+            }
+          }
+          return violations;
+        }),
+      )
+      .toEqual([]);
+  });
+
+  test("Q-08: Base UI Dialog portal stacks cleanly above sticky PageHeader (#root isolation)", async ({
+    page,
+  }) => {
+    await mountApp(page);
+    await openMetrics(page);
+
+    const rootIsolation = await page.evaluate(() => {
+      const root = document.getElementById("root");
+      return root ? getComputedStyle(root).isolation : null;
+    });
+    expect(rootIsolation).toBe("isolate");
+
+    await page.getByRole("button", { name: "Manage categories" }).click();
+    const dialog = page.locator('[data-slot="dialog-content"]');
+    await dialog.waitFor({ state: "visible" });
+
+    // Confirm the center of the dialog receives pointer hits (not blocked by sticky header)
+    const box = await dialog.boundingBox();
+    expect(box).not.toBeNull();
+    if (box) {
+      const topElIsInsideDialog = await page.evaluate(
+        ({ x, y }) => {
+          const hit = document.elementFromPoint(x, y);
+          return Boolean(hit && hit.closest('[data-slot="dialog-content"]'));
+        },
+        { x: box.x + box.width / 2, y: box.y + box.height / 2 },
+      );
+      expect(topElIsInsideDialog).toBe(true);
+    }
+  });
+});

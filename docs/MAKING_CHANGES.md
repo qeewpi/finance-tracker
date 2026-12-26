@@ -4,13 +4,14 @@ Run all steps from the repo root (where `.git` and `.clasp.json` live). A succes
 
 ## Deployment Checklist
 
-1. **Build & typecheck the UI (when `src/` or `app.html` changed).** Regenerate `App.html`:
+1. **Verify, test & build the UI (when `src/` or `app.html` changed).** Regenerate `App.html`:
 
    ```powershell
-   npm run check:ui
-   npm run typecheck
+   npm run verify
    npm run build
    ```
+
+   *(Note: `npm run verify` runs `check:css` + `eslint` + `tsc --noEmit` + Playwright `test:ui`. If you intentionally changed visual layout, refresh golden screenshots with `npm run test:ui:update` after inspecting the diff.)*
 
 2. **Bump `HTML_CACHE_VERSION` in `Code.gs` (REQUIRED whenever `App.html` changes).** Increment `const HTML_CACHE_VERSION = <n>;` by 1 so the Web App serves the new `App.html` instead of a stale cached copy. **Do not skip this step or leave changes local-only.**
 

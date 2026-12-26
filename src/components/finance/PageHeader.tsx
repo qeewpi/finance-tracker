@@ -33,7 +33,7 @@ export function PageHeader({
           <h1 className="truncate text-center text-base font-semibold tracking-tight text-foreground">
             {title}
           </h1>
-          <div className="flex min-w-0 items-center justify-end gap-1.5">{right}</div>
+          <div className="flex min-w-0 items-center justify-end gap-2">{right}</div>
         </>
       )}
     </header>

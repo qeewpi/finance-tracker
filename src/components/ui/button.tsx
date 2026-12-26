@@ -9,9 +9,9 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "bg-primary text-primary-foreground hover:bg-[#bf1124] active:bg-[#a60e1f]",
+          "bg-primary text-primary-foreground hover:bg-brand-red-press active:bg-brand-red-active",
         destructive:
-          "border border-[var(--brand-red-tint-2)] bg-[var(--brand-red-tint)] text-[var(--brand-red)] hover:bg-[var(--brand-red-tint-2)]",
+          "border border-brand-red-tint-2 bg-brand-red-tint text-brand-red-ink hover:bg-brand-red-tint-2",
         "ghost-destructive":
           "text-destructive hover:bg-[var(--brand-red-tint)] hover:text-destructive",
         success:

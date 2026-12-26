@@ -72,7 +72,7 @@ function AutocompleteItem({
     <BaseAutocomplete.Item
       data-slot="autocomplete-item"
       className={cn(
-        "flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
       {...props}

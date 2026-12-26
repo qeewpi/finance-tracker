@@ -98,12 +98,12 @@ function SelectItem({
     <BaseSelect.Item
       data-slot="select-item"
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-2 pr-8 pl-2.5 text-sm font-medium outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        "relative flex w-full cursor-pointer select-none items-center gap-2 rounded-md py-2 pr-8 pl-3 text-sm font-medium outline-none data-[highlighted]:bg-secondary data-[highlighted]:text-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
         className,
       )}
       {...props}
     >
-      <BaseSelect.ItemIndicator className="absolute right-2.5 flex size-4 items-center justify-center">
+      <BaseSelect.ItemIndicator className="absolute right-3 flex size-4 items-center justify-center">
         <Check className="size-4 text-primary" />
       </BaseSelect.ItemIndicator>
       <BaseSelect.ItemText>{children}</BaseSelect.ItemText>

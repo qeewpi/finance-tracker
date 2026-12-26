@@ -10,8 +10,9 @@
 - **Always provide a concise overview of changes made** after completing any code, config, or file edit.
 
 ## Reference Docs (Read Before Acting)
-- **Design System & UX Principles**: Read `docs/DESIGN_SYSTEM.md` before any UI change (Base UI first, semantic tokens, flat aesthetic, componentization rules, UX principles, and the mandatory UI conformance gate).
-- **Making Changes & Deploying**: Follow `docs/MAKING_CHANGES.md` for the full `clasp` build/bump/commit/push/deploy checklist.
+- **Design System & UX Principles**: Read `docs/DESIGN_SYSTEM.md` before any UI change (deterministic Tailwind v4 lock-ins, 4px grid, 6-step typography scale, ESLint rules, Playwright checks, and manual UX principles).
+- **UI Quirks & Decisions**: Read `docs/UI_QUIRKS.md` before UI refactors so niche preferences (`Q-01`+) never regress. Whenever the user notes a new quirk or preference, log it in `docs/UI_QUIRKS.md` and automate a lint/Playwright check when possible.
+- **Making Changes & Deploying**: Follow `docs/MAKING_CHANGES.md` for the full verification + `clasp` build/bump/commit/push/deploy checklist.
 
 ## Git & Commits
 - Always use **Conventional Commits** (`feat:`, `fix:`, `docs:`, `refactor:`, `chore:`).

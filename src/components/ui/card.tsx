@@ -8,7 +8,7 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-3.5 rounded-xl border border-border p-4",
+        "bg-card text-card-foreground flex flex-col gap-3 rounded-xl border border-border p-4",
         className,
       )}
       {...props}
@@ -39,7 +39,7 @@ function CardHeaderLink({
       type="button"
       data-slot="card-header-link"
       className={cn(
-        "group -my-2 -mr-1.5 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-2 text-xs font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground active:text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring",
+        "group -my-2 -mr-2 inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-2 py-2 text-xs font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground active:text-foreground focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-ring",
         className,
       )}
       {...props}

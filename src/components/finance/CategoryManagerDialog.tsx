@@ -205,7 +205,7 @@ export function CategoryManagerDialog({
           </>
         ) : (
           <>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-3">
               <Button
                 type="button"
                 variant="outline"
@@ -221,7 +221,7 @@ export function CategoryManagerDialog({
               </DialogTitle>
             </div>
 
-            <div className="flex items-center gap-3 rounded-md border border-border bg-background px-3 py-2.5">
+            <div className="flex items-center gap-3 rounded-md border border-border bg-background px-3 py-2">
               <CategoryAvatar
                 styleOverride={{ icon: state.icon, color: state.color }}
               />
@@ -239,7 +239,7 @@ export function CategoryManagerDialog({
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-2">
               <Label htmlFor="categoryNameInput">Name</Label>
               <Input
                 id="categoryNameInput"
@@ -268,7 +268,7 @@ export function CategoryManagerDialog({
                 <span>Color</span>
                 <span>{activeColorLabel}</span>
               </div>
-              <div className="flex items-center justify-between gap-1.5">
+              <div className="flex items-center justify-between gap-2">
                 {CATEGORY_COLOR_OPTIONS.map((c) => {
                   const isSelected = state.color === c.key;
                   return (
@@ -286,7 +286,7 @@ export function CategoryManagerDialog({
                             : curr,
                         )
                       }
-                      className={`size-6.5 cursor-pointer rounded-full border-2 transition-transform outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                      className={`size-7 cursor-pointer rounded-full border-2 transition-transform outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
                         isSelected
                           ? "scale-110 border-foreground"
                           : "border-transparent"
@@ -303,7 +303,7 @@ export function CategoryManagerDialog({
                 <span>Icon</span>
                 <span>{activeIconLabel}</span>
               </div>
-              <div className="grid max-h-44 grid-cols-7 gap-1.5 overflow-y-auto pr-0.5">
+              <div className="grid max-h-44 grid-cols-7 gap-2 overflow-y-auto pr-0.5">
                 {CATEGORY_ICON_OPTIONS.map((opt) => {
                   const isSelected = state.icon === opt.key;
                   return (
@@ -353,7 +353,7 @@ export function CategoryManagerDialog({
               <>
                 <Separator />
                 {state.confirmingDelete ? (
-                  <div className="flex flex-col gap-2.5 rounded-md border border-border bg-background p-3">
+                  <div className="flex flex-col gap-3 rounded-md border border-border bg-background p-3">
                     <div className="text-sm font-medium text-foreground">
                       Delete &ldquo;{state.originalName}&rdquo;?
                       {state.originalCount > 0 && (
