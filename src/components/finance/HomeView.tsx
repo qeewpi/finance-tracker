@@ -439,7 +439,7 @@ export function HomeView({
                 {hideAmounts ? "•••••" : formatPesoCompact(kpis.expected)}
               </div>
               <div className="text-xs font-medium text-muted-foreground">
-                Expected
+                To receive
               </div>
             </Card>
 
@@ -462,7 +462,7 @@ export function HomeView({
                 {hideAmounts ? "•••••" : formatPesoCompact(kpis.unpaid)}
               </div>
               <div className="text-xs font-medium text-muted-foreground">
-                Unpaid
+                To pay
               </div>
             </Card>
           </div>
