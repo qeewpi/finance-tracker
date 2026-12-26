@@ -203,12 +203,6 @@ export function HomeView({
     });
   }, [transactions, activeStatusFilter, activeTypeFilters, subView, hideFutureDates, todayIso, searchQuery]);
 
-  const todayTransactions = useMemo(
-    () =>
-      filteredTransactions.filter((tx) => todayIso && tx.dateIso === todayIso),
-    [filteredTransactions, todayIso],
-  );
-
   const totalPages = Math.max(
     1,
     Math.ceil(filteredTransactions.length / ALL_TRANSACTIONS_PAGE_SIZE),
@@ -646,30 +640,6 @@ export function HomeView({
           hideAmounts={hideAmounts}
           onOpenMetrics={() => onSubViewChange("metrics")}
         />
-      )}
-
-      {/* Today's Transactions */}
-      {!isInitialLoading && subView === "home" && todayTransactions.length > 0 && (
-        <Card className="gap-3">
-          <CardHeader>
-            <CardTitle>Today&apos;s transactions</CardTitle>
-            <span className="text-xs font-semibold text-muted-foreground">
-              {todayTransactions.length}{" "}
-              {todayTransactions.length === 1 ? "entry" : "entries"}
-            </span>
-          </CardHeader>
-          <div className="flex flex-col gap-0.5">
-            {todayTransactions.map((tx) => (
-              <TransactionRow
-                key={`today-${tx.row}`}
-                tx={tx}
-                categoryStyles={data?.categoryStyles}
-                onSelect={onEditTransaction}
-                hideAmounts={hideAmounts}
-              />
-            ))}
-          </div>
-        </Card>
       )}
 
       {/* Recent / All Transactions */}

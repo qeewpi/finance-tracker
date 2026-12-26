@@ -24,6 +24,7 @@
   - Rename **Account** to **Source** in the expense form, and deduct expenses from the selected source's balance automatically.
   - Review and standardize **"On Hand"** terminology across the app (consider **Spendable** or **Available** for money you can spend).
 - [ ] **Transfer between sources:** Add a lightweight "Transfer" action inside **Sources** to move money between two sources (e.g., MariBank → Maya) without cluttering the New Entry transaction types.
+- [ ] **Expound Savings sources & Cash flow tracking:** Give `Savings` source types a transaction list of their own (deposits/withdrawals) so **Metrics → Cash flow → Savings** can derive monthly savings from savings transactions instead of reading the current `Savings` source balances directly.
 
 ## Archived
 

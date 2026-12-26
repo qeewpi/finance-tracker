@@ -4,7 +4,6 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
-  Clock,
   Loader2,
   MoreHorizontal,
   Trash2,
@@ -199,6 +198,7 @@ export function ExpenseFormView({
   const [status, setStatus] = useState(editingTx?.status || "Completed");
   const [date, setDate] = useState(editingTx?.dateIso || today);
   const [time, setTime] = useState(editingTx?.timeIso || "");
+  const [timeFocused, setTimeFocused] = useState(false);
   const [deadline, setDeadline] = useState(editingTx?.deadlineIso || "");
   const [notes, setNotes] = useState(editingTx?.notes || "");
   const [isRecurring, setIsRecurring] = useState(false);
@@ -880,32 +880,23 @@ export function ExpenseFormView({
                 </Field>
 
                 <Field>
-                  <div className="flex items-center justify-between gap-2">
-                    <FieldLabel htmlFor="timeInput">Time</FieldLabel>
-                    <button
-                      type="button"
-                      onClick={() => setTime(getCurrentTime24())}
-                      className="cursor-pointer rounded-md border border-border bg-secondary px-2 py-0.5 text-xs font-medium text-foreground transition-colors outline-none hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    >
-                      Use now ({formatTime12(getCurrentTime24())})
-                    </button>
-                  </div>
+                  <FieldLabel>Time</FieldLabel>
                   <div className="flex items-center gap-2">
                     <div className="relative min-w-0 flex-1">
                       <Input
-                        id="timeInput"
                         type="time"
                         value={time}
                         onChange={(e) => setTime(e.target.value)}
-                        className={`min-w-0 w-full appearance-none ${
-                          time ? "" : "text-transparent"
+                        onFocus={() => setTimeFocused(true)}
+                        onBlur={() => setTimeFocused(false)}
+                        className={`masked-time min-w-0 w-full appearance-none ${
+                          !time ? "is-empty" : ""
                         }`}
                       />
-                      {!time && (
-                        <div className="pointer-events-none absolute inset-y-0 left-3 flex items-center gap-2 text-sm text-[var(--ink-3)]">
-                          <Clock className="size-3.5 shrink-0" />
-                          <span>Select time (optional)</span>
-                        </div>
+                      {!time && !timeFocused && (
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-[var(--ink-3)]">
+                          Optional
+                        </span>
                       )}
                     </div>
                     {time && (
@@ -920,6 +911,13 @@ export function ExpenseFormView({
                         <X className="size-4" />
                       </Button>
                     )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setTime(getCurrentTime24())}
+                    >
+                      Now
+                    </Button>
                   </div>
                 </Field>
 
