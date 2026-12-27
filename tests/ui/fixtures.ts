@@ -53,6 +53,14 @@ export const MOCK_HOME_DATA: HomeDashboardData = {
     Cats: { icon: "cat", color: "indigo" },
     "Salary / Income": { icon: "wallet", color: "green" },
   },
+  budgets: [
+    { category: "__TOTAL__", limit: 15000, month: "" },
+    { category: "Household Items", limit: 2000, month: "" },
+    { category: "Groceries", limit: 5000, month: "" },
+    { category: "Food & Drinks", limit: 2500, month: "" },
+    { category: "Bills & Utilities", limit: 3000, month: "" },
+    { category: "Cats", limit: 1500, month: "" },
+  ],
   transactions: [
     {
       row: 9,
@@ -371,6 +379,26 @@ export async function mountApp(
         setCategoryStyle: () => ({ ok: true }),
         renameCategory: () => ({ ok: true }),
         deleteCategory: () => ({ ok: true }),
+        saveBudgets: (payload: unknown) => {
+          const p = (payload || {}) as {
+            month?: string;
+            totalLimit?: number;
+            categoryLimits?: Record<string, number>;
+          };
+          const next = [
+            ...(p.totalLimit && p.totalLimit > 0
+              ? [{ category: "__TOTAL__", limit: p.totalLimit, month: p.month || "" }]
+              : []),
+            ...Object.entries(p.categoryLimits || {})
+              .filter(([, v]) => v > 0)
+              .map(([category, limit]) => ({
+                category,
+                limit,
+                month: p.month || "",
+              })),
+          ];
+          return { ok: true, budgets: next };
+        },
       };
 
       const makeRunner = (
@@ -433,4 +461,9 @@ export async function openExpenseForm(page: Page) {
 export async function openSourceDetail(page: Page) {
   await page.locator('[data-slot="source-row"]').first().click();
   await page.getByLabel("Balance").waitFor({ state: "visible" });
+}
+
+export async function openBudgets(page: Page) {
+  await page.getByRole("button", { name: /View budgets/i }).click();
+  await page.getByText("Monthly Limit").waitFor({ state: "visible" });
 }

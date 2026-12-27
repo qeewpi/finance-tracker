@@ -125,6 +125,7 @@ interface ExpenseFormViewProps {
   bootstrap: AppBootstrapData | null;
   bootstrapLoading?: boolean;
   editingTx: Transaction | null;
+  prefill?: { category?: string; status?: string; type?: string } | null;
   saving: boolean;
   onBack: () => void;
   onSubmit: (payload: ExpenseEntryPayload, addAnother: boolean) => Promise<boolean>;
@@ -165,6 +166,7 @@ export function ExpenseFormView({
   bootstrap,
   bootstrapLoading = false,
   editingTx,
+  prefill,
   saving,
   onBack,
   onSubmit,
@@ -189,14 +191,18 @@ export function ExpenseFormView({
   const [amount, setAmount] = useState(
     editingTx ? String(editingTx.amount) : "",
   );
-  const [type, setType] = useState(editingTx?.type || "Expense");
+  const [type, setType] = useState(editingTx?.type || prefill?.type || "Expense");
   const [description, setDescription] = useState(editingTx?.description || "");
   const [account, setAccount] = useState(editingTx?.account || "");
-  const [category, setCategory] = useState(editingTx?.category || "");
+  const [category, setCategory] = useState(
+    editingTx?.category || prefill?.category || "",
+  );
   const [storePlatform, setStorePlatform] = useState(
     editingTx?.storePlatform || "",
   );
-  const [status, setStatus] = useState(editingTx?.status || "Completed");
+  const [status, setStatus] = useState(
+    editingTx?.status || prefill?.status || "Completed",
+  );
   const [date, setDate] = useState(editingTx?.dateIso || today);
   const [time, setTime] = useState(editingTx?.timeIso || "");
   const [timeFocused, setTimeFocused] = useState(false);

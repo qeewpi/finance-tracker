@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  BudgetLimitsView,
+  computeBudgetSummary,
+} from "@/components/finance/BudgetsView";
 import { ExpenseFormView } from "@/components/finance/ExpenseFormView";
 import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
 import type { SpendingRange } from "@/components/finance/MetricsView";
@@ -7,6 +11,7 @@ import { AppToastProvider, showToast } from "@/components/ui/toast";
 import { runGas } from "@/lib/gas";
 import type {
   AppBootstrapData,
+  BudgetRule,
   ExpenseEntryPayload,
   HomeDashboardData,
   SourceItem,
@@ -15,8 +20,14 @@ import type {
 
 type RouteState =
   | { view: "home"; subView: HomeSubView }
-  | { view: "form"; editingTx: Transaction | null; returnTo: HomeSubView }
-  | { view: "source-detail"; source: SourceItem | null; returnTo: HomeSubView };
+  | {
+      view: "form";
+      editingTx: Transaction | null;
+      prefill?: { category?: string; status?: string; type?: string } | null;
+      returnTo: HomeSubView;
+    }
+  | { view: "source-detail"; source: SourceItem | null; returnTo: HomeSubView }
+  | { view: "budget-limits"; returnTo: HomeSubView };
 
 const CACHE_KEY_HOME = "home_dashboard_v2";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
@@ -121,6 +132,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     undefined,
   );
   const [selectedMetricCatId, setSelectedMetricCatId] = useState<string | null>(null);
+  const [selectedBudgetMonth, setSelectedBudgetMonth] = useState<string | undefined>(
+    undefined,
+  );
+  const [selectedBudgetCatId, setSelectedBudgetCatId] = useState<string | null>(null);
   const [spendingRange, setSpendingRange] = useState<SpendingRange>("W");
   const [selectedSpendingBucketId, setSelectedSpendingBucketId] = useState<string | null>(
     null,
@@ -456,6 +471,57 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     }
   };
 
+  const handleSaveBudgets = async (payload: {
+    month: string;
+    totalLimit: number;
+    categoryLimits: Record<string, number>;
+  }) => {
+    const res = await runGas<{ ok: boolean; budgets: BudgetRule[] }>(
+      "saveBudgets",
+      payload,
+    );
+    setHomeData((curr) => {
+      if (!curr) return curr;
+      const updated = { ...curr, budgets: res.budgets };
+      writeCache(CACHE_KEY_HOME, updated);
+      return updated;
+    });
+  };
+
+  const budgetLimitsMeta = useMemo(() => {
+    const transactions = homeData?.transactions ?? [];
+    const todayIso = homeData?.todayIso ?? "";
+    const summary = computeBudgetSummary(
+      transactions,
+      homeData?.budgets,
+      todayIso,
+      selectedBudgetMonth,
+      homeData?.monthLabel,
+    );
+    const seen = new Map<string, string>();
+    for (const c of bootstrap?.categories ?? []) {
+      const trimmed = c.trim();
+      if (trimmed && trimmed.toLowerCase() !== "salary / income") {
+        seen.set(trimmed.toLowerCase(), trimmed);
+      }
+    }
+    for (const c of summary.categories) {
+      if (!seen.has(c.id)) seen.set(c.id, c.name);
+    }
+    return {
+      monthKey: summary.monthKey,
+      monthLabel: summary.monthLabel,
+      categories: Array.from(seen.values()),
+    };
+  }, [
+    homeData?.transactions,
+    homeData?.budgets,
+    homeData?.todayIso,
+    homeData?.monthLabel,
+    selectedBudgetMonth,
+    bootstrap?.categories,
+  ]);
+
   return (
     <AppToastProvider>
       {route.view === "home" && (
@@ -477,6 +543,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onSelectedMetricMonthChange={setSelectedMetricMonth}
           selectedMetricCatId={selectedMetricCatId}
           onSelectedMetricCatIdChange={setSelectedMetricCatId}
+          selectedBudgetMonth={selectedBudgetMonth}
+          onSelectedBudgetMonthChange={setSelectedBudgetMonth}
+          selectedBudgetCatId={selectedBudgetCatId}
+          onSelectedBudgetCatIdChange={setSelectedBudgetCatId}
           spendingRange={spendingRange}
           onSpendingRangeChange={setSpendingRange}
           selectedSpendingBucketId={selectedSpendingBucketId}
@@ -491,6 +561,17 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onNewEntry={() =>
             navigateTo({ view: "form", editingTx: null, returnTo: route.subView })
           }
+          onAddPlannedItem={(category) =>
+            navigateTo({
+              view: "form",
+              editingTx: null,
+              prefill: { category, status: "Pending", type: "Expense" },
+              returnTo: route.subView,
+            })
+          }
+          onOpenBudgetLimits={() =>
+            navigateTo({ view: "budget-limits", returnTo: route.subView })
+          }
           onEditTransaction={(tx) =>
             navigateTo({ view: "form", editingTx: tx, returnTo: route.subView })
           }
@@ -504,11 +585,29 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         />
       )}
 
+      {route.view === "budget-limits" && (
+        <BudgetLimitsView
+          monthKey={budgetLimitsMeta.monthKey}
+          monthLabel={budgetLimitsMeta.monthLabel}
+          categories={budgetLimitsMeta.categories}
+          categoryStyles={homeData?.categoryStyles}
+          budgets={homeData?.budgets}
+          onBack={() =>
+            navigateTo(
+              { view: "home", subView: route.returnTo },
+              { restoreScroll: true },
+            )
+          }
+          onSave={handleSaveBudgets}
+        />
+      )}
+
       {route.view === "form" && (
         <ExpenseFormView
           bootstrap={bootstrap}
           bootstrapLoading={!bootstrap && bootstrapLoading}
           editingTx={route.editingTx}
+          prefill={route.prefill}
           saving={saving}
           onBack={() =>
             navigateTo(
