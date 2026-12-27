@@ -3,12 +3,13 @@ const SHEET_EXPENSES = "Monthly Expenses";
 const SHEET_CATALOG = "Catalog Lookup";
 const SHEET_SOURCES = "Sources";
 const SHEET_RECURRING = "Recurring";
+const SHEET_BUDGETS = "Budgets";
 const HEADER_ROW = 8;
 const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 137;
+const HTML_CACHE_VERSION = 138;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v11";
@@ -458,6 +459,7 @@ function getHomeDashboardData(forceRefresh) {
     sources: sources,
     transactions: transactions,
     categoryStyles: getCategoryStyles_(),
+    budgets: readBudgets_(),
   };
 
   putChunkedCache_(cache, CACHE_KEY_HOME, result, CACHE_TTL_HOME);
@@ -1820,5 +1822,89 @@ function deleteCategory(name) {
     reassignedTo: "Uncategorized",
     updatedCount: updatedCount,
     categoryStyles: getCategoryStyles_(),
+  };
+}
+
+function readBudgets_() {
+  const sheet = getWorkbook_().getSheetByName(SHEET_BUDGETS);
+  if (!sheet) return [];
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+  const rows = sheet.getRange(2, 1, lastRow - 1, 4).getValues();
+  const budgets = [];
+  for (let i = 0; i < rows.length; i++) {
+    const rawCat = String(rows[i][0] || "").trim();
+    if (!rawCat) continue;
+    const category = rawCat === "__TOTAL__" ? "__TOTAL__" : normalizeCategory_(rawCat);
+    const rawLimit = rows[i][1];
+    const limit =
+      typeof rawLimit === "number"
+        ? rawLimit
+        : Number(String(rawLimit || "0").replace(/[^0-9.-]/g, "")) || 0;
+    const rawMonth = rows[i][2];
+    let month = "";
+    if (rawMonth instanceof Date && !isNaN(rawMonth.getTime())) {
+      month = Utilities.formatDate(rawMonth, getTimeZone_(), "yyyy-MM");
+    } else {
+      month = String(rawMonth || "").trim().slice(0, 7);
+    }
+    const notes = String(rows[i][3] || "").trim();
+    if (limit > 0) {
+      budgets.push({
+        category: category,
+        limit: limit,
+        month: month,
+        notes: notes,
+      });
+    }
+  }
+  return budgets;
+}
+
+function ensureBudgetsSheet_() {
+  const ss = getWorkbook_();
+  let sheet = ss.getSheetByName(SHEET_BUDGETS);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_BUDGETS);
+    sheet.getRange(1, 1, 1, 4).setValues([["Category", "Monthly Limit", "Month", "Notes"]]);
+    sheet.setFrozenRows(1);
+    sheet.getRange(2, 2, 50, 1).setNumberFormat("#,##0.00");
+  }
+  return sheet;
+}
+
+function saveBudgets(payload) {
+  const body = payload || {};
+  const monthScope = String(body.month || "").trim().slice(0, 7);
+  const totalLimit = Math.max(0, Number(body.totalLimit) || 0);
+  const categoryLimits =
+    body.categoryLimits && typeof body.categoryLimits === "object" ? body.categoryLimits : {};
+
+  const existing = readBudgets_().filter((b) => String(b.month || "") !== monthScope);
+  const nextRows = existing.map((b) => [b.category, b.limit, b.month || "", b.notes || ""]);
+
+  if (totalLimit > 0) {
+    nextRows.push(["__TOTAL__", totalLimit, monthScope, ""]);
+  }
+  Object.keys(categoryLimits).forEach((cat) => {
+    const trimmed = String(cat || "").trim();
+    const val = Math.max(0, Number(categoryLimits[cat]) || 0);
+    if (trimmed && val > 0) {
+      nextRows.push([trimmed, val, monthScope, ""]);
+    }
+  });
+
+  const sheet = ensureBudgetsSheet_();
+  const maxClear = Math.max(sheet.getLastRow(), 2);
+  if (maxClear >= 2) {
+    sheet.getRange(2, 1, maxClear - 1, 4).clearContent();
+  }
+  if (nextRows.length > 0) {
+    sheet.getRange(2, 1, nextRows.length, 4).setValues(nextRows);
+  }
+  invalidateDataCaches_();
+  return {
+    ok: true,
+    budgets: readBudgets_(),
   };
 }

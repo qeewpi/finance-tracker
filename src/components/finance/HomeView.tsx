@@ -33,6 +33,11 @@ import {
 } from "@/components/finance/TransactionPagination";
 import { SourceRow } from "@/components/finance/SourceRow";
 import {
+  BudgetsViewContent,
+  HomeBudgetCard,
+  computeBudgetSummary,
+} from "@/components/finance/BudgetsView";
+import {
   HomeMetricsCard,
   MetricsViewContent,
   computeMetricsSummary,
@@ -50,7 +55,12 @@ import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatPesoParts, runGas } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
-export type HomeSubView = "home" | "all-transactions" | "all-sources" | "metrics";
+export type HomeSubView =
+  | "home"
+  | "all-transactions"
+  | "all-sources"
+  | "metrics"
+  | "budgets";
 
 interface HomeViewProps {
   data: HomeDashboardData | null;
@@ -65,6 +75,10 @@ interface HomeViewProps {
   onSelectedMetricMonthChange: (monthKey: string | undefined) => void;
   selectedMetricCatId: string | null;
   onSelectedMetricCatIdChange: (id: string | null) => void;
+  selectedBudgetMonth: string | undefined;
+  onSelectedBudgetMonthChange: (monthKey: string | undefined) => void;
+  selectedBudgetCatId: string | null;
+  onSelectedBudgetCatIdChange: (id: string | null) => void;
   spendingRange: SpendingRange;
   onSpendingRangeChange: (range: SpendingRange) => void;
   selectedSpendingBucketId: string | null;
@@ -77,6 +91,8 @@ interface HomeViewProps {
   onToggleIncludeSavings: (next: boolean) => void;
   onMarkPaid: (row: number) => void;
   onNewEntry: () => void;
+  onAddPlannedItem: (category: string) => void;
+  onOpenBudgetLimits: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onEditSource: (source: SourceItem | null) => void;
 }
@@ -116,6 +132,10 @@ export function HomeView({
   onSelectedMetricMonthChange: setSelectedMetricMonth,
   selectedMetricCatId,
   onSelectedMetricCatIdChange,
+  selectedBudgetMonth,
+  onSelectedBudgetMonthChange: setSelectedBudgetMonth,
+  selectedBudgetCatId,
+  onSelectedBudgetCatIdChange,
   spendingRange,
   onSpendingRangeChange,
   selectedSpendingBucketId,
@@ -128,6 +148,8 @@ export function HomeView({
   onToggleIncludeSavings,
   onMarkPaid: _onMarkPaid,
   onNewEntry,
+  onAddPlannedItem,
+  onOpenBudgetLimits,
   onEditTransaction,
   onEditSource,
 }: HomeViewProps) {
@@ -229,6 +251,18 @@ export function HomeView({
     [transactions, todayIso, selectedMetricMonth, data?.monthLabel],
   );
 
+  const budgetSummary = useMemo(
+    () =>
+      computeBudgetSummary(
+        transactions,
+        data?.budgets,
+        todayIso,
+        selectedBudgetMonth,
+        data?.monthLabel,
+      ),
+    [transactions, data?.budgets, todayIso, selectedBudgetMonth, data?.monthLabel],
+  );
+
   const heroParts = formatPesoParts(kpis.availableCash);
   const projectedParts = formatPesoParts(kpis.projectedMonthEnd);
 
@@ -239,11 +273,16 @@ export function HomeView({
         ? "Sources"
         : subView === "metrics"
           ? "Metrics"
-          : "Expenses";
+          : subView === "budgets"
+            ? "Budgets"
+            : "Expenses";
 
   const isInitialLoading = !data && loading;
   const isSearchActive =
-    searchOpen && subView !== "all-sources" && subView !== "metrics";
+    searchOpen &&
+    subView !== "all-sources" &&
+    subView !== "metrics" &&
+    subView !== "budgets";
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-28">
@@ -622,17 +661,41 @@ export function HomeView({
         />
       )}
 
-      {/* Home Metrics Card */}
-      {!isInitialLoading && subView === "home" && (
-        <HomeMetricsCard
-          summary={metricsSummary}
+      {/* Budgets Sub-view */}
+      {!isInitialLoading && subView === "budgets" && (
+        <BudgetsViewContent
+          summary={budgetSummary}
+          categoryStyles={data?.categoryStyles}
           hideAmounts={hideAmounts}
-          onOpenMetrics={() => onSubViewChange("metrics")}
+          selectedCatId={selectedBudgetCatId}
+          onSelectedCatIdChange={onSelectedBudgetCatIdChange}
+          onSelectMonth={setSelectedBudgetMonth}
+          onSelectTransaction={onEditTransaction}
+          onAddPlannedItem={onAddPlannedItem}
+          onOpenEditor={onOpenBudgetLimits}
         />
       )}
 
+      {/* Home Metrics & Budget Cards */}
+      {!isInitialLoading && subView === "home" && (
+        <>
+          <HomeMetricsCard
+            summary={metricsSummary}
+            hideAmounts={hideAmounts}
+            onOpenMetrics={() => onSubViewChange("metrics")}
+          />
+          <HomeBudgetCard
+            summary={budgetSummary}
+            hideAmounts={hideAmounts}
+            onOpenBudgets={() => onSubViewChange("budgets")}
+            onEditBudgets={onOpenBudgetLimits}
+          />
+        </>
+      )}
+
       {/* Recent / All Transactions */}
-      {!isInitialLoading && subView !== "all-sources" && subView !== "metrics" && (
+      {!isInitialLoading &&
+        (subView === "home" || subView === "all-transactions") && (
         <Card className="gap-3">
           <CardHeader>
             <CardTitle>

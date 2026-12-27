@@ -45,6 +45,13 @@ export interface CategoryStyle {
 
 export type CategoryStylesMap = Record<string, CategoryStyle>;
 
+export interface BudgetRule {
+  category: string;
+  limit: number;
+  month: string;
+  notes?: string;
+}
+
 export interface HomeDashboardData {
   monthLabel: string;
   todayIso: string;
@@ -55,6 +62,7 @@ export interface HomeDashboardData {
   sources: SourceItem[];
   transactions: Transaction[];
   categoryStyles?: CategoryStylesMap;
+  budgets?: BudgetRule[];
 }
 
 export interface CatalogItem {
