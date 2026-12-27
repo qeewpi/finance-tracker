@@ -52,7 +52,7 @@ import {
   TransactionsListSkeleton,
 } from "@/components/finance/Skeletons";
 import { TransactionRow } from "@/components/finance/TransactionRow";
-import { formatPesoCompact, formatPesoParts, runGas } from "@/lib/gas";
+import { formatPesoCompact, formatPesoParts, formatWholePeso, runGas } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
 export type HomeSubView =
@@ -220,6 +220,15 @@ export function HomeView({
       return true;
     });
   }, [transactions, activeStatusFilter, activeTypeFilters, hideFutureDates, todayIso, searchQuery]);
+
+  const showFilteredTotal = activeTypeFilters.length === 1;
+  const filteredTotal = useMemo(
+    () =>
+      showFilteredTotal
+        ? filteredTransactions.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
+        : 0,
+    [filteredTransactions, showFilteredTotal],
+  );
 
   const totalPages = Math.max(
     1,
@@ -706,15 +715,22 @@ export function HomeView({
             {subView === "home" ? (
               <CardHeaderLink
                 aria-label="View all transactions"
+                className="tabular-nums"
                 onClick={() => navigateToTransactions("All", [])}
               >
                 {filteredTransactions.length}{" "}
                 {filteredTransactions.length === 1 ? "entry" : "entries"}
+                {showFilteredTotal
+                  ? ` · ${hideAmounts ? "•••••" : formatWholePeso(filteredTotal)}`
+                  : ""}
               </CardHeaderLink>
             ) : (
-              <span className="text-xs font-semibold text-muted-foreground">
+              <span className="tabular-nums text-xs font-semibold text-muted-foreground">
                 {filteredTransactions.length}{" "}
                 {filteredTransactions.length === 1 ? "entry" : "entries"}
+                {showFilteredTotal
+                  ? ` · ${hideAmounts ? "•••••" : formatWholePeso(filteredTotal)}`
+                  : ""}
               </span>
             )}
           </CardHeader>
