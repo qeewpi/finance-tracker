@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { mountApp, openExpenseForm, openMetrics } from "./fixtures";
+import { mountApp, openBudgets, openExpenseForm, openMetrics } from "./fixtures";
 
 test.describe("Niche UX Quirks Regression Suite (docs/UI_QUIRKS.md)", () => {
   test("Q-01: Enter inside Expense Form inputs blurs input and does NOT submit", async ({
@@ -119,5 +119,32 @@ test.describe("Niche UX Quirks Regression Suite (docs/UI_QUIRKS.md)", () => {
       );
       expect(topElIsInsideDialog).toBe(true);
     }
+  });
+
+  test("Q-14 & Q-16: Single secondary header action is direct (no overflow menu) and matching preset chip highlights active", async ({
+    page,
+  }) => {
+    await mountApp(page);
+    await openBudgets(page);
+
+    await page.getByRole("button", { name: /Edit budgets/i }).click();
+    await page.getByRole("heading", { name: "Budget Limits" }).waitFor({ state: "visible" });
+
+    // Edit Household Items (mock limit is 2000, matching the ₱2,000 preset chip)
+    await page.getByRole("button", { name: /Household Items/i }).click();
+    await page.getByLabel("Monthly limit").waitFor({ state: "visible" });
+
+    // Q-14: Direct Clear cap icon button in PageHeader (no single-item More options menu)
+    await expect(page.getByRole("button", { name: "Clear cap" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "More options" })).toHaveCount(0);
+
+    // Q-16: Matching preset chip (₱2,000) renders with active foreground background
+    const activePreset = page.getByRole("button", { name: "₱2,000" });
+    const inactivePreset = page.getByRole("button", { name: "₱1,000" });
+    const [activeBg, inactiveBg] = await Promise.all([
+      activePreset.evaluate((el) => getComputedStyle(el).backgroundColor),
+      inactivePreset.evaluate((el) => getComputedStyle(el).backgroundColor),
+    ]);
+    expect(activeBg).not.toBe(inactiveBg);
   });
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { mountApp, openExpenseForm, openMetrics } from "./fixtures";
+import { mountApp, openBudgets, openExpenseForm, openMetrics } from "./fixtures";
 
 const ALLOWED_FONT_SIZES = [12, 14, 16, 24, 30, 36];
 const ALLOWED_FONT_WEIGHTS = [400, 500, 600];
@@ -103,6 +103,25 @@ test("Typography scale, weights, hierarchy, and tabular numerals hold across vie
   await openMetrics(page);
   await assertTypographyScale(page, "Metrics");
 
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByText("Total Balance").waitFor({ state: "visible" });
+
+  await openBudgets(page);
+  await page.locator('[data-slot="budget-category-row"]').first().click();
+  await assertTypographyScale(page, "Budgets");
+
+  await page.getByRole("button", { name: /Edit budgets/i }).click();
+  await page.getByRole("heading", { name: "Budget Limits" }).waitFor({ state: "visible" });
+  await assertTypographyScale(page, "Budget Limits Step 1");
+
+  await page.getByRole("button", { name: /Edit monthly limit/i }).click();
+  await page.getByLabel("Monthly limit").waitFor({ state: "visible" });
+  await assertTypographyScale(page, "Budget Limits Step 2");
+
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByRole("heading", { name: "Budget Limits" }).waitFor({ state: "visible" });
+  await page.getByRole("button", { name: "Back" }).click();
+  await page.getByText("Monthly Limit").waitFor({ state: "visible" });
   await page.getByRole("button", { name: "Back" }).click();
   await page.getByText("Total Balance").waitFor({ state: "visible" });
 

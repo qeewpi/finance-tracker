@@ -13,7 +13,6 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -29,6 +28,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ConfirmDialog } from "@/components/finance/ConfirmDialog";
 import { CurrencyInput } from "@/components/finance/CurrencyInput";
 import { TypeStatusIcon } from "@/components/finance/Icons";
 import { PageHeader } from "@/components/finance/PageHeader";
@@ -203,39 +203,17 @@ export function SourceDetailView({
             </DialogContent>
           </Dialog>
 
-          <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Delete {source.name}?</DialogTitle>
-                <DialogDescription>
-                  This removes the source permanently.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={saving}
-                  onClick={() => setConfirmingDelete(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="w-full"
-                  disabled={saving}
-                  onClick={() => {
-                    setConfirmingDelete(false);
-                    onDelete(source.id || source.name);
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <ConfirmDialog
+            open={confirmingDelete}
+            onOpenChange={setConfirmingDelete}
+            title={`Delete ${source.name}?`}
+            description="This removes the source permanently."
+            disabled={saving}
+            onConfirm={() => {
+              setConfirmingDelete(false);
+              onDelete(source.id || source.name);
+            }}
+          />
         </>
       )}
 

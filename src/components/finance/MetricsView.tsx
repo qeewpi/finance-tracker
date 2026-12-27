@@ -22,6 +22,11 @@ import {
   type ManagedCategoryItem,
 } from "@/components/finance/CategoryManagerDialog";
 import { MetricAmount } from "@/components/finance/MetricAmount";
+import { MonthSwitcher } from "@/components/finance/MonthSwitcher";
+import {
+  SegmentedBar,
+  SegmentedBarLegend,
+} from "@/components/finance/SegmentedBar";
 import {
   TransactionFilterStrip,
   type TransactionStatusFilter,
@@ -369,65 +374,34 @@ export function HomeMetricsCard({
 
         {summary.categories.length > 0 ? (
           <>
-            <div className="flex w-full items-center gap-1">
-              {summary.categories.map((cat) => {
-                const isDimmed = selected !== null && selected.id !== cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() =>
-                      setSelectedId((curr) => (curr === cat.id ? null : cat.id))
-                    }
-                    className="h-3.5 min-w-[10px] cursor-pointer rounded-sm transition-opacity outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-                    style={{
-                      flex: `${cat.total} 1 0%`,
-                      backgroundColor: cat.color,
-                      opacity: isDimmed ? 0.24 : 1,
-                    }}
-                    title={
-                      hideAmounts
-                        ? `${cat.name}: •••••`
-                        : `${cat.name}: ${formatPesoCompact(cat.total)} (${Math.round(cat.pct)}%)`
-                    }
-                    aria-label={`${cat.name}: ${Math.round(cat.pct)}%`}
-                  />
-                );
-              })}
-            </div>
+            <SegmentedBar
+              segments={summary.categories.map((cat) => ({
+                id: cat.id,
+                value: cat.total,
+                color: cat.color,
+                title: hideAmounts
+                  ? `${cat.name}: •••••`
+                  : `${cat.name}: ${formatPesoCompact(cat.total)} (${Math.round(cat.pct)}%)`,
+                ariaLabel: `${cat.name}: ${Math.round(cat.pct)}%`,
+              }))}
+              selectedId={selected?.id ?? null}
+              onSelect={(id) =>
+                setSelectedId((curr) => (curr === id ? null : id))
+              }
+            />
 
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              {legendItems.map((cat) => {
-                const isSelected = selected?.id === cat.id;
-                const isDimmed = selected !== null && !isSelected;
-                return (
-                  <button
-                    key={`legend-${cat.id}`}
-                    type="button"
-                    onClick={() =>
-                      setSelectedId((curr) => (curr === cat.id ? null : cat.id))
-                    }
-                    className={`inline-flex cursor-pointer items-center gap-2 rounded-sm text-xs transition-opacity outline-none focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                      isSelected
-                        ? "font-semibold text-foreground"
-                        : "font-medium text-muted-foreground"
-                    }`}
-                    style={{ opacity: isDimmed ? 0.45 : 1 }}
-                  >
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: cat.color }}
-                    />
-                    <span>{cat.name}</span>
-                  </button>
-                );
-              })}
-              {extraCount > 0 && (
-                <span className="text-xs font-medium text-muted-foreground">
-                  +{extraCount} more
-                </span>
-              )}
-            </div>
+            <SegmentedBarLegend
+              items={legendItems.map((cat) => ({
+                id: cat.id,
+                label: cat.name,
+                color: cat.color,
+              }))}
+              selectedId={selected?.id ?? null}
+              onSelect={(id) =>
+                setSelectedId((curr) => (curr === id ? null : id))
+              }
+              extraCount={extraCount}
+            />
           </>
         ) : (
           <p className="py-1 text-sm text-muted-foreground">
@@ -1371,34 +1345,16 @@ export function MetricsViewContent({
   return (
     <div className="flex flex-col gap-4">
       {/* Month Switcher */}
-      <div className="flex items-center justify-between gap-2">
-        {summary.availableMonths.length > 1 ? (
-          <ToggleGroup<string>
-            value={[summary.monthKey]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked) {
-                onSelectedCatIdChange(null);
-                onSelectMonth(picked);
-              }
-            }}
-            aria-label="Select month"
-          >
-            {summary.availableMonths.slice(0, 4).map((m) => (
-              <ToggleGroupItem key={m.key} value={m.key}>
-                {m.shortLabel}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        ) : (
-          <span className="text-xs font-semibold text-foreground">
-            {summary.monthLabel}
-          </span>
-        )}
-        <span className="text-xs font-medium text-muted-foreground">
-          {summary.yearLabel}
-        </span>
-      </div>
+      <MonthSwitcher
+        months={summary.availableMonths}
+        monthKey={summary.monthKey}
+        monthLabel={summary.monthLabel}
+        yearLabel={summary.yearLabel}
+        onSelectMonth={(picked) => {
+          onSelectedCatIdChange(null);
+          onSelectMonth(picked);
+        }}
+      />
 
       {/* Cash Flow Card: Income vs Expenses vs Savings vs Leftover */}
       <CashFlowCard

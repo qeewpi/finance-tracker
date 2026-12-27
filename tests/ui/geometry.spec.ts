@@ -90,10 +90,10 @@ async function assertCommonGeometry(page: Page, viewName: string) {
       }
     }
 
-    // 6. Check row-wise alignment in TransactionRow and BreakdownStatItem (Q-05)
+    // 6. Check row-wise alignment in TransactionRow, BreakdownStatItem, and BudgetCategoryRow (Q-05)
     const rowAlignmentViolations: string[] = [];
     for (const row of document.querySelectorAll(
-      '[data-slot="transaction-row"], [data-slot="breakdown-stat-item"]',
+      '[data-slot="transaction-row"], [data-slot="breakdown-stat-item"], [data-slot="budget-category-row"]',
     )) {
       const pair = row.querySelector(".items-baseline.justify-between");
       if (!pair || pair.children.length < 2) continue;
@@ -107,6 +107,28 @@ async function assertCommonGeometry(page: Page, viewName: string) {
       }
     }
 
+    // 7. Check segmented progress bar uniformity (Q-12): rounded-sm (6px) segments with gap
+    const segmentedBarViolations: string[] = [];
+    for (const bar of document.querySelectorAll('[data-slot="segmented-bar"]')) {
+      const barRect = bar.getBoundingClientRect();
+      if (barRect.width === 0 || barRect.height === 0) continue;
+      const barStyle = getComputedStyle(bar);
+      const gap = parseFloat(barStyle.columnGap || barStyle.gap || "0");
+      if (bar.children.length > 1 && gap < 1.5) {
+        segmentedBarViolations.push(`segmented-bar missing segment gap (${gap}px)`);
+      }
+      for (const seg of bar.children) {
+        const segRect = seg.getBoundingClientRect();
+        if (segRect.width === 0 || segRect.height === 0) continue;
+        const radius = parseFloat(getComputedStyle(seg).borderTopLeftRadius);
+        if (Math.abs(radius - 6) > 0.6) {
+          segmentedBarViolations.push(
+            `segmented-bar child radius=${radius}px (expected 6px rounded-sm)`,
+          );
+        }
+      }
+    }
+
     return {
       vw,
       scrollW,
@@ -116,6 +138,7 @@ async function assertCommonGeometry(page: Page, viewName: string) {
       cardPaddingViolations,
       headerRightEdges,
       rowAlignmentViolations,
+      segmentedBarViolations,
     };
   });
 
@@ -134,6 +157,10 @@ async function assertCommonGeometry(page: Page, viewName: string) {
   expect(
     report.rowAlignmentViolations,
     `${viewName}: baseline row alignment drift (Q-05)`,
+  ).toEqual([]);
+  expect(
+    report.segmentedBarViolations,
+    `${viewName}: segmented progress bar drift (Q-12)`,
   ).toEqual([]);
 
   if (report.cardTitleXs.length > 1) {

@@ -28,7 +28,6 @@ import {
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -40,6 +39,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ConfirmDialog } from "@/components/finance/ConfirmDialog";
 import { CurrencyInput } from "@/components/finance/CurrencyInput";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
 import { PageHeader } from "@/components/finance/PageHeader";
@@ -501,43 +501,25 @@ export function ExpenseFormView({
             </DialogContent>
           </Dialog>
 
-          <Dialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Delete entry?</DialogTitle>
-                <DialogDescription>
-                  This permanently removes{" "}
-                  <span className="font-medium text-foreground">
-                    {editingTx.description}
-                  </span>
-                  .
-                </DialogDescription>
-              </DialogHeader>
-              <div className="grid grid-cols-2 gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  disabled={saving}
-                  onClick={() => setConfirmingDelete(false)}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  className="w-full"
-                  disabled={saving}
-                  onClick={() => {
-                    setConfirmingDelete(false);
-                    onDelete(editingTx.row);
-                  }}
-                >
-                  Delete
-                </Button>
-              </div>
-            </DialogContent>
-          </Dialog>
+          <ConfirmDialog
+            open={confirmingDelete}
+            onOpenChange={setConfirmingDelete}
+            title="Delete entry?"
+            description={
+              <>
+                This permanently removes{" "}
+                <span className="font-medium text-foreground">
+                  {editingTx.description}
+                </span>
+                .
+              </>
+            }
+            disabled={saving}
+            onConfirm={() => {
+              setConfirmingDelete(false);
+              onDelete(editingTx.row);
+            }}
+          />
         </>
       )}
 
