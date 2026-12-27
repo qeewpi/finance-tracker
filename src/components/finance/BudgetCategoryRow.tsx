@@ -1,4 +1,5 @@
 import { CategoryAvatar } from "@/components/finance/Icons";
+import { SegmentedBar } from "@/components/finance/SegmentedBar";
 import { formatWholePeso } from "@/lib/gas";
 import type { CategoryStylesMap } from "@/types/finance";
 
@@ -34,19 +35,10 @@ export function BudgetCategoryRow({
   const remainingSeg = hasCap ? Math.max(0, limit - totalUsed) : 0;
   const barSegs = hasCap
     ? [
-        paid > 0
-          ? { key: "paid", val: paid, color: barColor, opacity: 1 }
-          : null,
-        pending > 0
-          ? { key: "pending", val: pending, color: barColor, opacity: 0.35 }
-          : null,
-        remainingSeg > 0
-          ? { key: "left", val: remainingSeg, color: "var(--metric-12)", opacity: 1 }
-          : null,
-      ].filter(
-        (s): s is { key: string; val: number; color: string; opacity: number } =>
-          Boolean(s),
-      )
+        { id: "paid", value: paid, color: barColor, opacity: 1 },
+        { id: "pending", value: pending, color: barColor, opacity: 0.35 },
+        { id: "left", value: remainingSeg, color: "var(--metric-12)", opacity: 1 },
+      ]
     : [];
 
   return (
@@ -102,20 +94,8 @@ export function BudgetCategoryRow({
           </span>
         </div>
 
-        {barSegs.length > 0 && (
-          <div className="mt-2 flex h-1 w-full items-center gap-0.5">
-            {barSegs.map((seg) => (
-              <span
-                key={seg.key}
-                className="h-full rounded-sm"
-                style={{
-                  flex: `${seg.val} 1 0%`,
-                  backgroundColor: seg.color,
-                  opacity: seg.opacity,
-                }}
-              />
-            ))}
-          </div>
+        {hasCap && (
+          <SegmentedBar segments={barSegs} size="sm" className="mt-2" />
         )}
       </div>
     </button>

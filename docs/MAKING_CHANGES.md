@@ -25,7 +25,7 @@ Run all steps from the repo root (where `.git` and `.clasp.json` live). A succes
    git push
    ```
 
-5. **Push files to Apps Script.** Run and confirm files pushed successfully:
+5. **Push files to Apps Script.** Run and confirm files pushed successfully (if running in a remote/headless environment without `~/.clasprc.json`, install `@google/clasp` and run `clasp login --no-localhost` first):
 
    ```powershell
    clasp push --force

@@ -13,12 +13,13 @@ Apply clean, minimal, verified UI fixes in `finance-tracker` while preserving ex
    - Run `npm run verify` (or use `audit-ui` findings from this conversation).
 2. **Inspect tokens, primitives & quirks**:
    - Read `src/index.css`, `docs/UI_QUIRKS.md`, and the relevant wrappers in `src/components/ui/` or `src/components/finance/`.
-   - Prefer updating or extracting a **shared primitive** when a pattern repeats across 2+ places.
+   - **Reuse first**: replace ad-hoc inline UI with an existing shared component whenever one fits.
+   - **Proactive extraction**: extract any UI pattern likely to be reused in the future into `src/components/ui/` or `src/components/finance/` and refactor existing call sites to share it.
 3. **Respect approval rules**:
    - Fix mechanical lint/geometry/a11y/token violations directly.
    - If a fix visibly alters screen layout or navigation, pause and show a 1:1 preview (per `AGENTS.md`) before editing.
 4. **Promote new quirks**:
-   - If the fix addresses a new niche quirk or regression, add a `Q-XX` row to `docs/UI_QUIRKS.md` and a matching ESLint rule or Playwright test when possible.
+   - If the fix addresses a new niche quirk or regression, follow `.agents/skills/learn/SKILL.md` to add a `Q-XX` row to `docs/UI_QUIRKS.md` and automate an ESLint rule or Playwright test when possible.
 5. **Verify everything** (from repo root):
    ```powershell
    npm run verify

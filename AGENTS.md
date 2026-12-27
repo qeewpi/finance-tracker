@@ -1,8 +1,12 @@
 # Project Agent Instructions & Memory
 
 ## Feature Proposals & Review
+- **Read conventions first**: Inspect `docs/DESIGN_SYSTEM.md`, `docs/UI_QUIRKS.md`, and `docs/MAKING_CHANGES.md` before proposing or editing UI/code.
 - **Always propose before implementing**: Present a clear proposal for any new feature or change and wait for user approval before editing code or deploying.
-- **Visual UI proposals**: Preview UI changes with a **1:1 HTML preview** using the exact tokens, borders, colors, and markup from the app (`src/index.css` and existing components) rather than simplified/abbreviated mockups or text/ASCII mockups — unless the user says otherwise. Include interactive sample data (and light/dark toggle) when needed so the user can inspect the full screen with no placeholders.
+- **Visual UI proposals (1:1 + 4 variations)**: Preview UI changes with a **1:1 HTML preview** using the exact tokens, radii (`--radius-sm`..`xl`), borders, colors, and component markup from the app (`src/index.css` and `src/components/`) rather than simplified mockups. When proposing a new UI surface, layout, or visual redesign, provide **at least 4 distinct variations** with interactive sample data and a Light/Dark toggle so the user can compare options.
+- **Unclipped app screenshots**: When capturing full-page screenshots of the real app (via Playwright), resize the viewport height to the document's full `scrollHeight` first so sticky headers and floating bottom docks never overlap or clip content.
+- **Respect scope boundaries**: Treat external apps or workflows mentioned by the user as use-case context unless they explicitly ask to couple or integrate them.
+- **Reuse first & componentize proactively**: Before writing new UI, inspect `src/components/ui/` and `src/components/finance/` to reuse existing components. Proactively extract any new UI pattern that may be reused in the future, and refactor existing call sites to share it.
 
 ## Communication & Documentation Style
 - **ADHD-friendly & straightforward**: Keep docs, guides, and explanations short, scannable, and easy to follow.
@@ -11,7 +15,7 @@
 
 ## Reference Docs (Read Before Acting)
 - **Design System & UX Principles**: Read `docs/DESIGN_SYSTEM.md` before any UI change (deterministic Tailwind v4 lock-ins, 4px grid, 6-step typography scale, ESLint rules, Playwright checks, and manual UX principles).
-- **UI Quirks & Decisions**: Read `docs/UI_QUIRKS.md` before UI refactors so niche preferences (`Q-01`+) never regress. Whenever the user notes a new quirk or preference, log it in `docs/UI_QUIRKS.md` and automate a lint/Playwright check when possible.
+- **UI Quirks & Decisions**: Read `docs/UI_QUIRKS.md` before UI refactors so niche preferences (`Q-01`+) never regress. Whenever the user corrects behavior or shares a reusable preference, run the `.agents/skills/learn/SKILL.md` workflow to promote it into the deterministic pipeline (CSS/ESLint/Playwright/components/docs/skills).
 - **Making Changes & Deploying**: Follow `docs/MAKING_CHANGES.md` for the full verification + `clasp` build/bump/commit/push/deploy checklist.
 
 ## Git & Commits

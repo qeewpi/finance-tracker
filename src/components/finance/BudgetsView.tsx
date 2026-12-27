@@ -10,21 +10,20 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardHeaderLink, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { showToast } from "@/components/ui/toast";
 import { BudgetCategoryRow } from "@/components/finance/BudgetCategoryRow";
+import { ConfirmDialog } from "@/components/finance/ConfirmDialog";
 import { CurrencyInput } from "@/components/finance/CurrencyInput";
 import { CategoryAvatar } from "@/components/finance/Icons";
 import { MetricAmount } from "@/components/finance/MetricAmount";
+import { MonthSwitcher, type MonthOption } from "@/components/finance/MonthSwitcher";
 import { PageHeader } from "@/components/finance/PageHeader";
+import {
+  SegmentedBar,
+  SegmentedBarLegend,
+} from "@/components/finance/SegmentedBar";
 import {
   TransactionPagination,
   TRANSACTIONS_PAGE_SIZE,
@@ -67,12 +66,7 @@ const MONTH_SHORT = [
   "Dec",
 ];
 
-export interface MonthOption {
-  key: string;
-  shortLabel: string;
-  longLabel: string;
-  yearLabel: string;
-}
+export type { MonthOption };
 
 export interface CategoryBudgetItem {
   id: string;
@@ -365,66 +359,41 @@ function BudgetProgressBlock({
         </span>
       </div>
 
-      {segments.length > 0 && (
-        <div className="flex w-full items-center gap-1">
-          {segments.map((seg) => {
-            const isDimmed = selected !== null && selected.id !== seg.id;
-            return (
-              <button
-                key={seg.id}
-                type="button"
-                onClick={() =>
-                  setSelectedSegId((curr) => (curr === seg.id ? null : seg.id))
-                }
-                className="h-3.5 min-w-[10px] cursor-pointer rounded-sm transition-opacity outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring"
-                style={{
-                  flex: `${seg.amount} 1 0%`,
-                  backgroundColor: seg.color,
-                  opacity: isDimmed ? 0.24 : seg.opacity,
-                }}
-                title={
-                  hideAmounts
-                    ? `${seg.label}: •••••`
-                    : `${seg.label}: ${formatWholePeso(seg.amount)}`
-                }
-                aria-label={`${seg.label}: ${
-                  hideAmounts ? "hidden" : formatWholePeso(seg.amount)
-                }`}
-              />
-            );
-          })}
-        </div>
-      )}
+      <SegmentedBar
+        segments={segments.map((seg) => ({
+          id: seg.id,
+          value: seg.amount,
+          color: seg.color,
+          opacity: seg.opacity,
+          title: hideAmounts
+            ? `${seg.label}: •••••`
+            : `${seg.label}: ${formatWholePeso(seg.amount)}`,
+          ariaLabel: `${seg.label}: ${
+            hideAmounts ? "hidden" : formatWholePeso(seg.amount)
+          }`,
+        }))}
+        selectedId={selected?.id ?? null}
+        onSelect={(id) =>
+          setSelectedSegId((curr) => (curr === id ? null : id))
+        }
+      />
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {segments.map((seg) => {
-          const isSelected = selected?.id === seg.id;
-          const isDimmed = selected !== null && !isSelected;
-          return (
-            <button
-              key={`legend-${seg.id}`}
-              type="button"
-              onClick={() =>
-                setSelectedSegId((curr) => (curr === seg.id ? null : seg.id))
-              }
-              className={`inline-flex cursor-pointer items-center gap-2 rounded-sm text-xs transition-opacity outline-none focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                isSelected
-                  ? "font-semibold text-foreground"
-                  : "font-medium text-muted-foreground"
-              }`}
-              style={{ opacity: isDimmed ? 0.45 : 1 }}
-            >
-              <span
-                className="size-2 shrink-0 rounded-full"
-                style={{ backgroundColor: seg.color, opacity: seg.opacity }}
-              />
-              <span className="tabular-nums">
-                {seg.label} {hideAmounts ? "•••••" : formatWholePeso(seg.amount)}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <SegmentedBarLegend
+        items={segments.map((seg) => ({
+          id: seg.id,
+          color: seg.color,
+          opacity: seg.opacity,
+          label: (
+            <span className="tabular-nums">
+              {seg.label} {hideAmounts ? "•••••" : formatWholePeso(seg.amount)}
+            </span>
+          ),
+        }))}
+        selectedId={selected?.id ?? null}
+        onSelect={(id) =>
+          setSelectedSegId((curr) => (curr === id ? null : id))
+        }
+      />
     </div>
   );
 }
@@ -693,37 +662,20 @@ export function BudgetLimitsView({
           </Card>
         </form>
 
-        <Dialog open={confirmingClear} onOpenChange={setConfirmingClear}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Clear cap?</DialogTitle>
-              <DialogDescription>
-                This removes the monthly cap for{" "}
-                <span className="font-medium text-foreground">{title}</span>.
-              </DialogDescription>
-            </DialogHeader>
-            <div className="grid grid-cols-2 gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                disabled={saving}
-                onClick={() => setConfirmingClear(false)}
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
-                variant="destructive"
-                className="w-full"
-                disabled={saving}
-                onClick={() => void commitLimit(0)}
-              >
-                Clear
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <ConfirmDialog
+          open={confirmingClear}
+          onOpenChange={setConfirmingClear}
+          title="Clear cap?"
+          description={
+            <>
+              This removes the monthly cap for{" "}
+              <span className="font-medium text-foreground">{title}</span>.
+            </>
+          }
+          confirmLabel="Clear"
+          disabled={saving}
+          onConfirm={() => void commitLimit(0)}
+        />
       </div>
     );
   }
@@ -797,55 +749,47 @@ export function BudgetLimitsView({
 
           {totalLimit > 0 && (
             <>
-              <div className="flex w-full items-center gap-1">
-                {allocated > 0 && (
-                  <div
-                    className="h-3.5 min-w-[10px] rounded-sm"
-                    style={{
-                      flex: `${allocated} 1 0%`,
-                      backgroundColor: isOverAlloc
-                        ? "var(--warning)"
-                        : "var(--foreground)",
-                    }}
-                  />
-                )}
-                {diff > 0 && (
-                  <div
-                    className="h-3.5 min-w-[10px] rounded-sm"
-                    style={{
-                      flex: `${diff} 1 0%`,
-                      backgroundColor: "var(--metric-12)",
-                    }}
-                  />
-                )}
-              </div>
+              <SegmentedBar
+                segments={[
+                  {
+                    id: "allocated",
+                    value: allocated,
+                    color: isOverAlloc ? "var(--warning)" : "var(--foreground)",
+                  },
+                  {
+                    id: "unallocated",
+                    value: Math.max(0, diff),
+                    color: "var(--metric-12)",
+                  },
+                ]}
+              />
 
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-xs font-medium text-muted-foreground">
-                <span className="inline-flex items-center gap-2">
-                  <span
-                    className="size-2 shrink-0 rounded-full"
-                    style={{
-                      backgroundColor: isOverAlloc
-                        ? "var(--warning)"
-                        : "var(--foreground)",
-                    }}
-                  />
-                  <span className="tabular-nums">
-                    Allocated {formatWholePeso(allocated)}
-                  </span>
-                </span>
-                {diff > 0 && (
-                  <span className="inline-flex items-center gap-2">
-                    <span
-                      className="size-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: "var(--metric-12)" }}
-                    />
-                    <span className="tabular-nums">
-                      Unallocated {formatWholePeso(diff)}
-                    </span>
-                  </span>
-                )}
-              </div>
+              <SegmentedBarLegend
+                items={[
+                  {
+                    id: "allocated",
+                    color: isOverAlloc ? "var(--warning)" : "var(--foreground)",
+                    label: (
+                      <span className="tabular-nums">
+                        Allocated {formatWholePeso(allocated)}
+                      </span>
+                    ),
+                  },
+                  ...(diff > 0
+                    ? [
+                        {
+                          id: "unallocated",
+                          color: "var(--metric-12)",
+                          label: (
+                            <span className="tabular-nums">
+                              Unallocated {formatWholePeso(diff)}
+                            </span>
+                          ),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
             </>
           )}
         </div>
@@ -956,35 +900,17 @@ export function BudgetsViewContent({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Month Switcher */}
-      <div className="flex items-center justify-between gap-2">
-        {summary.availableMonths.length > 1 ? (
-          <ToggleGroup<string>
-            value={[summary.monthKey]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked) {
-                onSelectedCatIdChange(null);
-                onSelectMonth(picked);
-              }
-            }}
-            aria-label="Select budget month"
-          >
-            {summary.availableMonths.slice(0, 4).map((m) => (
-              <ToggleGroupItem key={m.key} value={m.key}>
-                {m.shortLabel}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        ) : (
-          <span className="text-xs font-semibold text-foreground">
-            {summary.monthLabel}
-          </span>
-        )}
-        <span className="text-xs font-medium text-muted-foreground">
-          {summary.yearLabel}
-        </span>
-      </div>
+      <MonthSwitcher
+        months={summary.availableMonths}
+        monthKey={summary.monthKey}
+        monthLabel={summary.monthLabel}
+        yearLabel={summary.yearLabel}
+        ariaLabel="Select budget month"
+        onSelectMonth={(picked) => {
+          onSelectedCatIdChange(null);
+          onSelectMonth(picked);
+        }}
+      />
 
       {/* Monthly Limit Card */}
       <Card className="gap-3">
