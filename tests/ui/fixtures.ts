@@ -55,6 +55,8 @@ export const MOCK_HOME_DATA: HomeDashboardData = {
   },
   budgets: [
     { category: "__TOTAL__", limit: 15000, month: "" },
+    { category: "__NEEDS__", limit: 9000, month: "" },
+    { category: "__WANTS__", limit: 6000, month: "" },
     { category: "Household Items", limit: 2000, month: "" },
     { category: "Groceries", limit: 5000, month: "" },
     { category: "Food & Drinks", limit: 2500, month: "" },
@@ -383,11 +385,19 @@ export async function mountApp(
           const p = (payload || {}) as {
             month?: string;
             totalLimit?: number;
+            needsLimit?: number;
+            wantsLimit?: number;
             categoryLimits?: Record<string, number>;
           };
           const next = [
             ...(p.totalLimit && p.totalLimit > 0
               ? [{ category: "__TOTAL__", limit: p.totalLimit, month: p.month || "" }]
+              : []),
+            ...(p.needsLimit && p.needsLimit > 0
+              ? [{ category: "__NEEDS__", limit: p.needsLimit, month: p.month || "" }]
+              : []),
+            ...(p.wantsLimit && p.wantsLimit > 0
+              ? [{ category: "__WANTS__", limit: p.wantsLimit, month: p.month || "" }]
               : []),
             ...Object.entries(p.categoryLimits || {})
               .filter(([, v]) => v > 0)

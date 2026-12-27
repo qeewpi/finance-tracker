@@ -10,13 +10,24 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardHeaderLink, CardTitle } from "@/components/ui/card";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { showToast } from "@/components/ui/toast";
 import { BudgetCategoryRow } from "@/components/finance/BudgetCategoryRow";
+import { ColorDotPicker } from "@/components/finance/ColorDotPicker";
 import { ConfirmDialog } from "@/components/finance/ConfirmDialog";
 import { CurrencyInput } from "@/components/finance/CurrencyInput";
-import { CategoryAvatar } from "@/components/finance/Icons";
+import {
+  CategoryAvatar,
+  resolveBucketColors,
+  resolveCategoryBucket,
+} from "@/components/finance/Icons";
 import { MetricAmount } from "@/components/finance/MetricAmount";
 import { MonthSwitcher, type MonthOption } from "@/components/finance/MonthSwitcher";
 import { PageHeader } from "@/components/finance/PageHeader";
@@ -31,6 +42,7 @@ import {
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatWholePeso } from "@/lib/gas";
 import type {
+  BudgetBucket,
   BudgetRule,
   CategoryStylesMap,
   Transaction,
@@ -71,6 +83,7 @@ export type { MonthOption };
 export interface CategoryBudgetItem {
   id: string;
   name: string;
+  bucket: BudgetBucket;
   limit: number;
   paid: number;
   pending: number;
@@ -84,9 +97,19 @@ export interface BudgetSummary {
   yearLabel: string;
   availableMonths: MonthOption[];
   monthlyLimit: number;
+  needsLimit: number;
+  wantsLimit: number;
   paidTotal: number;
   pendingTotal: number;
   grandTotal: number;
+  needsPaid: number;
+  needsPending: number;
+  needsTotal: number;
+  needsAllocated: number;
+  wantsPaid: number;
+  wantsPending: number;
+  wantsTotal: number;
+  wantsAllocated: number;
   allocatedTotal: number;
   categories: CategoryBudgetItem[];
 }
@@ -106,7 +129,12 @@ function formatMonthOption(key: string): MonthOption {
 export function resolveMonthBudgetLimits(
   budgets: BudgetRule[] | undefined,
   monthKey: string,
-): { totalLimit: number; categoryLimits: Record<string, number> } {
+): {
+  totalLimit: number;
+  needsLimit: number;
+  wantsLimit: number;
+  categoryLimits: Record<string, number>;
+} {
   const rules = budgets ?? [];
   const defaultMap = new Map<string, number>();
   const overrideMap = new Map<string, number>();
@@ -122,6 +150,8 @@ export function resolveMonthBudgetLimits(
   }
 
   let totalLimit = 0;
+  let needsLimit = 0;
+  let wantsLimit = 0;
   const categoryLimits: Record<string, number> = {};
 
   const mergedKeys = new Set([...defaultMap.keys(), ...overrideMap.keys()]);
@@ -129,12 +159,16 @@ export function resolveMonthBudgetLimits(
     const val = overrideMap.get(key) ?? defaultMap.get(key) ?? 0;
     if (key === "__total__") {
       totalLimit = val;
+    } else if (key === "__needs__") {
+      needsLimit = val;
+    } else if (key === "__wants__") {
+      wantsLimit = val;
     } else if (val > 0) {
       categoryLimits[key] = val;
     }
   }
 
-  return { totalLimit, categoryLimits };
+  return { totalLimit, needsLimit, wantsLimit, categoryLimits };
 }
 
 export function computeBudgetSummary(
@@ -143,6 +177,7 @@ export function computeBudgetSummary(
   todayIso: string,
   selectedMonthKey?: string,
   fallbackMonthLabel?: string,
+  categoryStyles?: CategoryStylesMap,
 ): BudgetSummary {
   const monthKeysSet = new Set<string>();
   const fallbackKey = todayIso ? todayIso.slice(0, 7) : "";
@@ -163,10 +198,8 @@ export function computeBudgetSummary(
       ? selectedMonthKey
       : sortedKeys[0] || "";
 
-  const { totalLimit, categoryLimits } = resolveMonthBudgetLimits(
-    budgets,
-    activeMonthKey,
-  );
+  const { totalLimit, needsLimit, wantsLimit, categoryLimits } =
+    resolveMonthBudgetLimits(budgets, activeMonthKey);
 
   const buckets = new Map<
     string,
@@ -177,7 +210,14 @@ export function computeBudgetSummary(
   const ruleDisplayNames = new Map<string, string>();
   for (const rule of budgets ?? []) {
     const trimmed = rule.category.trim();
-    if (!trimmed || trimmed === "__TOTAL__") continue;
+    if (
+      !trimmed ||
+      trimmed === "__TOTAL__" ||
+      trimmed === "__NEEDS__" ||
+      trimmed === "__WANTS__"
+    ) {
+      continue;
+    }
     if (!rule.month || rule.month === activeMonthKey) {
       ruleDisplayNames.set(trimmed.toLowerCase(), trimmed);
     }
@@ -227,6 +267,7 @@ export function computeBudgetSummary(
     .map(([id, b]) => ({
       id,
       name: b.name,
+      bucket: resolveCategoryBucket(b.name, categoryStyles),
       limit: b.limit,
       paid: b.paid,
       pending: b.pending,
@@ -240,6 +281,25 @@ export function computeBudgetSummary(
       return b.totalUsed - a.totalUsed;
     });
 
+  let needsPaid = 0;
+  let needsPending = 0;
+  let needsAllocated = 0;
+  let wantsPaid = 0;
+  let wantsPending = 0;
+  let wantsAllocated = 0;
+
+  for (const cat of categories) {
+    if (cat.bucket === "needs") {
+      needsPaid += cat.paid;
+      needsPending += cat.pending;
+      needsAllocated += cat.limit;
+    } else {
+      wantsPaid += cat.paid;
+      wantsPending += cat.pending;
+      wantsAllocated += cat.limit;
+    }
+  }
+
   const allocatedTotal = Object.values(categoryLimits).reduce(
     (sum, v) => sum + (Number(v) || 0),
     0,
@@ -252,30 +312,37 @@ export function computeBudgetSummary(
     yearLabel: activeMeta?.yearLabel || fallbackMonthLabel || "Monthly Budget",
     availableMonths,
     monthlyLimit: totalLimit,
+    needsLimit,
+    wantsLimit,
     paidTotal,
     pendingTotal,
     grandTotal: paidTotal + pendingTotal,
+    needsPaid,
+    needsPending,
+    needsTotal: needsPaid + needsPending,
+    needsAllocated,
+    wantsPaid,
+    wantsPending,
+    wantsTotal: wantsPaid + wantsPending,
+    wantsAllocated,
     allocatedTotal,
     categories,
   };
 }
 
 function BudgetProgressBlock({
-  monthlyLimit,
-  paidTotal,
-  pendingTotal,
-  grandTotal,
+  summary,
+  categoryStyles,
   hideAmounts,
   onEditBudgets,
 }: {
-  monthlyLimit: number;
-  paidTotal: number;
-  pendingTotal: number;
-  grandTotal: number;
+  summary: BudgetSummary;
+  categoryStyles?: CategoryStylesMap;
   hideAmounts: boolean;
   onEditBudgets?: () => void;
 }) {
   const [selectedSegId, setSelectedSegId] = useState<string | null>(null);
+  const { monthlyLimit, needsLimit, wantsLimit, needsTotal, wantsTotal, grandTotal } = summary;
 
   if (monthlyLimit <= 0) {
     return (
@@ -292,25 +359,35 @@ function BudgetProgressBlock({
     );
   }
 
+  const bucketColors = resolveBucketColors(categoryStyles);
   const remaining = Math.max(0, monthlyLimit - grandTotal);
   const overBy = Math.max(0, grandTotal - monthlyLimit);
-  const activeColor = overBy > 0 ? "var(--destructive)" : "var(--success)";
+  const needsOver = needsLimit > 0 && needsTotal > needsLimit;
+  const wantsOver = wantsLimit > 0 && wantsTotal > wantsLimit;
+  const needsColor =
+    overBy > 0 || needsOver
+      ? "var(--destructive)"
+      : `var(--cat-${bucketColors.needs}-solid)`;
+  const wantsColor =
+    overBy > 0 || wantsOver
+      ? "var(--destructive)"
+      : `var(--cat-${bucketColors.wants}-solid)`;
   const denom = Math.max(monthlyLimit, grandTotal, 1);
 
   const segments = [
     {
-      id: "paid",
-      label: "Paid",
-      amount: paidTotal,
-      color: activeColor,
+      id: "needs",
+      label: "Needs",
+      amount: needsTotal,
+      color: needsColor,
       opacity: 1,
     },
     {
-      id: "pending",
-      label: "Pending",
-      amount: pendingTotal,
-      color: activeColor,
-      opacity: 0.35,
+      id: "wants",
+      label: "Wants",
+      amount: wantsTotal,
+      color: wantsColor,
+      opacity: 1,
     },
     ...(remaining > 0
       ? [
@@ -400,11 +477,13 @@ function BudgetProgressBlock({
 
 export function HomeBudgetCard({
   summary,
+  categoryStyles,
   hideAmounts,
   onOpenBudgets,
   onEditBudgets,
 }: {
   summary: BudgetSummary;
+  categoryStyles?: CategoryStylesMap;
   hideAmounts: boolean;
   onOpenBudgets: () => void;
   onEditBudgets: () => void;
@@ -419,10 +498,8 @@ export function HomeBudgetCard({
       </CardHeader>
 
       <BudgetProgressBlock
-        monthlyLimit={summary.monthlyLimit}
-        paidTotal={summary.paidTotal}
-        pendingTotal={summary.pendingTotal}
-        grandTotal={summary.grandTotal}
+        summary={summary}
+        categoryStyles={categoryStyles}
         hideAmounts={hideAmounts}
         onEditBudgets={onEditBudgets}
       />
@@ -438,6 +515,7 @@ export function BudgetLimitsView({
   budgets,
   onBack,
   onSave,
+  onSaveBucketColors,
 }: {
   monthKey: string;
   monthLabel: string;
@@ -448,12 +526,18 @@ export function BudgetLimitsView({
   onSave: (payload: {
     month: string;
     totalLimit: number;
+    needsLimit: number;
+    wantsLimit: number;
     categoryLimits: Record<string, number>;
   }) => Promise<void>;
+  onSaveBucketColors?: (needsColor: string, wantsColor: string) => Promise<void>;
 }) {
   const [scope, setScope] = useState<"default" | "month">("default");
-  const [target, setTarget] = useState<string | null>(null); // null = list, "__TOTAL__" | categoryName = edit
+  const [target, setTarget] = useState<string | null>(null); // null = list, "__TOTAL__" | "__SPLIT__" | categoryName = edit
   const [draft, setDraft] = useState("");
+  const [draftNeedsRatio, setDraftNeedsRatio] = useState(60);
+  const [draftNeedsColor, setDraftNeedsColor] = useState("blue");
+  const [draftWantsColor, setDraftWantsColor] = useState("amber");
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -462,24 +546,60 @@ export function BudgetLimitsView({
     () => resolveMonthBudgetLimits(budgets, targetMonth),
     [budgets, targetMonth],
   );
-
-  const allocated = useMemo(
-    () =>
-      categories.reduce(
-        (sum, cat) =>
-          sum + (resolved.categoryLimits[cat.toLowerCase()] ?? 0),
-        0,
-      ),
-    [categories, resolved.categoryLimits],
+  const bucketColors = useMemo(
+    () => resolveBucketColors(categoryStyles),
+    [categoryStyles],
   );
 
+  const { needsCategories, wantsCategories, needsAllocated, wantsAllocated } =
+    useMemo(() => {
+      const needs: string[] = [];
+      const wants: string[] = [];
+      let nAlloc = 0;
+      let wAlloc = 0;
+      for (const cat of categories) {
+        const val = resolved.categoryLimits[cat.toLowerCase()] ?? 0;
+        if (resolveCategoryBucket(cat, categoryStyles) === "needs") {
+          needs.push(cat);
+          nAlloc += val;
+        } else {
+          wants.push(cat);
+          wAlloc += val;
+        }
+      }
+      return {
+        needsCategories: needs,
+        wantsCategories: wants,
+        needsAllocated: nAlloc,
+        wantsAllocated: wAlloc,
+      };
+    }, [categories, resolved.categoryLimits, categoryStyles]);
+
+  const allocated = needsAllocated + wantsAllocated;
   const totalLimit = resolved.totalLimit;
+  const needsLimit = resolved.needsLimit;
+  const wantsLimit = resolved.wantsLimit;
   const diff = totalLimit - allocated;
   const allocPct =
     totalLimit > 0 ? Math.min(100, (allocated / totalLimit) * 100) : 0;
   const isOverAlloc = totalLimit > 0 && diff < 0;
 
   const openEdit = (nextTarget: string) => {
+    if (nextTarget === "__SPLIT__") {
+      const currentRatio =
+        totalLimit > 0 && needsLimit > 0
+          ? Math.round((needsLimit / totalLimit) * 100)
+          : 60;
+      setDraftNeedsRatio(
+        [50, 60, 70, 80].includes(currentRatio) ? currentRatio : 60,
+      );
+      setDraftNeedsColor(bucketColors.needs);
+      setDraftWantsColor(bucketColors.wants);
+      setTarget("__SPLIT__");
+      setConfirmingClear(false);
+      return;
+    }
+
     const val =
       nextTarget === "__TOTAL__"
         ? totalLimit
@@ -499,6 +619,8 @@ export function BudgetLimitsView({
     setSaving(true);
     try {
       let nextTotal = totalLimit;
+      let nextNeeds = needsLimit;
+      let nextWants = wantsLimit;
       const nextCategoryLimits: Record<string, number> = {};
       for (const cat of categories) {
         const currentVal = resolved.categoryLimits[cat.toLowerCase()] ?? 0;
@@ -507,6 +629,29 @@ export function BudgetLimitsView({
 
       if (target === "__TOTAL__") {
         nextTotal = nextVal;
+        if (nextTotal > 0 && (needsLimit > 0 || wantsLimit > 0) && totalLimit > 0) {
+          const ratio = needsLimit / totalLimit;
+          nextNeeds = Math.round(nextTotal * ratio);
+          nextWants = Math.max(0, nextTotal - nextNeeds);
+        } else if (nextTotal === 0) {
+          nextNeeds = 0;
+          nextWants = 0;
+        }
+      } else if (target === "__SPLIT__") {
+        if (overrideVal === 0) {
+          nextNeeds = 0;
+          nextWants = 0;
+        } else {
+          nextNeeds = Math.round(totalLimit * (draftNeedsRatio / 100));
+          nextWants = Math.max(0, totalLimit - nextNeeds);
+        }
+        if (
+          onSaveBucketColors &&
+          (draftNeedsColor !== bucketColors.needs ||
+            draftWantsColor !== bucketColors.wants)
+        ) {
+          await onSaveBucketColors(draftNeedsColor, draftWantsColor);
+        }
       } else {
         if (nextVal > 0) {
           nextCategoryLimits[target] = nextVal;
@@ -518,9 +663,19 @@ export function BudgetLimitsView({
       await onSave({
         month: targetMonth,
         totalLimit: nextTotal,
+        needsLimit: nextNeeds,
+        wantsLimit: nextWants,
         categoryLimits: nextCategoryLimits,
       });
-      showToast(nextVal > 0 ? "Limit saved" : "Cap cleared");
+      showToast(
+        target === "__SPLIT__"
+          ? overrideVal === 0
+            ? "Split cleared"
+            : "Needs & Wants saved"
+          : nextVal > 0
+            ? "Limit saved"
+            : "Cap cleared",
+      );
       setConfirmingClear(false);
       setTarget(null);
     } catch (err) {
@@ -532,6 +687,174 @@ export function BudgetLimitsView({
       setSaving(false);
     }
   };
+
+  if (target === "__SPLIT__") {
+    const previewNeeds =
+      totalLimit > 0 ? Math.round(totalLimit * (draftNeedsRatio / 100)) : 0;
+    const previewWants =
+      totalLimit > 0 ? Math.max(0, totalLimit - previewNeeds) : 0;
+    const hasExistingSplit = needsLimit > 0 || wantsLimit > 0;
+
+    return (
+      <div className="mx-auto flex min-h-dvh w-full max-w-[432px] flex-col gap-4 px-4 pt-3 pb-16">
+        <PageHeader
+          title="Needs & Wants"
+          left={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              disabled={saving}
+              onClick={() => {
+                setConfirmingClear(false);
+                setTarget(null);
+              }}
+              title="Back to Budget Limits"
+              aria-label="Back"
+            >
+              <ArrowLeft className="size-4" />
+            </Button>
+          }
+          right={
+            <>
+              {hasExistingSplit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon"
+                  disabled={saving}
+                  onClick={() => setConfirmingClear(true)}
+                  title="Clear split"
+                  aria-label="Clear split"
+                  className="text-muted-foreground hover:text-destructive"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="default"
+                size="icon"
+                disabled={saving || totalLimit <= 0}
+                onClick={() => void commitLimit(1)}
+                title="Save"
+                aria-label="Save"
+              >
+                {saving ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Check className="size-4" />
+                )}
+              </Button>
+            </>
+          }
+        />
+
+        <Card className="gap-4">
+          <div className="flex items-center justify-between gap-2">
+            <Label>
+              {totalLimit > 0
+                ? `Split of ${formatWholePeso(totalLimit)}`
+                : "Set a Monthly Limit first"}
+            </Label>
+            <span className="tabular-nums text-xs font-medium text-muted-foreground">
+              {draftNeedsRatio}% / {100 - draftNeedsRatio}%
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2">
+            {[50, 60, 70, 80].map((r) => {
+              const isActive = draftNeedsRatio === r;
+              return (
+                <Button
+                  key={r}
+                  type="button"
+                  variant="outline"
+                  disabled={saving}
+                  onClick={() => setDraftNeedsRatio(r)}
+                  className={`tabular-nums px-2 ${
+                    isActive
+                      ? "border-foreground bg-foreground text-card hover:bg-foreground hover:text-card"
+                      : ""
+                  }`}
+                >
+                  {r}/{100 - r}
+                </Button>
+              );
+            })}
+          </div>
+
+          {totalLimit > 0 && (
+            <>
+              <SegmentedBar
+                segments={[
+                  {
+                    id: "needs",
+                    value: previewNeeds,
+                    color: `var(--cat-${draftNeedsColor}-solid)`,
+                  },
+                  {
+                    id: "wants",
+                    value: previewWants,
+                    color: `var(--cat-${draftWantsColor}-solid)`,
+                  },
+                ]}
+              />
+
+              <SegmentedBarLegend
+                items={[
+                  {
+                    id: "needs",
+                    color: `var(--cat-${draftNeedsColor}-solid)`,
+                    label: (
+                      <span className="tabular-nums">
+                        Needs {formatWholePeso(previewNeeds)}
+                      </span>
+                    ),
+                  },
+                  {
+                    id: "wants",
+                    color: `var(--cat-${draftWantsColor}-solid)`,
+                    label: (
+                      <span className="tabular-nums">
+                        Wants {formatWholePeso(previewWants)}
+                      </span>
+                    ),
+                  },
+                ]}
+              />
+            </>
+          )}
+
+          <Separator />
+
+          <ColorDotPicker
+            label="Needs color"
+            value={draftNeedsColor}
+            disabled={saving}
+            onChange={setDraftNeedsColor}
+          />
+
+          <ColorDotPicker
+            label="Wants color"
+            value={draftWantsColor}
+            disabled={saving}
+            onChange={setDraftWantsColor}
+          />
+        </Card>
+
+        <ConfirmDialog
+          open={confirmingClear}
+          onOpenChange={setConfirmingClear}
+          title="Clear split?"
+          description="This removes the Needs and Wants caps while keeping your Monthly Limit."
+          confirmLabel="Clear"
+          disabled={saving}
+          onConfirm={() => void commitLimit(0)}
+        />
+      </div>
+    );
+  }
 
   if (target !== null) {
     const isTotal = target === "__TOTAL__";
@@ -795,7 +1118,73 @@ export function BudgetLimitsView({
         </div>
       </Card>
 
-      {/* Categories Card (No lines, gap-1) */}
+      {/* Needs & Wants Split Card */}
+      <Card className="gap-3">
+        <CardHeader>
+          <CardTitle>Needs & Wants Split</CardTitle>
+          <CardHeaderLink
+            aria-label="Edit Needs and Wants split"
+            onClick={() => openEdit("__SPLIT__")}
+          >
+            Edit
+          </CardHeaderLink>
+        </CardHeader>
+
+        {needsLimit > 0 || wantsLimit > 0 ? (
+          <div className="flex flex-col gap-3">
+            {totalLimit > 0 && (
+              <span className="tabular-nums text-xs font-medium text-muted-foreground">
+                {Math.round((needsLimit / totalLimit) * 100)}% Needs /{" "}
+                {Math.round((wantsLimit / totalLimit) * 100)}% Wants
+              </span>
+            )}
+            <SegmentedBar
+              segments={[
+                {
+                  id: "needs",
+                  value: needsLimit,
+                  color: `var(--cat-${bucketColors.needs}-solid)`,
+                },
+                {
+                  id: "wants",
+                  value: wantsLimit,
+                  color: `var(--cat-${bucketColors.wants}-solid)`,
+                },
+              ]}
+            />
+            <SegmentedBarLegend
+              items={[
+                {
+                  id: "needs",
+                  color: `var(--cat-${bucketColors.needs}-solid)`,
+                  label: (
+                    <span className="tabular-nums">
+                      Needs {formatWholePeso(needsLimit)}
+                    </span>
+                  ),
+                },
+                {
+                  id: "wants",
+                  color: `var(--cat-${bucketColors.wants}-solid)`,
+                  label: (
+                    <span className="tabular-nums">
+                      Wants {formatWholePeso(wantsLimit)}
+                    </span>
+                  ),
+                },
+              ]}
+            />
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            {totalLimit > 0
+              ? "Split your monthly limit into Needs and Wants caps."
+              : "Set a Monthly Limit first to split into Needs and Wants."}
+          </p>
+        )}
+      </Card>
+
+      {/* Categories Card (No lines, gap-1, grouped by Needs & Wants) */}
       <Card className="gap-3">
         <CardHeader>
           <CardTitle>Categories</CardTitle>
@@ -806,38 +1195,91 @@ export function BudgetLimitsView({
         </CardHeader>
 
         <div className="flex flex-col gap-1">
-          {categories.map((cat) => {
-            const val = resolved.categoryLimits[cat.toLowerCase()] ?? 0;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => openEdit(cat)}
-                className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
-              >
-                <div className="flex min-w-0 items-center gap-3">
-                  <CategoryAvatar
-                    category={cat}
-                    categoryStyles={categoryStyles}
-                    size="sm"
-                  />
-                  <span className="truncate text-sm font-medium text-foreground">
-                    {cat}
-                  </span>
+          {[
+            {
+              key: "needs" as const,
+              label: "Needs",
+              list: needsCategories,
+              cap: needsLimit,
+              alloc: needsAllocated,
+              color: bucketColors.needs,
+            },
+            {
+              key: "wants" as const,
+              label: "Wants",
+              list: wantsCategories,
+              cap: wantsLimit,
+              alloc: wantsAllocated,
+              color: bucketColors.wants,
+            },
+          ]
+            .filter((group) => group.list.length > 0)
+            .map((group, idx) => {
+              const bucketDiff = group.cap - group.alloc;
+              const isBucketOver = group.cap > 0 && bucketDiff < 0;
+              return (
+                <div
+                  key={group.key}
+                  className={idx > 0 ? "mt-2 flex flex-col gap-1" : "flex flex-col gap-1"}
+                >
+                  <div className="flex items-baseline justify-between gap-2 py-1">
+                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{
+                          backgroundColor: `var(--cat-${group.color}-solid)`,
+                        }}
+                      />
+                      {group.label}
+                    </span>
+                    <span
+                      className={`tabular-nums text-xs font-medium ${
+                        isBucketOver ? "text-warning" : "text-muted-foreground"
+                      }`}
+                    >
+                      {group.cap > 0
+                        ? isBucketOver
+                          ? `Over-allocated by ${formatWholePeso(Math.abs(bucketDiff))}`
+                          : `${formatWholePeso(bucketDiff)} unallocated`
+                        : `${formatWholePeso(group.alloc)} allocated`}
+                    </span>
+                  </div>
+
+                  {group.list.map((cat) => {
+                    const val = resolved.categoryLimits[cat.toLowerCase()] ?? 0;
+                    return (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => openEdit(cat)}
+                        className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <CategoryAvatar
+                            category={cat}
+                            categoryStyles={categoryStyles}
+                            size="sm"
+                          />
+                          <span className="truncate text-sm font-medium text-foreground">
+                            {cat}
+                          </span>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span
+                            className={`tabular-nums text-sm font-semibold ${
+                              val > 0 ? "text-foreground" : "text-muted-foreground"
+                            }`}
+                          >
+                            {val > 0 ? formatWholePeso(val) : "No cap"}
+                          </span>
+                          <ChevronRight className="size-4 text-muted-foreground" />
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <span
-                    className={`tabular-nums text-sm font-semibold ${
-                      val > 0 ? "text-foreground" : "text-muted-foreground"
-                    }`}
-                  >
-                    {val > 0 ? formatWholePeso(val) : "No cap"}
-                  </span>
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </div>
-              </button>
-            );
-          })}
+              );
+            })}
         </div>
       </Card>
     </div>
@@ -867,6 +1309,15 @@ export function BudgetsViewContent({
 }) {
   const [statusFilter, setStatusFilter] = useState<"All" | "Pending">("All");
   const [catPage, setCatPage] = useState(1);
+  const [openBuckets, setOpenBuckets] = useState<Record<BudgetBucket, boolean>>({
+    needs: true,
+    wants: true,
+  });
+
+  const bucketColors = useMemo(
+    () => resolveBucketColors(categoryStyles),
+    [categoryStyles],
+  );
 
   const selectedCat = useMemo(
     () =>
@@ -897,6 +1348,28 @@ export function BudgetsViewContent({
   );
 
   const unallocated = summary.monthlyLimit - summary.allocatedTotal;
+  const bucketGroups = [
+    {
+      key: "needs" as const,
+      label: "Needs",
+      cap: summary.needsLimit,
+      paid: summary.needsPaid,
+      pending: summary.needsPending,
+      total: summary.needsTotal,
+      color: bucketColors.needs,
+      items: summary.categories.filter((c) => c.bucket === "needs"),
+    },
+    {
+      key: "wants" as const,
+      label: "Wants",
+      cap: summary.wantsLimit,
+      paid: summary.wantsPaid,
+      pending: summary.wantsPending,
+      total: summary.wantsTotal,
+      color: bucketColors.wants,
+      items: summary.categories.filter((c) => c.bucket === "wants"),
+    },
+  ];
 
   return (
     <div className="flex flex-col gap-4">
@@ -922,10 +1395,8 @@ export function BudgetsViewContent({
         </CardHeader>
 
         <BudgetProgressBlock
-          monthlyLimit={summary.monthlyLimit}
-          paidTotal={summary.paidTotal}
-          pendingTotal={summary.pendingTotal}
-          grandTotal={summary.grandTotal}
+          summary={summary}
+          categoryStyles={categoryStyles}
           hideAmounts={hideAmounts}
           onEditBudgets={onOpenEditor}
         />
@@ -947,45 +1418,147 @@ export function BudgetsViewContent({
         )}
       </Card>
 
-      {/* Category Budgets Card */}
-      <Card className="gap-3">
-        <CardHeader>
-          <CardTitle>Categories</CardTitle>
-          <span className="tabular-nums text-xs font-semibold text-muted-foreground">
-            {summary.categories.length}{" "}
-            {summary.categories.length === 1 ? "category" : "categories"}
-          </span>
-        </CardHeader>
-
-        {summary.categories.length === 0 ? (
+      {/* Collapsible A: Separate Needs & Wants Bucket Cards */}
+      {summary.categories.length === 0 ? (
+        <Card className="gap-3">
+          <CardHeader>
+            <CardTitle>Categories</CardTitle>
+          </CardHeader>
           <p className="py-4 text-center text-sm text-muted-foreground">
             No category budgets or expenses for {summary.monthLabel} yet.
           </p>
-        ) : (
-          <div className="flex flex-col gap-0.5">
-            {summary.categories.map((cat) => (
-              <BudgetCategoryRow
-                key={cat.id}
-                name={cat.name}
-                limit={cat.limit}
-                paid={cat.paid}
-                pending={cat.pending}
-                entryCount={cat.entries.length}
-                selected={selectedCat?.id === cat.id}
-                hideAmounts={hideAmounts}
-                categoryStyles={categoryStyles}
-                onSelect={() => {
-                  onSelectedCatIdChange(
-                    selectedCat?.id === cat.id ? null : cat.id,
-                  );
-                  setStatusFilter("All");
-                  setCatPage(1);
-                }}
-              />
-            ))}
-          </div>
-        )}
-      </Card>
+        </Card>
+      ) : (
+        bucketGroups.map((group) => {
+          const isOpen = openBuckets[group.key];
+          const hasCap = group.cap > 0;
+          const left = group.cap - group.total;
+          const isOver = hasCap && left < 0;
+          const barColor = isOver
+            ? "var(--destructive)"
+            : `var(--cat-${group.color}-solid)`;
+          const rem = hasCap ? Math.max(0, group.cap - group.total) : 0;
+
+          return (
+            <Collapsible
+              key={group.key}
+              open={isOpen}
+              onOpenChange={(nextOpen) =>
+                setOpenBuckets((curr) => ({ ...curr, [group.key]: nextOpen }))
+              }
+            >
+              <Card className="gap-3">
+                <CollapsibleTrigger className="flex-col items-stretch gap-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <ChevronRight
+                        className={`size-4 text-muted-foreground transition-transform ${
+                          isOpen ? "rotate-90" : ""
+                        }`}
+                      />
+                      <span
+                        className="size-2 shrink-0 rounded-full"
+                        style={{ backgroundColor: barColor }}
+                      />
+                      {group.label}
+                    </span>
+                    <span className="tabular-nums text-sm font-semibold text-foreground">
+                      {hideAmounts ? (
+                        "•••••"
+                      ) : hasCap ? (
+                        <>
+                          {formatWholePeso(group.total)}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            / {formatWholePeso(group.cap)}
+                          </span>
+                        </>
+                      ) : (
+                        formatWholePeso(group.total)
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="mt-0.5 flex items-center justify-between gap-3 text-xs tabular-nums">
+                    <span className="text-muted-foreground">
+                      {group.items.length}{" "}
+                      {group.items.length === 1 ? "category" : "categories"}
+                    </span>
+                    <span
+                      className={`font-medium ${
+                        isOver ? "text-destructive" : "text-muted-foreground"
+                      }`}
+                    >
+                      {hasCap
+                        ? hideAmounts
+                          ? "•••"
+                          : isOver
+                            ? `Over ${formatWholePeso(Math.abs(left))}`
+                            : `${formatWholePeso(left)} left`
+                        : group.pending > 0
+                          ? `${hideAmounts ? "•••" : formatWholePeso(group.pending)} pending`
+                          : "All paid"}
+                    </span>
+                  </div>
+
+                  {hasCap && (
+                    <SegmentedBar
+                      size="sm"
+                      className="mt-2"
+                      segments={[
+                        { id: "paid", value: group.paid, color: barColor, opacity: 1 },
+                        {
+                          id: "pending",
+                          value: group.pending,
+                          color: barColor,
+                          opacity: 0.35,
+                        },
+                        {
+                          id: "left",
+                          value: rem,
+                          color: "var(--metric-12)",
+                          opacity: 1,
+                        },
+                      ]}
+                    />
+                  )}
+                </CollapsibleTrigger>
+
+                <CollapsiblePanel className="-mx-2 px-2">
+                  {group.items.length === 0 ? (
+                    <p className="py-3 text-center text-xs text-muted-foreground">
+                      No {group.label.toLowerCase()} categories yet.
+                    </p>
+                  ) : (
+                    <div className="flex flex-col gap-0.5 pt-1">
+                      {group.items.map((cat) => (
+                        <BudgetCategoryRow
+                          key={cat.id}
+                          name={cat.name}
+                          limit={cat.limit}
+                          paid={cat.paid}
+                          pending={cat.pending}
+                          entryCount={cat.entries.length}
+                          selected={selectedCat?.id === cat.id}
+                          hideAmounts={hideAmounts}
+                          accentColor={`var(--cat-${group.color}-solid)`}
+                          categoryStyles={categoryStyles}
+                          onSelect={() => {
+                            onSelectedCatIdChange(
+                              selectedCat?.id === cat.id ? null : cat.id,
+                            );
+                            setStatusFilter("All");
+                            setCatPage(1);
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </CollapsiblePanel>
+              </Card>
+            </Collapsible>
+          );
+        })
+      )}
 
       {/* Selected Category Items (Reuses TransactionRow & TransactionPagination) */}
       {selectedCat && (

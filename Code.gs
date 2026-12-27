@@ -1676,8 +1676,11 @@ function saveCategoryStyles_(map) {
       if (!key || !entry || typeof entry !== "object") return;
       const icon = String(entry.icon || "").trim();
       const color = String(entry.color || "").trim();
-      if (icon || color) {
+      const rawBucket = String(entry.bucket || "").trim().toLowerCase();
+      const bucket = rawBucket === "needs" || rawBucket === "wants" ? rawBucket : "";
+      if (icon || color || bucket) {
         cleaned[key] = { icon: icon, color: color };
+        if (bucket) cleaned[key].bucket = bucket;
       }
     });
   }
@@ -1688,21 +1691,28 @@ function saveCategoryStyles_(map) {
   return cleaned;
 }
 
-function setCategoryStyle(name, icon, color) {
+function setCategoryStyle(name, icon, color, bucket) {
   const trimmed = String(name || "").trim();
   if (!trimmed) throw new Error("Category name is required.");
   const key = trimmed.toLowerCase();
   const styles = getCategoryStyles_();
-  styles[key] = {
+  const nextEntry = {
     icon: String(icon || "").trim(),
     color: String(color || "").trim(),
   };
+  const rawBucket = String(bucket || "").trim().toLowerCase();
+  if (rawBucket === "needs" || rawBucket === "wants") {
+    nextEntry.bucket = rawBucket;
+  } else if (styles[key] && styles[key].bucket) {
+    nextEntry.bucket = styles[key].bucket;
+  }
+  styles[key] = nextEntry;
   const saved = saveCategoryStyles_(styles);
   invalidateDataCaches_();
   return { ok: true, name: trimmed, categoryStyles: saved };
 }
 
-function addCategory(name, icon, color) {
+function addCategory(name, icon, color, bucket) {
   const trimmed = String(name || "").trim();
   if (!trimmed) throw new Error("Category name is required.");
   const list = getCustomCategories_();
@@ -1710,12 +1720,17 @@ function addCategory(name, icon, color) {
     list.push(trimmed);
     saveCustomCategories_(list);
   }
-  if (icon || color) {
+  const rawBucket = String(bucket || "").trim().toLowerCase();
+  if (icon || color || rawBucket === "needs" || rawBucket === "wants") {
     const styles = getCategoryStyles_();
-    styles[trimmed.toLowerCase()] = {
+    const nextEntry = {
       icon: String(icon || "").trim(),
       color: String(color || "").trim(),
     };
+    if (rawBucket === "needs" || rawBucket === "wants") {
+      nextEntry.bucket = rawBucket;
+    }
+    styles[trimmed.toLowerCase()] = nextEntry;
     saveCategoryStyles_(styles);
   }
   invalidateDataCaches_();
@@ -1727,7 +1742,7 @@ function addCategory(name, icon, color) {
   };
 }
 
-function renameCategory(oldName, newName, icon, color) {
+function renameCategory(oldName, newName, icon, color, bucket) {
   const from = String(oldName || "").trim();
   const to = String(newName || "").trim();
   if (!from || !to) throw new Error("Both old and new category names are required.");
@@ -1763,11 +1778,18 @@ function renameCategory(oldName, newName, icon, color) {
   if (fromKey !== toKey && prevStyle) {
     delete styles[fromKey];
   }
-  if (icon || color) {
-    styles[toKey] = {
+  const rawBucket = String(bucket || "").trim().toLowerCase();
+  if (icon || color || rawBucket === "needs" || rawBucket === "wants") {
+    const nextEntry = {
       icon: String(icon || "").trim(),
       color: String(color || "").trim(),
     };
+    if (rawBucket === "needs" || rawBucket === "wants") {
+      nextEntry.bucket = rawBucket;
+    } else if (prevStyle && prevStyle.bucket) {
+      nextEntry.bucket = prevStyle.bucket;
+    }
+    styles[toKey] = nextEntry;
     saveCategoryStyles_(styles);
   } else if (fromKey !== toKey && prevStyle) {
     styles[toKey] = prevStyle;
@@ -1835,7 +1857,8 @@ function readBudgets_() {
   for (let i = 0; i < rows.length; i++) {
     const rawCat = String(rows[i][0] || "").trim();
     if (!rawCat) continue;
-    const category = rawCat === "__TOTAL__" ? "__TOTAL__" : normalizeCategory_(rawCat);
+    const isReserved = rawCat === "__TOTAL__" || rawCat === "__NEEDS__" || rawCat === "__WANTS__";
+    const category = isReserved ? rawCat : normalizeCategory_(rawCat);
     const rawLimit = rows[i][1];
     const limit =
       typeof rawLimit === "number"
@@ -1877,6 +1900,8 @@ function saveBudgets(payload) {
   const body = payload || {};
   const monthScope = String(body.month || "").trim().slice(0, 7);
   const totalLimit = Math.max(0, Number(body.totalLimit) || 0);
+  const needsLimit = Math.max(0, Number(body.needsLimit) || 0);
+  const wantsLimit = Math.max(0, Number(body.wantsLimit) || 0);
   const categoryLimits =
     body.categoryLimits && typeof body.categoryLimits === "object" ? body.categoryLimits : {};
 
@@ -1885,6 +1910,12 @@ function saveBudgets(payload) {
 
   if (totalLimit > 0) {
     nextRows.push(["__TOTAL__", totalLimit, monthScope, ""]);
+  }
+  if (needsLimit > 0) {
+    nextRows.push(["__NEEDS__", needsLimit, monthScope, ""]);
+  }
+  if (wantsLimit > 0) {
+    nextRows.push(["__WANTS__", wantsLimit, monthScope, ""]);
   }
   Object.keys(categoryLimits).forEach((cat) => {
     const trimmed = String(cat || "").trim();

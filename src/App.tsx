@@ -474,6 +474,8 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const handleSaveBudgets = async (payload: {
     month: string;
     totalLimit: number;
+    needsLimit: number;
+    wantsLimit: number;
     categoryLimits: Record<string, number>;
   }) => {
     const res = await runGas<{ ok: boolean; budgets: BudgetRule[] }>(
@@ -488,6 +490,28 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     });
   };
 
+  const handleSaveBucketColors = async (
+    needsColor: string,
+    wantsColor: string,
+  ) => {
+    await runGas("setCategoryStyle", "__bucket_needs__", "", needsColor);
+    const res = await runGas<{
+      ok: boolean;
+      categoryStyles?: Record<string, { icon: string; color: string; bucket?: "needs" | "wants" }>;
+    }>("setCategoryStyle", "__bucket_wants__", "", wantsColor);
+    setHomeData((curr) => {
+      if (!curr) return curr;
+      const nextStyles = res.categoryStyles ?? {
+        ...(curr.categoryStyles ?? {}),
+        __bucket_needs__: { icon: "", color: needsColor },
+        __bucket_wants__: { icon: "", color: wantsColor },
+      };
+      const updated = { ...curr, categoryStyles: nextStyles };
+      writeCache(CACHE_KEY_HOME, updated);
+      return updated;
+    });
+  };
+
   const budgetLimitsMeta = useMemo(() => {
     const transactions = homeData?.transactions ?? [];
     const todayIso = homeData?.todayIso ?? "";
@@ -497,6 +521,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       todayIso,
       selectedBudgetMonth,
       homeData?.monthLabel,
+      homeData?.categoryStyles,
     );
     const seen = new Map<string, string>();
     for (const c of bootstrap?.categories ?? []) {
@@ -518,6 +543,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     homeData?.budgets,
     homeData?.todayIso,
     homeData?.monthLabel,
+    homeData?.categoryStyles,
     selectedBudgetMonth,
     bootstrap?.categories,
   ]);
@@ -599,6 +625,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
             )
           }
           onSave={handleSaveBudgets}
+          onSaveBucketColors={handleSaveBucketColors}
         />
       )}
 

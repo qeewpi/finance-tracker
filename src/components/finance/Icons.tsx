@@ -38,7 +38,7 @@ import {
   Zap,
   type LucideIcon,
 } from "lucide-react";
-import type { CategoryStyle, CategoryStylesMap } from "@/types/finance";
+import type { BudgetBucket, CategoryStyle, CategoryStylesMap } from "@/types/finance";
 
 export function TypeStatusIcon({
   value,
@@ -261,3 +261,48 @@ export function SourceAvatar({ name, size = "md" }: { name: string; size?: "sm" 
     </span>
   );
 }
+
+export const BUCKET_COLOR_KEYS = {
+  needs: "__bucket_needs__",
+  wants: "__bucket_wants__",
+} as const;
+
+export const DEFAULT_BUCKET_COLORS: Record<BudgetBucket, CategoryColorKey> = {
+  needs: "blue",
+  wants: "amber",
+};
+
+export function resolveBucketColors(
+  categoryStyles?: CategoryStylesMap,
+): Record<BudgetBucket, CategoryColorKey> {
+  const needsRaw = categoryStyles?.[BUCKET_COLOR_KEYS.needs]?.color;
+  const wantsRaw = categoryStyles?.[BUCKET_COLOR_KEYS.wants]?.color;
+  return {
+    needs:
+      needsRaw && VALID_COLORS.has(needsRaw)
+        ? (needsRaw as CategoryColorKey)
+        : DEFAULT_BUCKET_COLORS.needs,
+    wants:
+      wantsRaw && VALID_COLORS.has(wantsRaw)
+        ? (wantsRaw as CategoryColorKey)
+        : DEFAULT_BUCKET_COLORS.wants,
+  };
+}
+
+export function resolveCategoryBucket(
+  category: string,
+  categoryStyles?: CategoryStylesMap,
+): BudgetBucket {
+  const key = category.trim().toLowerCase();
+  const explicit = categoryStyles?.[key]?.bucket;
+  if (explicit === "needs" || explicit === "wants") return explicit;
+  if (
+    /grocer|bill|utilit|rent|internet|wifi|phone|transport|commute|fuel|health|medic|household|loan|electric|water/i.test(
+      key,
+    )
+  ) {
+    return "needs";
+  }
+  return "wants";
+}
+

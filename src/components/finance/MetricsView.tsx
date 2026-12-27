@@ -37,7 +37,12 @@ import {
 } from "@/components/finance/TransactionPagination";
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
-import type { CategoryStylesMap, SourceItem, Transaction } from "@/types/finance";
+import type {
+  BudgetBucket,
+  CategoryStylesMap,
+  SourceItem,
+  Transaction,
+} from "@/types/finance";
 
 const METRIC_VARS = [
   "var(--metric-1)",
@@ -1186,12 +1191,18 @@ export function MetricsViewContent({
   onSelectedBucketIdChange: (id: string | null) => void;
   onSelectMonth: (monthKey: string) => void;
   onSelectTransaction: (tx: Transaction) => void;
-  onAddCategory?: (name: string, icon: string, color: string) => void | Promise<void>;
+  onAddCategory?: (
+    name: string,
+    icon: string,
+    color: string,
+    bucket: BudgetBucket,
+  ) => void | Promise<void>;
   onUpdateCategory?: (
     oldName: string,
     newName: string,
     icon: string,
     color: string,
+    bucket: BudgetBucket,
   ) => void | Promise<void>;
   onDeleteCategory?: (name: string) => void | Promise<void>;
 }) {

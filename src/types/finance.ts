@@ -38,9 +38,12 @@ export interface HomeKPIs {
   includeSavings: boolean;
 }
 
+export type BudgetBucket = "needs" | "wants";
+
 export interface CategoryStyle {
   icon: string;
   color: string;
+  bucket?: BudgetBucket;
 }
 
 export type CategoryStylesMap = Record<string, CategoryStyle>;

@@ -11,6 +11,7 @@ export interface BudgetCategoryRowProps {
   entryCount: number;
   selected?: boolean;
   hideAmounts?: boolean;
+  accentColor?: string;
   categoryStyles?: CategoryStylesMap;
   onSelect: () => void;
 }
@@ -23,6 +24,7 @@ export function BudgetCategoryRow({
   entryCount,
   selected = false,
   hideAmounts = false,
+  accentColor = "var(--success)",
   categoryStyles,
   onSelect,
 }: BudgetCategoryRowProps) {
@@ -30,7 +32,7 @@ export function BudgetCategoryRow({
   const hasCap = limit > 0;
   const left = limit - totalUsed;
   const isOver = hasCap && left < 0;
-  const barColor = isOver ? "var(--destructive)" : "var(--success)";
+  const barColor = isOver ? "var(--destructive)" : accentColor;
 
   const remainingSeg = hasCap ? Math.max(0, limit - totalUsed) : 0;
   const barSegs = hasCap

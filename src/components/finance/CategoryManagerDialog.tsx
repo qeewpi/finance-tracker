@@ -11,15 +11,17 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { ColorDotPicker } from "@/components/finance/ColorDotPicker";
 import {
-  CATEGORY_COLOR_OPTIONS,
   CATEGORY_ICON_OPTIONS,
   CategoryAvatar,
   CategoryIconGlyph,
   getCategorySoftTintCss,
+  resolveCategoryBucket,
   resolveCategoryStyle,
 } from "@/components/finance/Icons";
-import type { CategoryStylesMap } from "@/types/finance";
+import type { BudgetBucket, CategoryStylesMap } from "@/types/finance";
 
 export interface ManagedCategoryItem {
   id: string;
@@ -32,12 +34,18 @@ interface CategoryManagerDialogProps {
   onOpenChange: (open: boolean) => void;
   categories: ManagedCategoryItem[];
   categoryStyles?: CategoryStylesMap;
-  onAddCategory?: (name: string, icon: string, color: string) => void | Promise<void>;
+  onAddCategory?: (
+    name: string,
+    icon: string,
+    color: string,
+    bucket: BudgetBucket,
+  ) => void | Promise<void>;
   onUpdateCategory?: (
     oldName: string,
     newName: string,
     icon: string,
     color: string,
+    bucket: BudgetBucket,
   ) => void | Promise<void>;
   onDeleteCategory?: (name: string) => void | Promise<void>;
 }
@@ -51,6 +59,7 @@ type EditorState =
       name: string;
       icon: string;
       color: string;
+      bucket: BudgetBucket;
       confirmingDelete: boolean;
     };
 
@@ -74,14 +83,6 @@ export function CategoryManagerDialog({
     onOpenChange(nextOpen);
   };
 
-  const activeColorLabel = useMemo(() => {
-    if (state.step !== "edit") return "";
-    return (
-      CATEGORY_COLOR_OPTIONS.find((c) => c.key === state.color)?.label ??
-      "Neutral"
-    );
-  }, [state]);
-
   const activeIconLabel = useMemo(() => {
     if (state.step !== "edit") return "";
     return (
@@ -92,6 +93,7 @@ export function CategoryManagerDialog({
 
   const openEditorForCategory = (cat: ManagedCategoryItem) => {
     const style = resolveCategoryStyle(cat.name, categoryStyles);
+    const bucket = resolveCategoryBucket(cat.name, categoryStyles);
     setState({
       step: "edit",
       originalName: cat.name,
@@ -99,6 +101,7 @@ export function CategoryManagerDialog({
       name: cat.name,
       icon: style.icon,
       color: style.color,
+      bucket,
       confirmingDelete: false,
     });
   };
@@ -111,6 +114,7 @@ export function CategoryManagerDialog({
       name: "",
       icon: "tag",
       color: "teal",
+      bucket: "wants",
       confirmingDelete: false,
     });
   };
@@ -123,13 +127,14 @@ export function CategoryManagerDialog({
     setSaving(true);
     try {
       if (state.originalName === null) {
-        await onAddCategory?.(trimmed, state.icon, state.color);
+        await onAddCategory?.(trimmed, state.icon, state.color, state.bucket);
       } else {
         await onUpdateCategory?.(
           state.originalName,
           trimmed,
           state.icon,
           state.color,
+          state.bucket,
         );
       }
       setState({ step: "list" });
@@ -264,39 +269,39 @@ export function CategoryManagerDialog({
             </div>
 
             <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                <span>Color</span>
-                <span>{activeColorLabel}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2">
-                {CATEGORY_COLOR_OPTIONS.map((c) => {
-                  const isSelected = state.color === c.key;
-                  return (
-                    <button
-                      key={c.key}
-                      type="button"
-                      disabled={saving}
-                      title={c.label}
-                      aria-label={c.label}
-                      aria-pressed={isSelected}
-                      onClick={() =>
-                        setState((curr) =>
-                          curr.step === "edit"
-                            ? { ...curr, color: c.key }
-                            : curr,
-                        )
-                      }
-                      className={`size-7 cursor-pointer rounded-full border-2 transition-transform outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
-                        isSelected
-                          ? "scale-110 border-foreground"
-                          : "border-transparent"
-                      }`}
-                      style={{ backgroundColor: `var(--cat-${c.key}-solid)` }}
-                    />
-                  );
-                })}
-              </div>
+              <Label>Budget group</Label>
+              <ToggleGroup<BudgetBucket>
+                value={[state.bucket]}
+                onValueChange={(next) => {
+                  const picked = next[0];
+                  if (picked) {
+                    setState((curr) =>
+                      curr.step === "edit" ? { ...curr, bucket: picked } : curr,
+                    );
+                  }
+                }}
+                aria-label="Budget group"
+                className="grid w-full grid-cols-2"
+              >
+                <ToggleGroupItem value="needs" className="w-full">
+                  Needs
+                </ToggleGroupItem>
+                <ToggleGroupItem value="wants" className="w-full">
+                  Wants
+                </ToggleGroupItem>
+              </ToggleGroup>
             </div>
+
+            <ColorDotPicker
+              label="Color"
+              value={state.color}
+              disabled={saving}
+              onChange={(color) =>
+                setState((curr) =>
+                  curr.step === "edit" ? { ...curr, color } : curr,
+                )
+              }
+            />
 
             <div className="flex flex-col gap-2">
               <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">

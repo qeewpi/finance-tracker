@@ -268,8 +268,16 @@ export function HomeView({
         todayIso,
         selectedBudgetMonth,
         data?.monthLabel,
+        data?.categoryStyles,
       ),
-    [transactions, data?.budgets, todayIso, selectedBudgetMonth, data?.monthLabel],
+    [
+      transactions,
+      data?.budgets,
+      todayIso,
+      selectedBudgetMonth,
+      data?.monthLabel,
+      data?.categoryStyles,
+    ],
   );
 
   const heroParts = formatPesoParts(kpis.availableCash);
@@ -651,15 +659,15 @@ export function HomeView({
           onSelectedBucketIdChange={onSelectedSpendingBucketIdChange}
           onSelectMonth={setSelectedMetricMonth}
           onSelectTransaction={onEditTransaction}
-          onAddCategory={async (name, icon, color) => {
-            await runGas("addCategory", name, icon, color);
+          onAddCategory={async (name, icon, color, bucket) => {
+            await runGas("addCategory", name, icon, color, bucket);
             onRefresh();
           }}
-          onUpdateCategory={async (oldName, newName, icon, color) => {
+          onUpdateCategory={async (oldName, newName, icon, color, bucket) => {
             if (oldName.toLowerCase() === newName.toLowerCase() && oldName === newName) {
-              await runGas("setCategoryStyle", oldName, icon, color);
+              await runGas("setCategoryStyle", oldName, icon, color, bucket);
             } else {
-              await runGas("renameCategory", oldName, newName, icon, color);
+              await runGas("renameCategory", oldName, newName, icon, color, bucket);
             }
             onRefresh();
           }}
@@ -695,6 +703,7 @@ export function HomeView({
           />
           <HomeBudgetCard
             summary={budgetSummary}
+            categoryStyles={data?.categoryStyles}
             hideAmounts={hideAmounts}
             onOpenBudgets={() => onSubViewChange("budgets")}
             onEditBudgets={onOpenBudgetLimits}
