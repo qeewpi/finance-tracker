@@ -139,7 +139,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const hideAmountsRef = useRef(hideAmounts);
   const hideAmountsVersionRef = useRef(0);
   const [darkMode, setDarkMode] = useState<boolean>(
-    () => homeData?.darkMode ?? readBoolStorage(STORAGE_KEY_DARK_MODE),
+    () =>
+      homeData?.darkMode ??
+      (document.documentElement.classList.contains("dark") ||
+        readBoolStorage(STORAGE_KEY_DARK_MODE)),
   );
   const darkModeRef = useRef(darkMode);
   const darkModeVersionRef = useRef(0);

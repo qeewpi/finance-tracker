@@ -148,4 +148,44 @@ test.describe("Niche UX Quirks Regression Suite (docs/UI_QUIRKS.md)", () => {
     ]);
     expect(activeBg).not.toBe(inactiveBg);
   });
+
+  test("Cold-start skeleton preserves .dark on <html> when storage is empty (iOS standalone)", async ({
+    page,
+  }) => {
+    await page.route("**/src/app.html", async (route) => {
+      const response = await route.fetch();
+      const body = await response.text();
+      await route.fulfill({
+        response,
+        body: body.replace('<html lang="en">', '<html lang="en" class="dark">'),
+      });
+    });
+
+    await page.addInitScript(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+
+      const makeRunner = () => {
+        const proxy: Record<string, unknown> = {
+          withSuccessHandler: () => makeRunner(),
+          withFailureHandler: () => makeRunner(),
+          // Intentionally never resolve so the skeleton loader remains visible
+          getHomeDashboardData: () => {},
+          getAppBootstrapData: () => {},
+        };
+        return proxy;
+      };
+      (window as unknown as { google: unknown }).google = {
+        script: { run: makeRunner() },
+      };
+    });
+
+    await page.goto("/src/app.html");
+    await page.locator('[data-slot="skeleton"]').first().waitFor({ state: "visible" });
+
+    const isDark = await page.evaluate(() =>
+      document.documentElement.classList.contains("dark"),
+    );
+    expect(isDark).toBe(true);
+  });
 });
