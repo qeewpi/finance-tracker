@@ -12,7 +12,12 @@ import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
 import { resolveCategoryStyle } from "@/components/finance/Icons";
 import type { SpendingRange } from "@/components/finance/MetricsView";
 import { SourceDetailView } from "@/components/finance/SourceDetailView";
-import { AppToastProvider, showToast } from "@/components/ui/toast";
+import {
+  AppToastProvider,
+  dismissToast,
+  showLoadingToast,
+  showToast,
+} from "@/components/ui/toast";
 import { runGas } from "@/lib/gas";
 import type {
   AppBootstrapData,
@@ -339,10 +344,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   };
 
   const handleMarkPaid = async (row: number) => {
+    const loadingToastId = showLoadingToast("Marking as completed...");
     setSaving(true);
     try {
       await runGas("markTransactionPaid", row);
-      showToast("Marked as Completed");
       await loadHome(true);
       const curr = routeRef.current;
       navigateTo(
@@ -357,12 +362,16 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         },
         { restoreScroll: curr.view === "form" },
       );
+      dismissToast(loadingToastId);
+      showToast("Marked as Completed");
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to mark as completed",
         true,
       );
     } finally {
+      dismissToast(loadingToastId);
       setSaving(false);
     }
   };
@@ -371,19 +380,23 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     payload: ExpenseEntryPayload,
     addAnother: boolean,
   ): Promise<boolean> => {
+    const isUpdate = Boolean(payload.row);
+    const label = payload.description?.trim();
+    const shortLabel =
+      label && label.length > 36 ? `${label.slice(0, 35)}…` : label;
+    const subject = shortLabel ? `"${shortLabel}"` : "Entry";
+    const loadingToastId = showLoadingToast(
+      isUpdate ? `Updating ${subject}...` : `Adding ${subject}...`,
+    );
     setSaving(true);
+    let saved = false;
     try {
-      const label = payload.description?.trim();
-      const shortLabel =
-        label && label.length > 36 ? `${label.slice(0, 35)}…` : label;
-      const subject = shortLabel ? `"${shortLabel}"` : "Entry";
-      if (payload.row) {
+      if (isUpdate) {
         await runGas("updateExpenseEntry", payload);
-        showToast(`${subject} updated`);
       } else {
         await runGas("addExpenseEntry", payload);
-        showToast(`${subject} saved`);
       }
+      saved = true;
       if (!addAnother) {
         const curr = routeRef.current;
         navigateTo(
@@ -394,24 +407,31 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           { restoreScroll: true },
         );
       }
-      void Promise.all([loadHome(true), loadBootstrap(true)]);
+      setSaving(false);
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      dismissToast(loadingToastId);
+      showToast(isUpdate ? `${subject} updated` : `${subject} saved`);
       return true;
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to save entry",
         true,
       );
       return false;
     } finally {
-      setSaving(false);
+      dismissToast(loadingToastId);
+      if (!saved) {
+        setSaving(false);
+      }
     }
   };
 
   const handleDeleteEntry = async (row: number) => {
+    const loadingToastId = showLoadingToast("Deleting entry...");
     setSaving(true);
     try {
       await runGas("deleteExpenseEntry", row);
-      showToast("Entry deleted");
       const curr = routeRef.current;
       navigateTo(
         {
@@ -420,13 +440,17 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         },
         { restoreScroll: true },
       );
-      void Promise.all([loadHome(true), loadBootstrap(true)]);
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      dismissToast(loadingToastId);
+      showToast("Entry deleted");
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to delete entry",
         true,
       );
     } finally {
+      dismissToast(loadingToastId);
       setSaving(false);
     }
   };
@@ -444,22 +468,28 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   }) => {
     const returnTo =
       route.view === "source-detail" ? route.returnTo : "all-sources";
+    const loadingToastId = showLoadingToast(
+      payload.id ? "Saving source..." : "Adding source...",
+    );
     setSaving(true);
     try {
       await runGas("upsertSource", payload);
+      navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      dismissToast(loadingToastId);
       showToast(
         payload.logDiff
           ? `Source saved & ${payload.logDiff.reason.toLowerCase()} recorded`
           : "Source saved",
       );
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
-      navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to save source",
         true,
       );
     } finally {
+      dismissToast(loadingToastId);
       setSaving(false);
     }
   };
@@ -467,18 +497,22 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   const handleDeleteSource = async (idOrName: string) => {
     const returnTo =
       route.view === "source-detail" ? route.returnTo : "all-sources";
+    const loadingToastId = showLoadingToast("Deleting source...");
     setSaving(true);
     try {
       await runGas("deleteSource", idOrName);
-      showToast("Source deleted");
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
       navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
+      await Promise.all([loadHome(true), loadBootstrap(true)]);
+      dismissToast(loadingToastId);
+      showToast("Source deleted");
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to delete source",
         true,
       );
     } finally {
+      dismissToast(loadingToastId);
       setSaving(false);
     }
   };

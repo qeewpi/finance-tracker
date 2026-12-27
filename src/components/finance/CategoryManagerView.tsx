@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { showToast } from "@/components/ui/toast";
+import { dismissToast, showLoadingToast, showToast } from "@/components/ui/toast";
 import { ColorDotPicker } from "@/components/finance/ColorDotPicker";
 import { ConfirmDialog } from "@/components/finance/ConfirmDialog";
 import {
@@ -111,9 +111,13 @@ export function CategoryManagerView({
     if (!trimmed || saving) return;
 
     setSaving(true);
+    const loadingToastId = showLoadingToast(
+      state.originalName === null ? "Adding category..." : "Saving category...",
+    );
     try {
       if (state.originalName === null) {
         await onAddCategory(trimmed, state.icon, state.color, state.bucket);
+        dismissToast(loadingToastId);
         showToast("Category added");
       } else {
         await onUpdateCategory(
@@ -123,15 +127,18 @@ export function CategoryManagerView({
           state.color,
           state.bucket,
         );
+        dismissToast(loadingToastId);
         showToast("Category saved");
       }
       setState({ step: "list" });
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to save category",
         true,
       );
     } finally {
+      dismissToast(loadingToastId);
       setSaving(false);
     }
   };
@@ -139,17 +146,21 @@ export function CategoryManagerView({
   const handleDelete = async () => {
     if (state.step !== "edit" || !state.originalName || saving) return;
     setSaving(true);
+    const loadingToastId = showLoadingToast("Deleting category...");
     try {
       await onDeleteCategory(state.originalName);
+      dismissToast(loadingToastId);
       showToast("Category deleted");
       setConfirmingDelete(false);
       setState({ step: "list" });
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to delete category",
         true,
       );
     } finally {
+      dismissToast(loadingToastId);
       setSaving(false);
     }
   };

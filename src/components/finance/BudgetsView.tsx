@@ -21,7 +21,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { showToast } from "@/components/ui/toast";
+import { dismissToast, showLoadingToast, showToast } from "@/components/ui/toast";
 import { BudgetCategoryRow } from "@/components/finance/BudgetCategoryRow";
 import {
   CapStatusBadge,
@@ -653,6 +653,15 @@ export function BudgetLimitsView({
         ? Math.max(0, overrideVal)
         : Math.max(0, Number(draft) || 0);
 
+    const loadingMessage =
+      target === "__SPLIT__"
+        ? overrideVal === 0
+          ? "Clearing split..."
+          : "Saving Needs & Wants..."
+        : nextVal > 0
+          ? "Saving limit..."
+          : "Clearing cap...";
+    const loadingToastId = showLoadingToast(loadingMessage);
     setSaving(true);
     try {
       let nextTotal = totalLimit;
@@ -708,6 +717,7 @@ export function BudgetLimitsView({
         wantsLimit: nextWants,
         categoryLimits: nextCategoryLimits,
       });
+      dismissToast(loadingToastId);
       showToast(
         target === "__SPLIT__"
           ? overrideVal === 0
@@ -720,11 +730,13 @@ export function BudgetLimitsView({
       setConfirmingClear(false);
       setTarget(null);
     } catch (err) {
+      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to save limit",
         true,
       );
     } finally {
+      dismissToast(loadingToastId);
       setSaving(false);
     }
   };
