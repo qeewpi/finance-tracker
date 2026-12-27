@@ -5,6 +5,7 @@ interface ColorDotPickerProps {
   value: string;
   onChange: (colorKey: string) => void;
   disabled?: boolean;
+  disabledKeys?: string[];
 }
 
 export function ColorDotPicker({
@@ -12,6 +13,7 @@ export function ColorDotPicker({
   value,
   onChange,
   disabled = false,
+  disabledKeys = [],
 }: ColorDotPickerProps) {
   const activeColorLabel =
     CATEGORY_COLOR_OPTIONS.find((c) => c.key === value)?.label ?? "Neutral";
@@ -25,16 +27,21 @@ export function ColorDotPicker({
       <div className="flex items-center justify-between gap-2">
         {CATEGORY_COLOR_OPTIONS.map((c) => {
           const isSelected = value === c.key;
+          const isBlocked = disabled || disabledKeys.includes(c.key);
           return (
             <button
               key={c.key}
               type="button"
-              disabled={disabled}
+              disabled={isBlocked}
               title={c.label}
               aria-label={`${label}: ${c.label}`}
               aria-pressed={isSelected}
               onClick={() => onChange(c.key)}
-              className={`size-7 cursor-pointer rounded-full border-2 transition-transform outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+              className={`size-7 rounded-full border-2 transition-transform outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring ${
+                isBlocked
+                  ? "cursor-not-allowed opacity-25"
+                  : "cursor-pointer"
+              } ${
                 isSelected
                   ? "scale-110 border-foreground"
                   : "border-transparent"

@@ -94,7 +94,6 @@ test.describe("Niche UX Quirks Regression Suite (docs/UI_QUIRKS.md)", () => {
     page,
   }) => {
     await mountApp(page);
-    await openMetrics(page);
 
     const rootIsolation = await page.evaluate(() => {
       const root = document.getElementById("root");
@@ -102,7 +101,9 @@ test.describe("Niche UX Quirks Regression Suite (docs/UI_QUIRKS.md)", () => {
     });
     expect(rootIsolation).toBe("isolate");
 
-    await page.getByRole("button", { name: "Manage categories" }).click();
+    // Open an existing transaction and open its Options dialog
+    await page.locator('[data-slot="transaction-row"]').first().click();
+    await page.getByRole("button", { name: "More options" }).click();
     const dialog = page.locator('[data-slot="dialog-content"]');
     await dialog.waitFor({ state: "visible" });
 

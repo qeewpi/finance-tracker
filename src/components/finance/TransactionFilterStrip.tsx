@@ -6,8 +6,8 @@ export type TransactionStatusFilter = "All" | "Pending";
 interface TransactionFilterStripProps {
   statusFilter: TransactionStatusFilter;
   onStatusFilterChange: (next: TransactionStatusFilter) => void;
-  typeFilters: string[];
-  onTypeFiltersChange: (next: string[]) => void;
+  typeFilters?: string[];
+  onTypeFiltersChange?: (next: string[]) => void;
 }
 
 const TYPE_OPTIONS = [
@@ -40,25 +40,29 @@ export function TransactionFilterStrip({
           </ToggleGroupItem>
         ))}
       </ToggleGroup>
-      <Separator orientation="vertical" className="mx-0.5" />
-      <ToggleGroup<string>
-        multiple
-        value={typeFilters}
-        onValueChange={onTypeFiltersChange}
-        aria-label="Filter by type"
-        className="flex-1"
-      >
-        {TYPE_OPTIONS.map((item) => (
-          <ToggleGroupItem
-            key={item.value}
-            value={item.value}
-            variant={item.variant}
+      {typeFilters && onTypeFiltersChange && (
+        <>
+          <Separator orientation="vertical" className="mx-0.5" />
+          <ToggleGroup<string>
+            multiple
+            value={typeFilters}
+            onValueChange={onTypeFiltersChange}
+            aria-label="Filter by type"
             className="flex-1"
           >
-            {item.label}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+            {TYPE_OPTIONS.map((item) => (
+              <ToggleGroupItem
+                key={item.value}
+                value={item.value}
+                variant={item.variant}
+                className="flex-1"
+              >
+                {item.label}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        </>
+      )}
     </div>
   );
 }

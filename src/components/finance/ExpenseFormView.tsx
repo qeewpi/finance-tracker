@@ -667,6 +667,13 @@ export function ExpenseFormView({
 
         {/* Amount & Type */}
         <Card>
+          <CardHeader>
+            <CardTitle>Transaction</CardTitle>
+            <Badge variant={status === "Pending" ? "warning" : "success"}>
+              {status}
+            </Badge>
+          </CardHeader>
+
           <div className="flex flex-col gap-2">
             <Label htmlFor="amountInput">Amount</Label>
             <CurrencyInput

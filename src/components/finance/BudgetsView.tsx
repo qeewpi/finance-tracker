@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Loader2,
   Plus,
+  Settings,
   Trash2,
   X,
 } from "lucide-react";
@@ -20,6 +21,10 @@ import { Separator } from "@/components/ui/separator";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { showToast } from "@/components/ui/toast";
 import { BudgetCategoryRow } from "@/components/finance/BudgetCategoryRow";
+import {
+  CapStatusBadge,
+  getCapAlertState,
+} from "@/components/finance/CapStatusBadge";
 import { ColorDotPicker } from "@/components/finance/ColorDotPicker";
 import { ConfirmDialog } from "@/components/finance/ConfirmDialog";
 import { CurrencyInput } from "@/components/finance/CurrencyInput";
@@ -35,6 +40,10 @@ import {
   SegmentedBar,
   SegmentedBarLegend,
 } from "@/components/finance/SegmentedBar";
+import {
+  TransactionFilterStrip,
+  type TransactionStatusFilter,
+} from "@/components/finance/TransactionFilterStrip";
 import {
   TransactionPagination,
   TRANSACTIONS_PAGE_SIZE,
@@ -334,11 +343,13 @@ function BudgetProgressBlock({
   summary,
   categoryStyles,
   hideAmounts,
+  showBucketAlerts = false,
   onEditBudgets,
 }: {
   summary: BudgetSummary;
   categoryStyles?: CategoryStylesMap;
   hideAmounts: boolean;
+  showBucketAlerts?: boolean;
   onEditBudgets?: () => void;
 }) {
   const [selectedSegId, setSelectedSegId] = useState<string | null>(null);
@@ -362,16 +373,10 @@ function BudgetProgressBlock({
   const bucketColors = resolveBucketColors(categoryStyles);
   const remaining = Math.max(0, monthlyLimit - grandTotal);
   const overBy = Math.max(0, grandTotal - monthlyLimit);
-  const needsOver = needsLimit > 0 && needsTotal > needsLimit;
-  const wantsOver = wantsLimit > 0 && wantsTotal > wantsLimit;
-  const needsColor =
-    overBy > 0 || needsOver
-      ? "var(--destructive)"
-      : `var(--cat-${bucketColors.needs}-solid)`;
-  const wantsColor =
-    overBy > 0 || wantsOver
-      ? "var(--destructive)"
-      : `var(--cat-${bucketColors.wants}-solid)`;
+  const needsState = getCapAlertState(needsTotal, needsLimit, bucketColors.needs);
+  const wantsState = getCapAlertState(wantsTotal, wantsLimit, bucketColors.wants);
+  const needsColor = overBy > 0 ? "var(--destructive)" : needsState.barColor;
+  const wantsColor = overBy > 0 ? "var(--destructive)" : wantsState.barColor;
   const denom = Math.max(monthlyLimit, grandTotal, 1);
 
   const segments = [
@@ -381,6 +386,8 @@ function BudgetProgressBlock({
       amount: needsTotal,
       color: needsColor,
       opacity: 1,
+      badgeTone: needsState.badgeTone,
+      overAmount: needsState.isOver ? Math.abs(needsState.left) : 0,
     },
     {
       id: "wants",
@@ -388,6 +395,8 @@ function BudgetProgressBlock({
       amount: wantsTotal,
       color: wantsColor,
       opacity: 1,
+      badgeTone: wantsState.badgeTone,
+      overAmount: wantsState.isOver ? Math.abs(wantsState.left) : 0,
     },
     ...(remaining > 0
       ? [
@@ -397,6 +406,8 @@ function BudgetProgressBlock({
             amount: remaining,
             color: "var(--metric-12)",
             opacity: 1,
+            badgeTone: null,
+            overAmount: 0,
           },
         ]
       : []),
@@ -461,8 +472,17 @@ function BudgetProgressBlock({
           color: seg.color,
           opacity: seg.opacity,
           label: (
-            <span className="tabular-nums">
-              {seg.label} {hideAmounts ? "•••••" : formatWholePeso(seg.amount)}
+            <span className="inline-flex items-center gap-2 tabular-nums">
+              <span>
+                {seg.label} {hideAmounts ? "•••••" : formatWholePeso(seg.amount)}
+              </span>
+              {showBucketAlerts && seg.badgeTone && (
+                <CapStatusBadge
+                  tone={seg.badgeTone}
+                  overAmount={seg.overAmount}
+                  hideAmounts={hideAmounts}
+                />
+              )}
             </span>
           ),
         }))}
@@ -501,6 +521,7 @@ export function HomeBudgetCard({
         summary={summary}
         categoryStyles={categoryStyles}
         hideAmounts={hideAmounts}
+        showBucketAlerts={true}
         onEditBudgets={onEditBudgets}
       />
     </Card>
@@ -516,6 +537,8 @@ export function BudgetLimitsView({
   onBack,
   onSave,
   onSaveBucketColors,
+  onUpdateCategoryBucket,
+  onManageCategories,
 }: {
   monthKey: string;
   monthLabel: string;
@@ -531,13 +554,22 @@ export function BudgetLimitsView({
     categoryLimits: Record<string, number>;
   }) => Promise<void>;
   onSaveBucketColors?: (needsColor: string, wantsColor: string) => Promise<void>;
+  onUpdateCategoryBucket?: (category: string, bucket: BudgetBucket) => Promise<void>;
+  onManageCategories?: () => void;
 }) {
   const [scope, setScope] = useState<"default" | "month">("default");
   const [target, setTarget] = useState<string | null>(null); // null = list, "__TOTAL__" | "__SPLIT__" | categoryName = edit
   const [draft, setDraft] = useState("");
+  const [draftCatBucket, setDraftCatBucket] = useState<BudgetBucket>("needs");
   const [draftNeedsRatio, setDraftNeedsRatio] = useState(60);
   const [draftNeedsColor, setDraftNeedsColor] = useState("blue");
-  const [draftWantsColor, setDraftWantsColor] = useState("amber");
+  const [draftWantsColor, setDraftWantsColor] = useState("purple");
+  const [openLimitBuckets, setOpenLimitBuckets] = useState<
+    Record<BudgetBucket, boolean>
+  >({
+    needs: true,
+    wants: true,
+  });
   const [confirmingClear, setConfirmingClear] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -606,6 +638,9 @@ export function BudgetLimitsView({
         : (resolved.categoryLimits[nextTarget.toLowerCase()] ?? 0);
     setTarget(nextTarget);
     setDraft(val > 0 ? String(val) : "");
+    if (nextTarget !== "__TOTAL__") {
+      setDraftCatBucket(resolveCategoryBucket(nextTarget, categoryStyles));
+    }
     setConfirmingClear(false);
   };
 
@@ -657,6 +692,10 @@ export function BudgetLimitsView({
           nextCategoryLimits[target] = nextVal;
         } else {
           delete nextCategoryLimits[target];
+        }
+        const prevBucket = resolveCategoryBucket(target, categoryStyles);
+        if (onUpdateCategoryBucket && draftCatBucket !== prevBucket) {
+          await onUpdateCategoryBucket(target, draftCatBucket);
         }
       }
 
@@ -758,7 +797,7 @@ export function BudgetLimitsView({
                 : "Set a Monthly Limit first"}
             </Label>
             <span className="tabular-nums text-xs font-medium text-muted-foreground">
-              {draftNeedsRatio}% / {100 - draftNeedsRatio}%
+              {draftNeedsRatio}% · {100 - draftNeedsRatio}%
             </span>
           </div>
 
@@ -778,7 +817,7 @@ export function BudgetLimitsView({
                       : ""
                   }`}
                 >
-                  {r}/{100 - r}
+                  {r} · {100 - r}
                 </Button>
               );
             })}
@@ -832,6 +871,7 @@ export function BudgetLimitsView({
             label="Needs color"
             value={draftNeedsColor}
             disabled={saving}
+            disabledKeys={[draftWantsColor]}
             onChange={setDraftNeedsColor}
           />
 
@@ -839,6 +879,7 @@ export function BudgetLimitsView({
             label="Wants color"
             value={draftWantsColor}
             disabled={saving}
+            disabledKeys={[draftNeedsColor]}
             onChange={setDraftWantsColor}
           />
         </Card>
@@ -982,6 +1023,27 @@ export function BudgetLimitsView({
                 );
               })}
             </div>
+            {!isTotal && (
+              <div className="flex flex-col gap-2 border-t border-border pt-3">
+                <Label>Budget group</Label>
+                <ToggleGroup<BudgetBucket>
+                  value={[draftCatBucket]}
+                  onValueChange={(next) => {
+                    const picked = next[0];
+                    if (picked) setDraftCatBucket(picked);
+                  }}
+                  aria-label="Budget group"
+                  className="grid w-full grid-cols-2"
+                >
+                  <ToggleGroupItem value="needs" className="w-full">
+                    Needs
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="wants" className="w-full">
+                    Wants
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+            )}
           </Card>
         </form>
 
@@ -1018,6 +1080,20 @@ export function BudgetLimitsView({
           >
             <ArrowLeft className="size-4" />
           </Button>
+        }
+        right={
+          onManageCategories && (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={onManageCategories}
+              title="Manage Categories"
+              aria-label="Manage Categories"
+            >
+              <Settings className="size-4" />
+            </Button>
+          )
         }
       />
 
@@ -1134,7 +1210,7 @@ export function BudgetLimitsView({
           <div className="flex flex-col gap-3">
             {totalLimit > 0 && (
               <span className="tabular-nums text-xs font-medium text-muted-foreground">
-                {Math.round((needsLimit / totalLimit) * 100)}% Needs /{" "}
+                {Math.round((needsLimit / totalLimit) * 100)}% Needs ·{" "}
                 {Math.round((wantsLimit / totalLimit) * 100)}% Wants
               </span>
             )}
@@ -1184,46 +1260,55 @@ export function BudgetLimitsView({
         )}
       </Card>
 
-      {/* Categories Card (No lines, gap-1, grouped by Needs & Wants) */}
-      <Card className="gap-3">
-        <CardHeader>
-          <CardTitle>Categories</CardTitle>
-          <span className="tabular-nums text-xs font-semibold text-muted-foreground">
-            {categories.length}{" "}
-            {categories.length === 1 ? "category" : "categories"}
-          </span>
-        </CardHeader>
+      {/* Variation B Collapsible Bucket Cards for Needs & Wants */}
+      {[
+        {
+          key: "needs" as const,
+          label: "Needs",
+          list: needsCategories,
+          cap: needsLimit,
+          alloc: needsAllocated,
+          color: bucketColors.needs,
+        },
+        {
+          key: "wants" as const,
+          label: "Wants",
+          list: wantsCategories,
+          cap: wantsLimit,
+          alloc: wantsAllocated,
+          color: bucketColors.wants,
+        },
+      ]
+        .filter((group) => group.list.length > 0)
+        .map((group) => {
+          const isOpen = openLimitBuckets[group.key];
+          const bucketDiff = group.cap - group.alloc;
+          const isBucketOver = group.cap > 0 && bucketDiff < 0;
 
-        <div className="flex flex-col gap-1">
-          {[
-            {
-              key: "needs" as const,
-              label: "Needs",
-              list: needsCategories,
-              cap: needsLimit,
-              alloc: needsAllocated,
-              color: bucketColors.needs,
-            },
-            {
-              key: "wants" as const,
-              label: "Wants",
-              list: wantsCategories,
-              cap: wantsLimit,
-              alloc: wantsAllocated,
-              color: bucketColors.wants,
-            },
-          ]
-            .filter((group) => group.list.length > 0)
-            .map((group, idx) => {
-              const bucketDiff = group.cap - group.alloc;
-              const isBucketOver = group.cap > 0 && bucketDiff < 0;
-              return (
-                <div
-                  key={group.key}
-                  className={idx > 0 ? "mt-2 flex flex-col gap-1" : "flex flex-col gap-1"}
+          return (
+            <Collapsible
+              key={group.key}
+              open={isOpen}
+              onOpenChange={(nextOpen) =>
+                setOpenLimitBuckets((curr) => ({
+                  ...curr,
+                  [group.key]: nextOpen,
+                }))
+              }
+            >
+              <Card className="gap-3">
+                <CollapsibleTrigger
+                  className={`flex-col items-stretch gap-0 ${
+                    isOpen ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-b border-border px-4 pb-3" : ""
+                  }`}
                 >
-                  <div className="flex items-baseline justify-between gap-2 py-1">
-                    <span className="inline-flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
+                      <ChevronRight
+                        className={`size-4 text-muted-foreground transition-transform ${
+                          isOpen ? "rotate-90" : ""
+                        }`}
+                      />
                       <span
                         className="size-2 shrink-0 rounded-full"
                         style={{
@@ -1232,8 +1317,27 @@ export function BudgetLimitsView({
                       />
                       {group.label}
                     </span>
+                    <span className="tabular-nums text-sm font-semibold text-foreground">
+                      {group.cap > 0 ? (
+                        <>
+                          {formatWholePeso(group.alloc)}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            of {formatWholePeso(group.cap)}
+                          </span>
+                        </>
+                      ) : (
+                        formatWholePeso(group.alloc)
+                      )}
+                    </span>
+                  </div>
+
+                  <div className="mt-0.5 flex items-center justify-between gap-3 text-xs tabular-nums">
+                    <span className="text-muted-foreground">
+                      {group.list.length}{" "}
+                      {group.list.length === 1 ? "category" : "categories"}
+                    </span>
                     <span
-                      className={`tabular-nums text-xs font-medium ${
+                      className={`font-medium ${
                         isBucketOver ? "text-warning" : "text-muted-foreground"
                       }`}
                     >
@@ -1244,44 +1348,48 @@ export function BudgetLimitsView({
                         : `${formatWholePeso(group.alloc)} allocated`}
                     </span>
                   </div>
+                </CollapsibleTrigger>
 
-                  {group.list.map((cat) => {
-                    const val = resolved.categoryLimits[cat.toLowerCase()] ?? 0;
-                    return (
-                      <button
-                        key={cat}
-                        type="button"
-                        onClick={() => openEdit(cat)}
-                        className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
-                      >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <CategoryAvatar
-                            category={cat}
-                            categoryStyles={categoryStyles}
-                            size="sm"
-                          />
-                          <span className="truncate text-sm font-medium text-foreground">
-                            {cat}
-                          </span>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span
-                            className={`tabular-nums text-sm font-semibold ${
-                              val > 0 ? "text-foreground" : "text-muted-foreground"
-                            }`}
-                          >
-                            {val > 0 ? formatWholePeso(val) : "No cap"}
-                          </span>
-                          <ChevronRight className="size-4 text-muted-foreground" />
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              );
-            })}
-        </div>
-      </Card>
+                <CollapsiblePanel className="-mx-2 px-2">
+                  <div className="flex flex-col gap-1">
+                    {group.list.map((cat) => {
+                      const val = resolved.categoryLimits[cat.toLowerCase()] ?? 0;
+                      return (
+                        <button
+                          key={cat}
+                          type="button"
+                          onClick={() => openEdit(cat)}
+                          className="-mx-2 flex w-[calc(100%+1rem)] cursor-pointer items-center justify-between gap-3 rounded-md px-2 py-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <CategoryAvatar
+                              category={cat}
+                              categoryStyles={categoryStyles}
+                              size="sm"
+                            />
+                            <span className="truncate text-sm font-medium text-foreground">
+                              {cat}
+                            </span>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <span
+                              className={`tabular-nums text-sm font-semibold ${
+                                val > 0 ? "text-foreground" : "text-muted-foreground"
+                              }`}
+                            >
+                              {val > 0 ? formatWholePeso(val) : "No cap"}
+                            </span>
+                            <ChevronRight className="size-4 text-muted-foreground" />
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </CollapsiblePanel>
+              </Card>
+            </Collapsible>
+          );
+        })}
     </div>
   );
 }
@@ -1307,7 +1415,7 @@ export function BudgetsViewContent({
   onAddPlannedItem: (category: string) => void;
   onOpenEditor: () => void;
 }) {
-  const [statusFilter, setStatusFilter] = useState<"All" | "Pending">("All");
+  const [statusFilter, setStatusFilter] = useState<TransactionStatusFilter>("All");
   const [catPage, setCatPage] = useState(1);
   const [openBuckets, setOpenBuckets] = useState<Record<BudgetBucket, boolean>>({
     needs: true,
@@ -1329,10 +1437,8 @@ export function BudgetsViewContent({
 
   const filteredEntries = useMemo(() => {
     if (!selectedCat) return [];
-    if (statusFilter === "Pending") {
-      return selectedCat.entries.filter((tx) => tx.status === "Pending");
-    }
-    return selectedCat.entries;
+    if (statusFilter === "All") return selectedCat.entries;
+    return selectedCat.entries.filter((tx) => tx.status === statusFilter);
   }, [selectedCat, statusFilter]);
 
   const totalPages = Math.max(
@@ -1418,7 +1524,7 @@ export function BudgetsViewContent({
         )}
       </Card>
 
-      {/* Collapsible A: Separate Needs & Wants Bucket Cards */}
+      {/* Variation B: Clean Collapsible Needs & Wants Bucket Cards */}
       {summary.categories.length === 0 ? (
         <Card className="gap-3">
           <CardHeader>
@@ -1432,12 +1538,11 @@ export function BudgetsViewContent({
         bucketGroups.map((group) => {
           const isOpen = openBuckets[group.key];
           const hasCap = group.cap > 0;
-          const left = group.cap - group.total;
-          const isOver = hasCap && left < 0;
-          const barColor = isOver
-            ? "var(--destructive)"
-            : `var(--cat-${group.color}-solid)`;
-          const rem = hasCap ? Math.max(0, group.cap - group.total) : 0;
+          const { left, isOver, barColor, badgeTone } = getCapAlertState(
+            group.total,
+            group.cap,
+            group.color,
+          );
 
           return (
             <Collapsible
@@ -1448,7 +1553,11 @@ export function BudgetsViewContent({
               }
             >
               <Card className="gap-3">
-                <CollapsibleTrigger className="flex-col items-stretch gap-0">
+                <CollapsibleTrigger
+                  className={`flex-col items-stretch gap-0 ${
+                    isOpen ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-b border-border px-4 pb-3" : ""
+                  }`}
+                >
                   <div className="flex items-baseline justify-between gap-3">
                     <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
                       <ChevronRight
@@ -1469,7 +1578,7 @@ export function BudgetsViewContent({
                         <>
                           {formatWholePeso(group.total)}{" "}
                           <span className="font-normal text-muted-foreground">
-                            / {formatWholePeso(group.cap)}
+                            of {formatWholePeso(group.cap)}
                           </span>
                         </>
                       ) : (
@@ -1483,44 +1592,24 @@ export function BudgetsViewContent({
                       {group.items.length}{" "}
                       {group.items.length === 1 ? "category" : "categories"}
                     </span>
-                    <span
-                      className={`font-medium ${
-                        isOver ? "text-destructive" : "text-muted-foreground"
-                      }`}
-                    >
-                      {hasCap
-                        ? hideAmounts
-                          ? "•••"
-                          : isOver
-                            ? `Over ${formatWholePeso(Math.abs(left))}`
+                    {hasCap && badgeTone ? (
+                      <CapStatusBadge
+                        tone={badgeTone}
+                        overAmount={isOver ? Math.abs(left) : 0}
+                        hideAmounts={hideAmounts}
+                      />
+                    ) : (
+                      <span className="font-medium text-muted-foreground">
+                        {hasCap
+                          ? hideAmounts
+                            ? "•••"
                             : `${formatWholePeso(left)} left`
-                        : group.pending > 0
-                          ? `${hideAmounts ? "•••" : formatWholePeso(group.pending)} pending`
-                          : "All paid"}
-                    </span>
+                          : group.pending > 0
+                            ? `${hideAmounts ? "•••" : formatWholePeso(group.pending)} pending`
+                            : "All paid"}
+                      </span>
+                    )}
                   </div>
-
-                  {hasCap && (
-                    <SegmentedBar
-                      size="sm"
-                      className="mt-2"
-                      segments={[
-                        { id: "paid", value: group.paid, color: barColor, opacity: 1 },
-                        {
-                          id: "pending",
-                          value: group.pending,
-                          color: barColor,
-                          opacity: 0.35,
-                        },
-                        {
-                          id: "left",
-                          value: rem,
-                          color: "var(--metric-12)",
-                          opacity: 1,
-                        },
-                      ]}
-                    />
-                  )}
                 </CollapsibleTrigger>
 
                 <CollapsiblePanel className="-mx-2 px-2">
@@ -1529,7 +1618,7 @@ export function BudgetsViewContent({
                       No {group.label.toLowerCase()} categories yet.
                     </p>
                   ) : (
-                    <div className="flex flex-col gap-0.5 pt-1">
+                    <div className="flex flex-col gap-0.5">
                       {group.items.map((cat) => (
                         <BudgetCategoryRow
                           key={cat.id}
@@ -1540,7 +1629,7 @@ export function BudgetsViewContent({
                           entryCount={cat.entries.length}
                           selected={selectedCat?.id === cat.id}
                           hideAmounts={hideAmounts}
-                          accentColor={`var(--cat-${group.color}-solid)`}
+                          bucketColorKey={group.color}
                           categoryStyles={categoryStyles}
                           onSelect={() => {
                             onSelectedCatIdChange(
@@ -1560,7 +1649,7 @@ export function BudgetsViewContent({
         })
       )}
 
-      {/* Selected Category Items (Reuses TransactionRow & TransactionPagination) */}
+      {/* Selected Category Items (Reuses TransactionFilterStrip, TransactionRow & TransactionPagination) */}
       {selectedCat && (
         <Card className="gap-3">
           <CardHeader>
@@ -1584,27 +1673,19 @@ export function BudgetsViewContent({
             </div>
           </CardHeader>
 
-          <ToggleGroup<"All" | "Pending">
-            value={[statusFilter]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked) {
-                setStatusFilter(picked);
-                setCatPage(1);
-              }
+          <TransactionFilterStrip
+            statusFilter={statusFilter}
+            onStatusFilterChange={(next) => {
+              setStatusFilter(next);
+              setCatPage(1);
             }}
-            aria-label="Filter category items"
-            className="w-fit"
-          >
-            <ToggleGroupItem value="All">All</ToggleGroupItem>
-            <ToggleGroupItem value="Pending">Pending</ToggleGroupItem>
-          </ToggleGroup>
+          />
 
           {visibleEntries.length === 0 ? (
             <p className="py-4 text-center text-xs text-muted-foreground">
-              {statusFilter === "Pending"
-                ? `No pending items in ${selectedCat.name}.`
-                : `No items recorded in ${selectedCat.name} yet.`}
+              {statusFilter === "All"
+                ? `No items recorded in ${selectedCat.name} yet.`
+                : `No ${statusFilter.toLowerCase()} items in ${selectedCat.name}.`}
             </p>
           ) : (
             <div className="flex flex-col gap-0.5">

@@ -52,7 +52,7 @@ import {
   TransactionsListSkeleton,
 } from "@/components/finance/Skeletons";
 import { TransactionRow } from "@/components/finance/TransactionRow";
-import { formatPesoCompact, formatPesoParts, formatWholePeso, runGas } from "@/lib/gas";
+import { formatPesoCompact, formatPesoParts, formatWholePeso } from "@/lib/gas";
 import type { HomeDashboardData, SourceItem, Transaction } from "@/types/finance";
 
 export type HomeSubView =
@@ -93,6 +93,7 @@ interface HomeViewProps {
   onNewEntry: () => void;
   onAddPlannedItem: (category: string) => void;
   onOpenBudgetLimits: () => void;
+  onOpenCategories: () => void;
   onEditTransaction: (tx: Transaction) => void;
   onEditSource: (source: SourceItem | null) => void;
 }
@@ -150,6 +151,7 @@ export function HomeView({
   onNewEntry,
   onAddPlannedItem,
   onOpenBudgetLimits,
+  onOpenCategories,
   onEditTransaction,
   onEditSource,
 }: HomeViewProps) {
@@ -659,22 +661,7 @@ export function HomeView({
           onSelectedBucketIdChange={onSelectedSpendingBucketIdChange}
           onSelectMonth={setSelectedMetricMonth}
           onSelectTransaction={onEditTransaction}
-          onAddCategory={async (name, icon, color, bucket) => {
-            await runGas("addCategory", name, icon, color, bucket);
-            onRefresh();
-          }}
-          onUpdateCategory={async (oldName, newName, icon, color, bucket) => {
-            if (oldName.toLowerCase() === newName.toLowerCase() && oldName === newName) {
-              await runGas("setCategoryStyle", oldName, icon, color, bucket);
-            } else {
-              await runGas("renameCategory", oldName, newName, icon, color, bucket);
-            }
-            onRefresh();
-          }}
-          onDeleteCategory={async (name) => {
-            await runGas("deleteCategory", name);
-            onRefresh();
-          }}
+          onOpenCategories={onOpenCategories}
         />
       )}
 

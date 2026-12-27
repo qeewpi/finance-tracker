@@ -1,3 +1,7 @@
+import {
+  CapStatusBadge,
+  getCapAlertState,
+} from "@/components/finance/CapStatusBadge";
 import { CategoryAvatar } from "@/components/finance/Icons";
 import { SegmentedBar } from "@/components/finance/SegmentedBar";
 import { formatWholePeso } from "@/lib/gas";
@@ -11,7 +15,7 @@ export interface BudgetCategoryRowProps {
   entryCount: number;
   selected?: boolean;
   hideAmounts?: boolean;
-  accentColor?: string;
+  bucketColorKey?: string;
   categoryStyles?: CategoryStylesMap;
   onSelect: () => void;
 }
@@ -24,15 +28,17 @@ export function BudgetCategoryRow({
   entryCount,
   selected = false,
   hideAmounts = false,
-  accentColor = "var(--success)",
+  bucketColorKey = "green",
   categoryStyles,
   onSelect,
 }: BudgetCategoryRowProps) {
   const totalUsed = paid + pending;
   const hasCap = limit > 0;
-  const left = limit - totalUsed;
-  const isOver = hasCap && left < 0;
-  const barColor = isOver ? "var(--destructive)" : accentColor;
+  const { left, isOver, barColor, badgeTone } = getCapAlertState(
+    totalUsed,
+    limit,
+    bucketColorKey,
+  );
 
   const remainingSeg = hasCap ? Math.max(0, limit - totalUsed) : 0;
   const barSegs = hasCap
@@ -66,7 +72,7 @@ export function BudgetCategoryRow({
               <>
                 {formatWholePeso(totalUsed)}{" "}
                 <span className="font-normal text-muted-foreground">
-                  / {formatWholePeso(limit)}
+                  of {formatWholePeso(limit)}
                 </span>
               </>
             ) : (
@@ -81,19 +87,21 @@ export function BudgetCategoryRow({
               ? `${hideAmounts ? "•••" : formatWholePeso(pending)} pending`
               : "All paid"}
           </span>
-          <span
-            className={`max-w-[40%] shrink-0 truncate text-right font-medium ${
-              isOver ? "text-destructive" : "text-muted-foreground"
-            }`}
-          >
-            {hasCap
-              ? hideAmounts
-                ? "•••"
-                : isOver
-                  ? `Over ${formatWholePeso(Math.abs(left))}`
+          {hasCap && badgeTone ? (
+            <CapStatusBadge
+              tone={badgeTone}
+              overAmount={isOver ? Math.abs(left) : 0}
+              hideAmounts={hideAmounts}
+            />
+          ) : (
+            <span className="max-w-[40%] shrink-0 truncate text-right font-medium text-muted-foreground">
+              {hasCap
+                ? hideAmounts
+                  ? "•••"
                   : `${formatWholePeso(left)} left`
-              : `${entryCount} ${entryCount === 1 ? "entry" : "entries"}`}
-          </span>
+                : `${entryCount} ${entryCount === 1 ? "entry" : "entries"}`}
+            </span>
+          )}
         </div>
 
         {hasCap && (

@@ -3,14 +3,20 @@ import {
   BudgetLimitsView,
   computeBudgetSummary,
 } from "@/components/finance/BudgetsView";
+import {
+  CategoryManagerView,
+  type ManagedCategoryItem,
+} from "@/components/finance/CategoryManagerView";
 import { ExpenseFormView } from "@/components/finance/ExpenseFormView";
 import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
+import { resolveCategoryStyle } from "@/components/finance/Icons";
 import type { SpendingRange } from "@/components/finance/MetricsView";
 import { SourceDetailView } from "@/components/finance/SourceDetailView";
 import { AppToastProvider, showToast } from "@/components/ui/toast";
 import { runGas } from "@/lib/gas";
 import type {
   AppBootstrapData,
+  BudgetBucket,
   BudgetRule,
   ExpenseEntryPayload,
   HomeDashboardData,
@@ -27,7 +33,13 @@ type RouteState =
       returnTo: HomeSubView;
     }
   | { view: "source-detail"; source: SourceItem | null; returnTo: HomeSubView }
-  | { view: "budget-limits"; returnTo: HomeSubView };
+  | { view: "budget-limits"; returnTo: HomeSubView }
+  | {
+      view: "categories";
+      returnTo:
+        | { view: "home"; subView: HomeSubView }
+        | { view: "budget-limits"; returnTo: HomeSubView };
+    };
 
 const CACHE_KEY_HOME = "home_dashboard_v2";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
@@ -512,6 +524,89 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     });
   };
 
+  const handleUpdateCategoryBucket = async (
+    category: string,
+    bucket: BudgetBucket,
+  ) => {
+    const existingStyle = resolveCategoryStyle(category, homeData?.categoryStyles);
+    const res = await runGas<{
+      ok: boolean;
+      categoryStyles?: HomeDashboardData["categoryStyles"];
+    }>("setCategoryStyle", category, existingStyle.icon, existingStyle.color, bucket);
+    setHomeData((curr) => {
+      if (!curr) return curr;
+      const nextStyles = res.categoryStyles ?? {
+        ...(curr.categoryStyles ?? {}),
+        [category.trim().toLowerCase()]: {
+          icon: existingStyle.icon,
+          color: existingStyle.color,
+          bucket,
+        },
+      };
+      const updated = { ...curr, categoryStyles: nextStyles };
+      writeCache(CACHE_KEY_HOME, updated);
+      return updated;
+    });
+  };
+
+  const handleAddCategory = async (
+    name: string,
+    icon: string,
+    color: string,
+    bucket: BudgetBucket,
+  ) => {
+    await runGas("addCategory", name, icon, color, bucket);
+    await loadHome(true);
+  };
+
+  const handleUpdateCategory = async (
+    oldName: string,
+    newName: string,
+    icon: string,
+    color: string,
+    bucket: BudgetBucket,
+  ) => {
+    if (oldName.toLowerCase() === newName.toLowerCase() && oldName === newName) {
+      await runGas("setCategoryStyle", oldName, icon, color, bucket);
+    } else {
+      await runGas("renameCategory", oldName, newName, icon, color, bucket);
+    }
+    await loadHome(true);
+  };
+
+  const handleDeleteCategory = async (name: string) => {
+    await runGas("deleteCategory", name);
+    if (selectedMetricCatId === name.toLowerCase()) {
+      setSelectedMetricCatId(null);
+    }
+    await loadHome(true);
+  };
+
+  const managedCategories = useMemo<ManagedCategoryItem[]>(() => {
+    const counts = new Map<string, { name: string; count: number }>();
+    for (const tx of homeData?.transactions ?? []) {
+      const name = tx.category?.trim();
+      if (!name) continue;
+      const id = name.toLowerCase();
+      const prev = counts.get(id);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        counts.set(id, { name, count: 1 });
+      }
+    }
+    for (const c of bootstrap?.categories ?? []) {
+      const trimmed = c.trim();
+      const id = trimmed.toLowerCase();
+      if (trimmed && !counts.has(id)) {
+        counts.set(id, { name: trimmed, count: 0 });
+      }
+    }
+    return Array.from(counts.entries())
+      .map(([id, info]) => ({ id, name: info.name, count: info.count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [homeData?.transactions, bootstrap?.categories]);
+
   const budgetLimitsMeta = useMemo(() => {
     const transactions = homeData?.transactions ?? [];
     const todayIso = homeData?.todayIso ?? "";
@@ -598,6 +693,12 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onOpenBudgetLimits={() =>
             navigateTo({ view: "budget-limits", returnTo: route.subView })
           }
+          onOpenCategories={() =>
+            navigateTo({
+              view: "categories",
+              returnTo: { view: "home", subView: route.subView },
+            })
+          }
           onEditTransaction={(tx) =>
             navigateTo({ view: "form", editingTx: tx, returnTo: route.subView })
           }
@@ -626,6 +727,24 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           }
           onSave={handleSaveBudgets}
           onSaveBucketColors={handleSaveBucketColors}
+          onUpdateCategoryBucket={handleUpdateCategoryBucket}
+          onManageCategories={() =>
+            navigateTo({
+              view: "categories",
+              returnTo: { view: "budget-limits", returnTo: route.returnTo },
+            })
+          }
+        />
+      )}
+
+      {route.view === "categories" && (
+        <CategoryManagerView
+          categories={managedCategories}
+          categoryStyles={homeData?.categoryStyles}
+          onBack={() => navigateTo(route.returnTo, { restoreScroll: true })}
+          onAddCategory={handleAddCategory}
+          onUpdateCategory={handleUpdateCategory}
+          onDeleteCategory={handleDeleteCategory}
         />
       )}
 

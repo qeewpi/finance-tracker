@@ -269,7 +269,7 @@ export const BUCKET_COLOR_KEYS = {
 
 export const DEFAULT_BUCKET_COLORS: Record<BudgetBucket, CategoryColorKey> = {
   needs: "blue",
-  wants: "amber",
+  wants: "purple",
 };
 
 export function resolveBucketColors(

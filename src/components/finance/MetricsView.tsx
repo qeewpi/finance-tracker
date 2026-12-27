@@ -17,10 +17,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BreakdownStatItem } from "@/components/finance/BreakdownStatItem";
-import {
-  CategoryManagerDialog,
-  type ManagedCategoryItem,
-} from "@/components/finance/CategoryManagerDialog";
 import { MetricAmount } from "@/components/finance/MetricAmount";
 import { MonthSwitcher } from "@/components/finance/MonthSwitcher";
 import {
@@ -38,7 +34,6 @@ import {
 import { TransactionRow } from "@/components/finance/TransactionRow";
 import { formatPesoCompact, formatWholePeso } from "@/lib/gas";
 import type {
-  BudgetBucket,
   CategoryStylesMap,
   SourceItem,
   Transaction,
@@ -1173,9 +1168,7 @@ export function MetricsViewContent({
   onSelectedBucketIdChange,
   onSelectMonth,
   onSelectTransaction,
-  onAddCategory,
-  onUpdateCategory,
-  onDeleteCategory,
+  onOpenCategories,
 }: {
   summary: MetricsSummary;
   transactions: Transaction[];
@@ -1191,45 +1184,10 @@ export function MetricsViewContent({
   onSelectedBucketIdChange: (id: string | null) => void;
   onSelectMonth: (monthKey: string) => void;
   onSelectTransaction: (tx: Transaction) => void;
-  onAddCategory?: (
-    name: string,
-    icon: string,
-    color: string,
-    bucket: BudgetBucket,
-  ) => void | Promise<void>;
-  onUpdateCategory?: (
-    oldName: string,
-    newName: string,
-    icon: string,
-    color: string,
-    bucket: BudgetBucket,
-  ) => void | Promise<void>;
-  onDeleteCategory?: (name: string) => void | Promise<void>;
+  onOpenCategories?: () => void;
 }) {
-  const [isManageOpen, setIsManageOpen] = useState(false);
-
   const [catPage, setCatPage] = useState(1);
   const [categoriesExpanded, setCategoriesExpanded] = useState(false);
-
-  const managedCategories = useMemo<ManagedCategoryItem[]>(() => {
-    const byKey = new Map<string, ManagedCategoryItem>();
-    for (const cat of summary.categories) {
-      byKey.set(cat.name.toLowerCase(), {
-        id: cat.id,
-        name: cat.name,
-        count: cat.count,
-      });
-    }
-    for (const tx of transactions) {
-      const name = tx.category?.trim();
-      if (!name) continue;
-      const key = name.toLowerCase();
-      if (!byKey.has(key)) {
-        byKey.set(key, { id: key, name, count: 0 });
-      }
-    }
-    return Array.from(byKey.values());
-  }, [summary.categories, transactions]);
 
   const selectedCat = useMemo(
     () =>
@@ -1385,7 +1343,7 @@ export function MetricsViewContent({
             size="icon"
             className="-my-2 -mr-2"
             aria-label="Manage categories"
-            onClick={() => setIsManageOpen(true)}
+            onClick={() => onOpenCategories?.()}
           >
             <Settings className="size-4" />
           </Button>
@@ -1603,22 +1561,6 @@ export function MetricsViewContent({
           onSelectTransaction={onSelectTransaction}
         />
       )}
-
-      {/* 2-Step Manage Categories Dialog */}
-      <CategoryManagerDialog
-        open={isManageOpen}
-        onOpenChange={setIsManageOpen}
-        categories={managedCategories}
-        categoryStyles={categoryStyles}
-        onAddCategory={onAddCategory}
-        onUpdateCategory={onUpdateCategory}
-        onDeleteCategory={async (name) => {
-          await onDeleteCategory?.(name);
-          if (selectedCatId === name.toLowerCase()) {
-            onSelectedCatIdChange(null);
-          }
-        }}
-      />
     </div>
   );
 }
