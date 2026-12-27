@@ -9,6 +9,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader, CardHeaderLink, CardTitle } from "@/components/ui/card";
 import {
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
+import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { showToast } from "@/components/ui/toast";
 import { BudgetCategoryRow } from "@/components/finance/BudgetCategoryRow";
@@ -961,44 +963,61 @@ export function BudgetLimitsView({
           }
         />
 
-        {monthKey && (
-          <ToggleGroup<"default" | "month">
-            value={[scope]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked) {
-                setScope(picked);
-                const nextMonth = picked === "month" ? monthKey : "";
-                const nextRes = resolveMonthBudgetLimits(budgets, nextMonth);
-                const nextVal = isTotal
-                  ? nextRes.totalLimit
-                  : (nextRes.categoryLimits[target.toLowerCase()] ?? 0);
-                setDraft(nextVal > 0 ? String(nextVal) : "");
-              }
-            }}
-            aria-label="Budget scope"
-            className="grid w-full grid-cols-2"
-          >
-            <ToggleGroupItem value="default" className="w-full">
-              Every month
-            </ToggleGroupItem>
-            <ToggleGroupItem value="month" className="w-full">
-              {monthLabel}
-            </ToggleGroupItem>
-          </ToggleGroup>
-        )}
-
         <form
           id="budgetLimitForm"
           onSubmit={(e) => {
             e.preventDefault();
             void commitLimit();
           }}
+          className="flex flex-col gap-3"
         >
+          {!isTotal && (
+            <Card className="gap-3">
+              <CardHeader>
+                <CardTitle>Category Group</CardTitle>
+                <span className="text-xs font-medium text-muted-foreground">
+                  All months
+                </span>
+              </CardHeader>
+              <ToggleGroup<BudgetBucket>
+                value={[draftCatBucket]}
+                onValueChange={(next) => {
+                  const picked = next[0];
+                  if (picked) setDraftCatBucket(picked);
+                }}
+                aria-label="Category group"
+                className="grid w-full grid-cols-2"
+              >
+                <ToggleGroupItem value="needs" className="w-full gap-2">
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: `var(--cat-${bucketColors.needs}-solid)` }}
+                  />
+                  Needs
+                </ToggleGroupItem>
+                <ToggleGroupItem value="wants" className="w-full gap-2">
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: `var(--cat-${bucketColors.wants}-solid)` }}
+                  />
+                  Wants
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </Card>
+          )}
+
           <Card className="gap-3">
-            <Label htmlFor="budget-limit-amount">Monthly limit</Label>
+            <CardHeader>
+              <CardTitle>Monthly Cap</CardTitle>
+              {monthKey && (
+                <Badge variant="default">
+                  {scope === "month" ? `${monthLabel} only` : "Every month"}
+                </Badge>
+              )}
+            </CardHeader>
             <CurrencyInput
               id="budget-limit-amount"
+              aria-label="Monthly limit"
               placeholder="0"
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -1023,25 +1042,33 @@ export function BudgetLimitsView({
                 );
               })}
             </div>
-            {!isTotal && (
-              <div className="flex flex-col gap-2 border-t border-border pt-3">
-                <Label>Budget group</Label>
-                <ToggleGroup<BudgetBucket>
-                  value={[draftCatBucket]}
-                  onValueChange={(next) => {
-                    const picked = next[0];
-                    if (picked) setDraftCatBucket(picked);
+            {monthKey && (
+              <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+                <div className="min-w-0">
+                  <Label
+                    htmlFor="budget-scope-switch"
+                    className="text-sm font-medium text-foreground"
+                  >
+                    Only for {monthLabel}
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Override your usual monthly cap just for this month
+                  </p>
+                </div>
+                <Switch
+                  id="budget-scope-switch"
+                  checked={scope === "month"}
+                  onCheckedChange={(checked) => {
+                    const picked = checked ? "month" : "default";
+                    setScope(picked);
+                    const nextMonth = checked ? monthKey : "";
+                    const nextRes = resolveMonthBudgetLimits(budgets, nextMonth);
+                    const nextVal = isTotal
+                      ? nextRes.totalLimit
+                      : (nextRes.categoryLimits[target.toLowerCase()] ?? 0);
+                    setDraft(nextVal > 0 ? String(nextVal) : "");
                   }}
-                  aria-label="Budget group"
-                  className="grid w-full grid-cols-2"
-                >
-                  <ToggleGroupItem value="needs" className="w-full">
-                    Needs
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="wants" className="w-full">
-                    Wants
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                />
               </div>
             )}
           </Card>
@@ -1302,7 +1329,7 @@ export function BudgetLimitsView({
                     isOpen ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-b border-border px-4 pb-3" : ""
                   }`}
                 >
-                  <div className="flex items-baseline justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
                       <ChevronRight
                         className={`size-4 text-muted-foreground transition-transform ${
@@ -1558,7 +1585,7 @@ export function BudgetsViewContent({
                     isOpen ? "-mx-4 w-[calc(100%+2rem)] rounded-none border-b border-border px-4 pb-3" : ""
                   }`}
                 >
-                  <div className="flex items-baseline justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
                       <ChevronRight
                         className={`size-4 text-muted-foreground transition-transform ${
