@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   ChevronRight,
+  CircleDashed,
   Loader2,
   Plus,
   Settings,
@@ -1652,35 +1654,99 @@ export function BudgetsViewContent({
                 </CollapsibleTrigger>
 
                 <CollapsiblePanel className="-mx-2 px-2">
-                  {group.items.length === 0 ? (
-                    <p className="py-3 text-center text-xs text-muted-foreground">
-                      No {group.label.toLowerCase()} categories yet.
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-0.5">
-                      {group.items.map((cat) => (
-                        <BudgetCategoryRow
-                          key={cat.id}
-                          name={cat.name}
-                          limit={cat.limit}
-                          paid={cat.paid}
-                          pending={cat.pending}
-                          entryCount={cat.entries.length}
-                          selected={selectedCat?.id === cat.id}
-                          hideAmounts={hideAmounts}
-                          bucketColorKey={group.color}
-                          categoryStyles={categoryStyles}
-                          onSelect={() => {
-                            onSelectedCatIdChange(
-                              selectedCat?.id === cat.id ? null : cat.id,
-                            );
-                            setStatusFilter("All");
-                            setCatPage(1);
-                          }}
-                        />
-                      ))}
-                    </div>
-                  )}
+                  {(() => {
+                    const bucketAllocated = group.items.reduce(
+                      (sum, cat) => sum + cat.limit,
+                      0,
+                    );
+                    const bucketUnallocated = group.cap - bucketAllocated;
+                    const showUnallocated =
+                      group.cap > 0 && bucketUnallocated !== 0;
+                    const isOverAlloc = bucketUnallocated < 0;
+
+                    if (group.items.length === 0 && !showUnallocated) {
+                      return (
+                        <p className="py-3 text-center text-xs text-muted-foreground">
+                          No {group.label.toLowerCase()} categories yet.
+                        </p>
+                      );
+                    }
+
+                    return (
+                      <div className="flex flex-col gap-0.5">
+                        {group.items.map((cat) => (
+                          <BudgetCategoryRow
+                            key={cat.id}
+                            name={cat.name}
+                            limit={cat.limit}
+                            paid={cat.paid}
+                            pending={cat.pending}
+                            entryCount={cat.entries.length}
+                            selected={selectedCat?.id === cat.id}
+                            hideAmounts={hideAmounts}
+                            bucketColorKey={group.color}
+                            categoryStyles={categoryStyles}
+                            onSelect={() => {
+                              onSelectedCatIdChange(
+                                selectedCat?.id === cat.id ? null : cat.id,
+                              );
+                              setStatusFilter("All");
+                              setCatPage(1);
+                            }}
+                          />
+                        ))}
+
+                        {showUnallocated && (
+                          <button
+                            type="button"
+                            data-slot="budget-unallocated-row"
+                            onClick={onOpenEditor}
+                            className="-mx-2 flex w-[calc(100%+1rem)] shrink-0 cursor-pointer items-center gap-3 rounded-md px-2 py-2 text-left transition-colors outline-none hover:bg-secondary active:bg-accent focus-visible:outline-2 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+                          >
+                            <span
+                              className={`inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-dashed ${
+                                isOverAlloc
+                                  ? "border-warning-border bg-warning-tint text-warning"
+                                  : "border-border bg-secondary text-muted-foreground"
+                              }`}
+                            >
+                              {isOverAlloc ? (
+                                <AlertTriangle className="size-4" />
+                              ) : (
+                                <CircleDashed className="size-4" />
+                              )}
+                            </span>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-baseline justify-between gap-3">
+                                <span className="min-w-0 truncate text-sm font-medium text-muted-foreground">
+                                  {isOverAlloc ? "Over-allocated" : "Unallocated"}
+                                </span>
+                                <span
+                                  className={`shrink-0 tabular-nums text-right text-sm font-semibold ${
+                                    isOverAlloc
+                                      ? "text-warning"
+                                      : "text-foreground"
+                                  }`}
+                                >
+                                  {hideAmounts
+                                    ? "•••••"
+                                    : `${isOverAlloc ? "+" : ""}${formatWholePeso(
+                                        Math.abs(bucketUnallocated),
+                                      )}`}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                {isOverAlloc
+                                  ? `Caps exceed ${group.label} limit`
+                                  : "Left to assign"}
+                              </div>
+                            </div>
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </CollapsiblePanel>
               </Card>
             </Collapsible>
