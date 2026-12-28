@@ -17,6 +17,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { BreakdownStatItem } from "@/components/finance/BreakdownStatItem";
+import {
+  getCategorySolidColor,
+  resolveCategoryStyle,
+} from "@/components/finance/Icons";
 import { MetricAmount } from "@/components/finance/MetricAmount";
 import { MonthSwitcher } from "@/components/finance/MonthSwitcher";
 import {
@@ -38,21 +42,6 @@ import type {
   SourceItem,
   Transaction,
 } from "@/types/finance";
-
-const METRIC_VARS = [
-  "var(--metric-1)",
-  "var(--metric-2)",
-  "var(--metric-3)",
-  "var(--metric-4)",
-  "var(--metric-5)",
-  "var(--metric-6)",
-  "var(--metric-7)",
-  "var(--metric-8)",
-  "var(--metric-9)",
-  "var(--metric-10)",
-  "var(--metric-11)",
-  "var(--metric-12)",
-] as const;
 
 const INITIAL_VISIBLE_CATEGORIES = 6;
 
@@ -123,10 +112,6 @@ export interface MetricsSummary {
   daily: DailyMetricPoint[];
 }
 
-function getMetricColor(index: number): string {
-  return METRIC_VARS[index % METRIC_VARS.length];
-}
-
 function parseIsoDate(iso: string): Date | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!m) return null;
@@ -175,6 +160,7 @@ export function computeMetricsSummary(
   todayIso: string,
   selectedMonthKey?: string,
   fallbackMonthLabel?: string,
+  categoryStyles?: CategoryStylesMap,
 ): MetricsSummary {
   const expenses = transactions.filter((tx) => tx.type === "Expense" && tx.amount > 0);
 
@@ -235,10 +221,12 @@ export function computeMetricsSummary(
 
   const grandTotal = rawRows.reduce((sum, row) => sum + row.total, 0);
 
-  const categories: CategoryMetric[] = rawRows.map((row, idx) => ({
+  const categories: CategoryMetric[] = rawRows.map((row) => ({
     ...row,
     pct: grandTotal > 0 ? (row.total / grandTotal) * 100 : 0,
-    color: getMetricColor(idx),
+    color: getCategorySolidColor(
+      resolveCategoryStyle(row.name, categoryStyles).color,
+    ),
   }));
 
   const daysElapsed = activeMonthKey
@@ -1400,16 +1388,16 @@ export function MetricsViewContent({
               </div>
             </div>
 
-            <div className="flex flex-col pt-2">
+            <div className="flex flex-col pt-1">
               {primaryGridRows.map((pair, rowIdx) => {
                 const isLast = rowIdx === primaryGridRows.length - 1;
                 const showBottomBorder = !isLast || (hasExtraCategories && categoriesExpanded);
                 return (
                   <div
                     key={`row-${rowIdx}`}
-                    className={`grid grid-cols-2 gap-x-4 ${
-                      showBottomBorder ? "border-b border-border pb-3" : ""
-                    } ${rowIdx > 0 ? "pt-3" : ""}`}
+                    className={`grid grid-cols-2 gap-x-2 ${
+                      showBottomBorder ? "border-b border-border pb-1" : ""
+                    } ${rowIdx > 0 ? "pt-1" : ""}`}
                   >
                     {pair.map((cat) => {
                       const isSelected = selectedCat?.id === cat.id;
@@ -1423,6 +1411,7 @@ export function MetricsViewContent({
                           indicatorColor={cat.color}
                           selected={isSelected}
                           dimmed={isDimmed}
+                          className="py-1"
                           onClick={() =>
                             onSelectedCatIdChange(
                               selectedCatId === cat.id ? null : cat.id,
@@ -1446,8 +1435,8 @@ export function MetricsViewContent({
                       return (
                         <div
                           key={`extra-row-${rowIdx}`}
-                          className={`grid grid-cols-2 gap-x-4 pt-3 ${
-                            !isLast ? "border-b border-border pb-3" : ""
+                          className={`grid grid-cols-2 gap-x-2 pt-1 ${
+                            !isLast ? "border-b border-border pb-1" : ""
                           }`}
                         >
                           {pair.map((cat) => {
@@ -1462,6 +1451,7 @@ export function MetricsViewContent({
                                 indicatorColor={cat.color}
                                 selected={isSelected}
                                 dimmed={isDimmed}
+                                className="py-1"
                                 onClick={() =>
                                   onSelectedCatIdChange(
                                     selectedCatId === cat.id ? null : cat.id,
@@ -1475,7 +1465,7 @@ export function MetricsViewContent({
                     })}
                   </CollapsiblePanel>
 
-                  <div className="mt-3 border-t border-border pt-3">
+                  <div className="mt-1 border-t border-border pt-1">
                     <CollapsibleTrigger className="px-2 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground">
                       <span>
                         {categoriesExpanded

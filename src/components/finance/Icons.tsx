@@ -67,13 +67,17 @@ export function TypeStatusIcon({
 
 export const CATEGORY_COLOR_OPTIONS = [
   { key: "blue", label: "Blue" },
+  { key: "sky", label: "Sky" },
+  { key: "cyan", label: "Cyan" },
   { key: "orange", label: "Orange" },
   { key: "amber", label: "Amber" },
+  { key: "lime", label: "Lime" },
   { key: "green", label: "Green" },
   { key: "teal", label: "Teal" },
   { key: "indigo", label: "Indigo" },
   { key: "purple", label: "Purple" },
   { key: "pink", label: "Pink" },
+  { key: "rose", label: "Rose" },
   { key: "red", label: "Red" },
   { key: "neutral", label: "Neutral" },
 ] as const;
@@ -134,11 +138,11 @@ const DEFAULT_CATEGORY_STYLES: Record<string, CategoryStyle> = {
   "shopping & tech": { icon: "shopping-bag", color: "indigo" },
   "leisure & stays": { icon: "gamepad-2", color: "purple" },
   gifts: { icon: "gift", color: "pink" },
-  "bills & utilities": { icon: "receipt", color: "purple" },
+  "bills & utilities": { icon: "receipt", color: "sky" },
   "loan / bnpl": { icon: "landmark", color: "red" },
-  cats: { icon: "cat", color: "pink" },
-  "personal transfer": { icon: "arrow-left-right", color: "teal" },
-  "salary / income": { icon: "wallet", color: "green" },
+  cats: { icon: "cat", color: "rose" },
+  "personal transfer": { icon: "arrow-left-right", color: "cyan" },
+  "salary / income": { icon: "wallet", color: "lime" },
   uncategorized: { icon: "tag", color: "neutral" },
 };
 
@@ -177,6 +181,11 @@ export function getCategorySoftTintCss(color: string): {
     backgroundColor: `var(--cat-${safe}-bg)`,
     color: `var(--cat-${safe}-fg)`,
   };
+}
+
+export function getCategorySolidColor(color: string): string {
+  const safe = VALID_COLORS.has(color) ? color : "neutral";
+  return `var(--cat-${safe}-solid)`;
 }
 
 export function CategoryIconGlyph({

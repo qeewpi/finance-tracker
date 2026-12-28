@@ -258,8 +258,15 @@ export function HomeView({
         todayIso,
         selectedMetricMonth,
         data?.monthLabel,
+        data?.categoryStyles,
       ),
-    [transactions, todayIso, selectedMetricMonth, data?.monthLabel],
+    [
+      transactions,
+      todayIso,
+      selectedMetricMonth,
+      data?.monthLabel,
+      data?.categoryStyles,
+    ],
   );
 
   const budgetSummary = useMemo(
