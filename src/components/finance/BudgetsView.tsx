@@ -58,6 +58,7 @@ import type {
   BudgetBucket,
   BudgetRule,
   CategoryStylesMap,
+  RecurringRule,
   Transaction,
 } from "@/types/finance";
 
@@ -101,6 +102,7 @@ export interface CategoryBudgetItem {
   paid: number;
   pending: number;
   totalUsed: number;
+  hasRepeating: boolean;
   entries: Transaction[];
 }
 
@@ -191,6 +193,7 @@ export function computeBudgetSummary(
   selectedMonthKey?: string,
   fallbackMonthLabel?: string,
   categoryStyles?: CategoryStylesMap,
+  recurringRules?: RecurringRule[],
 ): BudgetSummary {
   const monthKeysSet = new Set<string>();
   const fallbackKey = todayIso ? todayIso.slice(0, 7) : "";
@@ -216,7 +219,14 @@ export function computeBudgetSummary(
 
   const buckets = new Map<
     string,
-    { name: string; limit: number; paid: number; pending: number; entries: Transaction[] }
+    {
+      name: string;
+      limit: number;
+      paid: number;
+      pending: number;
+      hasRepeating: boolean;
+      entries: Transaction[];
+    }
   >();
 
   // Seed buckets from configured budget rules (preserving original casing)
@@ -242,9 +252,20 @@ export function computeBudgetSummary(
       limit,
       paid: 0,
       pending: 0,
+      hasRepeating: false,
       entries: [],
     });
   }
+
+  const expenseRules = (recurringRules ?? []).filter(
+    (r) => r.type === "Expense" && Number(r.amount) > 0,
+  );
+  const ruleKeySet = new Set(
+    expenseRules.map(
+      (r) =>
+        `${(r.category || "Uncategorized").trim().toLowerCase()}::${r.description.trim().toLowerCase()}`,
+    ),
+  );
 
   let paidTotal = 0;
   let pendingTotal = 0;
@@ -257,15 +278,21 @@ export function computeBudgetSummary(
 
     const name = tx.category?.trim() || "Uncategorized";
     const key = name.toLowerCase();
+    const matchKey = `${key}::${(tx.description || "").trim().toLowerCase()}`;
+    const isRecurring = Boolean(tx.isRecurring || ruleKeySet.has(matchKey));
+    const entryTx: Transaction = isRecurring ? { ...tx, isRecurring: true } : tx;
+
     const existing = buckets.get(key) ?? {
       name,
       limit: categoryLimits[key] ?? 0,
       paid: 0,
       pending: 0,
+      hasRepeating: false,
       entries: [],
     };
     existing.name = name;
-    existing.entries.push(tx);
+    if (isRecurring) existing.hasRepeating = true;
+    existing.entries.push(entryTx);
     if (tx.status === "Pending") {
       existing.pending += amount;
       pendingTotal += amount;
@@ -274,6 +301,63 @@ export function computeBudgetSummary(
       paidTotal += amount;
     }
     buckets.set(key, existing);
+  }
+
+  // Project future-month repeating rules that have NOT been generated yet
+  if (activeMonthKey && /^\d{4}-\d{2}$/.test(activeMonthKey)) {
+    const [yrStr, moStr] = activeMonthKey.split("-");
+    const yr = Number(yrStr);
+    const mo = Number(moStr);
+    const maxDay = new Date(yr, mo, 0).getDate();
+    const shortMo = MONTH_SHORT[Math.max(0, Math.min(11, mo - 1))] || moStr;
+
+    expenseRules.forEach((rule, idx) => {
+      if (rule.lastGeneratedMonth && activeMonthKey <= rule.lastGeneratedMonth) {
+        return; // Already generated in sheet — skip to prevent duplication
+      }
+      const d = Math.min(Math.max(1, Number(rule.billingDay) || 1), maxDay);
+      const iso = `${activeMonthKey}-${String(d).padStart(2, "0")}`;
+      if (rule.repeatUntil && iso > rule.repeatUntil.slice(0, 10)) {
+        return;
+      }
+
+      const name = rule.category?.trim() || "Uncategorized";
+      const key = name.toLowerCase();
+      const amount = Number(rule.amount) || 0;
+      const existing = buckets.get(key) ?? {
+        name,
+        limit: categoryLimits[key] ?? 0,
+        paid: 0,
+        pending: 0,
+        hasRepeating: true,
+        entries: [],
+      };
+      existing.hasRepeating = true;
+      existing.pending += amount;
+      pendingTotal += amount;
+      existing.entries.push({
+        row: -(idx + 1),
+        dateIso: iso,
+        dateLabel: `${shortMo} ${d}`,
+        timeIso: "",
+        timeLabel: "",
+        description: rule.description,
+        account: rule.account,
+        source: rule.account,
+        category: name,
+        storePlatform: rule.storePlatform || "",
+        seller: "",
+        type: "Expense",
+        status: "Pending",
+        amount,
+        cashBalance: 0,
+        notes: rule.notes || "",
+        activityAt: null,
+        isRecurring: true,
+        isProjected: true,
+      });
+      buckets.set(key, existing);
+    });
   }
 
   const categories: CategoryBudgetItem[] = Array.from(buckets.entries())
@@ -285,6 +369,7 @@ export function computeBudgetSummary(
       paid: b.paid,
       pending: b.pending,
       totalUsed: b.paid + b.pending,
+      hasRepeating: b.hasRepeating,
       entries: b.entries,
     }))
     .sort((a, b) => {
@@ -1682,6 +1767,7 @@ export function BudgetsViewContent({
                             paid={cat.paid}
                             pending={cat.pending}
                             entryCount={cat.entries.length}
+                            hasRepeating={cat.hasRepeating}
                             selected={selectedCat?.id === cat.id}
                             hideAmounts={hideAmounts}
                             bucketColorKey={group.color}
@@ -1799,7 +1885,10 @@ export function BudgetsViewContent({
                   key={`budget-tx-${tx.row}`}
                   tx={tx}
                   categoryStyles={categoryStyles}
-                  onSelect={onSelectTransaction}
+                  onSelect={(item) => {
+                    if (item.isProjected) return;
+                    onSelectTransaction(item);
+                  }}
                   hideAmounts={hideAmounts}
                   showStatus={true}
                   showCategory={false}

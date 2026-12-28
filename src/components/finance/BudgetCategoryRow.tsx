@@ -1,3 +1,4 @@
+import { Repeat } from "lucide-react";
 import {
   CapStatusBadge,
   getCapAlertState,
@@ -13,6 +14,7 @@ export interface BudgetCategoryRowProps {
   paid: number;
   pending: number;
   entryCount: number;
+  hasRepeating?: boolean;
   selected?: boolean;
   hideAmounts?: boolean;
   bucketColorKey?: string;
@@ -26,6 +28,7 @@ export function BudgetCategoryRow({
   paid,
   pending,
   entryCount,
+  hasRepeating = false,
   selected = false,
   hideAmounts = false,
   bucketColorKey = "green",
@@ -62,8 +65,16 @@ export function BudgetCategoryRow({
 
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
-          <div className="min-w-0 truncate text-sm font-medium text-foreground">
-            {name}
+          <div className="flex min-w-0 items-center gap-1">
+            <span className="truncate text-sm font-medium text-foreground">
+              {name}
+            </span>
+            {hasRepeating && (
+              <Repeat
+                className="size-3.5 shrink-0 text-muted-foreground"
+                aria-label="Has repeating bills"
+              />
+            )}
           </div>
           <div className="shrink-0 tabular-nums text-right text-sm font-semibold text-foreground">
             {hideAmounts ? (

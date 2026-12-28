@@ -17,6 +17,8 @@ export interface Transaction {
   notes: string;
   activityAt: string | number | null;
   deadlineIso?: string;
+  isRecurring?: boolean;
+  isProjected?: boolean;
 }
 
 export interface SourceItem {
@@ -55,6 +57,20 @@ export interface BudgetRule {
   notes?: string;
 }
 
+export interface RecurringRule {
+  id: string;
+  description: string;
+  account: string;
+  category: string;
+  storePlatform: string;
+  type: string;
+  amount: number;
+  billingDay: number;
+  repeatUntil: string;
+  lastGeneratedMonth: string;
+  notes?: string;
+}
+
 export interface HomeDashboardData {
   monthLabel: string;
   todayIso: string;
@@ -66,6 +82,7 @@ export interface HomeDashboardData {
   transactions: Transaction[];
   categoryStyles?: CategoryStylesMap;
   budgets?: BudgetRule[];
+  recurringRules?: RecurringRule[];
 }
 
 export interface CatalogItem {

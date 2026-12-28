@@ -271,6 +271,7 @@ export function HomeView({
         selectedBudgetMonth,
         data?.monthLabel,
         data?.categoryStyles,
+        data?.recurringRules,
       ),
     [
       transactions,
@@ -279,6 +280,7 @@ export function HomeView({
       selectedBudgetMonth,
       data?.monthLabel,
       data?.categoryStyles,
+      data?.recurringRules,
     ],
   );
 

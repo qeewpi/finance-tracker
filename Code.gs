@@ -9,7 +9,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 145;
+const HTML_CACHE_VERSION = 146;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v11";
@@ -460,6 +460,7 @@ function getHomeDashboardData(forceRefresh) {
     transactions: transactions,
     categoryStyles: getCategoryStyles_(),
     budgets: readBudgets_(),
+    recurringRules: readRecurringRules_(),
   };
 
   putChunkedCache_(cache, CACHE_KEY_HOME, result, CACHE_TTL_HOME);
@@ -1605,6 +1606,51 @@ function processDueRecurringExpenses_() {
   } finally {
     lock.releaseLock();
   }
+}
+
+function readRecurringRules_() {
+  const recSheet = getRecurringSheet_(false);
+  if (!recSheet || recSheet.getLastRow() < RECURRING_FIRST_ROW) {
+    return [];
+  }
+  const tz = getTimeZone_();
+  const lastRow = recSheet.getLastRow();
+  const rows = recSheet
+    .getRange(RECURRING_FIRST_ROW, 1, lastRow - RECURRING_FIRST_ROW + 1, 13)
+    .getValues();
+
+  const rules = [];
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const active = r[12] === true || String(r[12]).toUpperCase() === "TRUE";
+    if (!active) continue;
+
+    const amount = Number(r[6]) || 0;
+    const description = String(r[1] || "").trim();
+    if (!description || amount <= 0) continue;
+
+    const untilRaw = r[10] instanceof Date
+      ? Utilities.formatDate(r[10], tz, "yyyy-MM-dd")
+      : String(r[10] || "").trim();
+    const lastGenRaw = r[11] instanceof Date
+      ? Utilities.formatDate(r[11], tz, "yyyy-MM")
+      : String(r[11] || "").trim();
+
+    rules.push({
+      id: String(r[0] || "rec-" + i).trim(),
+      description: description,
+      account: String(r[2] || "").trim(),
+      category: normalizeCategory_(r[3]),
+      storePlatform: String(r[4] || "").trim(),
+      type: String(r[5] || "Expense").trim(),
+      amount: amount,
+      billingDay: Math.min(31, Math.max(1, Number(r[9]) || 1)),
+      repeatUntil: untilRaw,
+      lastGeneratedMonth: lastGenRaw,
+      notes: String(r[8] || "").trim(),
+    });
+  }
+  return rules;
 }
 
 function fetchGeminiWithRetry_(url, payload) {

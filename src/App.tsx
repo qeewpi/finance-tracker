@@ -654,6 +654,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
       selectedBudgetMonth,
       homeData?.monthLabel,
       homeData?.categoryStyles,
+      homeData?.recurringRules,
     );
     const seen = new Map<string, string>();
     for (const c of bootstrap?.categories ?? []) {
@@ -673,6 +674,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   }, [
     homeData?.transactions,
     homeData?.budgets,
+    homeData?.recurringRules,
     homeData?.todayIso,
     homeData?.monthLabel,
     homeData?.categoryStyles,
