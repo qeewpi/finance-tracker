@@ -1078,7 +1078,7 @@ function addExpenseEntry(payload) {
     targetRange.setValues([built.rowValues]);
     syncSummaryFormulas_(sheet, firstNewRow);
 
-    if (payload.recurring && payload.recurringUntil) {
+    if (payload.isRecurring || payload.recurring) {
       saveRecurringRule_(payload, built);
     }
 
@@ -1530,10 +1530,13 @@ function processDueRecurringExpenses_() {
       const untilRaw = r[10] instanceof Date
         ? Utilities.formatDate(r[10], tz, "yyyy-MM-dd")
         : String(r[10] || "").trim();
-      if (!lastGen || !untilRaw) continue;
+      if (!lastGen) continue;
 
-      const untilDate = new Date(untilRaw + "T23:59:59");
-      if (isNaN(untilDate.getTime())) continue;
+      let untilDate = null;
+      if (untilRaw) {
+        untilDate = new Date(untilRaw + "T23:59:59");
+        if (isNaN(untilDate.getTime())) continue;
+      }
 
       const genParts = lastGen.split("-");
       if (genParts.length !== 2) continue;
@@ -1547,7 +1550,7 @@ function processDueRecurringExpenses_() {
         const maxDay = new Date(y, m + 1, 0).getDate();
         const d = Math.min(billingDay, maxDay);
         const candidate = new Date(y, m, d, 0, 0, 0);
-        if (candidate > untilDate) break;
+        if (untilDate && candidate > untilDate) break;
 
         const iso = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(d).padStart(2, "0");
         toInsert.push({
