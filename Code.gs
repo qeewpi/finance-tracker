@@ -9,7 +9,7 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 146;
+const HTML_CACHE_VERSION = 147;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 60;
 const CACHE_KEY_HOME = "home_data_v12";
@@ -1128,6 +1128,10 @@ function updateExpenseEntry(payload) {
     const built = buildEntryRowValues_(row, payload, activityAt);
     sheet.getRange(row, 1, 1, 13).setValues([built.rowValues]);
 
+    if (typeof payload.isRecurring === "boolean" || typeof payload.recurring === "boolean") {
+      syncRecurringRuleOnUpdate_(payload, built, previousRow);
+    }
+
     const prevDate = previousRow[0] instanceof Date ? previousRow[0].getTime() : null;
     const nextDate = built.rowValues[0] instanceof Date ? built.rowValues[0].getTime() : null;
     if (prevDate !== nextDate) {
@@ -1482,6 +1486,68 @@ function saveRecurringRule_(payload, built) {
     startMonthKey,
     true,
   ]]);
+
+  try {
+    CacheService.getScriptCache().remove("recurring_checked_" + Utilities.formatDate(new Date(), tz, "yyyy-MM"));
+  } catch (_) {}
+}
+
+function syncRecurringRuleOnUpdate_(payload, built, previousRow) {
+  const wantsRecurring = Boolean(payload.isRecurring || payload.recurring);
+  const recSheet = getRecurringSheet_(wantsRecurring);
+  if (!recSheet || recSheet.getLastRow() < RECURRING_FIRST_ROW) {
+    if (wantsRecurring) saveRecurringRule_(payload, built);
+    return;
+  }
+
+  const prevDesc = String(previousRow && previousRow[1] || "").trim().toLowerCase();
+  const prevCat = normalizeCategory_(previousRow && previousRow[3] || "").toLowerCase();
+  const nextDesc = String(built ? built.description : (payload.description || "")).trim().toLowerCase();
+  const nextCat = normalizeCategory_(payload.category).toLowerCase();
+
+  const lastRow = recSheet.getLastRow();
+  const rows = recSheet
+    .getRange(RECURRING_FIRST_ROW, 1, lastRow - RECURRING_FIRST_ROW + 1, 13)
+    .getValues();
+
+  let matchRow = -1;
+  for (let i = 0; i < rows.length; i++) {
+    const rDesc = String(rows[i][1] || "").trim().toLowerCase();
+    const rCat = normalizeCategory_(rows[i][3] || "").toLowerCase();
+    if ((prevDesc && rDesc === prevDesc && rCat === prevCat) || (nextDesc && rDesc === nextDesc && rCat === nextCat)) {
+      matchRow = RECURRING_FIRST_ROW + i;
+      break;
+    }
+  }
+
+  const tz = getTimeZone_();
+  if (wantsRecurring) {
+    if (matchRow >= RECURRING_FIRST_ROW) {
+      const startDate = built && built.rowValues && built.rowValues[0] instanceof Date
+        ? built.rowValues[0]
+        : new Date(String(payload.date || "") + "T00:00:00");
+      const billingDay = isNaN(startDate.getTime())
+        ? Math.min(31, Math.max(1, Number(recSheet.getRange(matchRow, 10).getValue()) || 1))
+        : startDate.getDate();
+      recSheet.getRange(matchRow, 2, 1, 10).setValues([[
+        built ? built.description : String(payload.description || "").trim(),
+        String(payload.account || payload.source || "").trim(),
+        normalizeCategory_(payload.category),
+        String(payload.storePlatform || payload.seller || "").trim(),
+        String(payload.type || "Expense"),
+        built ? built.amount : Number(payload.amount) || 0,
+        Number(payload.quantity) || 1,
+        String(payload.notes || "").trim(),
+        billingDay,
+        String(payload.recurringUntil || "").trim(),
+      ]]);
+      recSheet.getRange(matchRow, 13).setValue(true);
+    } else {
+      saveRecurringRule_(payload, built);
+    }
+  } else if (matchRow >= RECURRING_FIRST_ROW) {
+    recSheet.getRange(matchRow, 13).setValue(false);
+  }
 
   try {
     CacheService.getScriptCache().remove("recurring_checked_" + Utilities.formatDate(new Date(), tz, "yyyy-MM"));

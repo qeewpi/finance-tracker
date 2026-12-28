@@ -50,6 +50,7 @@ import type {
   ExpenseEntryPayload,
   ParsedExpenseResult,
   RecentExpenseItem,
+  RecurringRule,
   Transaction,
 } from "@/types/finance";
 
@@ -125,6 +126,7 @@ interface ExpenseFormViewProps {
   bootstrap: AppBootstrapData | null;
   bootstrapLoading?: boolean;
   editingTx: Transaction | null;
+  recurringRules?: RecurringRule[];
   prefill?: { category?: string; status?: string; type?: string } | null;
   saving: boolean;
   onBack: () => void;
@@ -166,6 +168,7 @@ export function ExpenseFormView({
   bootstrap,
   bootstrapLoading = false,
   editingTx,
+  recurringRules,
   prefill,
   saving,
   onBack,
@@ -207,12 +210,31 @@ export function ExpenseFormView({
   const [time, setTime] = useState(editingTx?.timeIso || "");
   const [timeFocused, setTimeFocused] = useState(false);
   const [deadline, setDeadline] = useState(editingTx?.deadlineIso || "");
+  const matchedRule = useMemo(() => {
+    if (!editingTx || !recurringRules?.length) return null;
+    const txDesc = (editingTx.description || "").trim().toLowerCase();
+    const txCat = (editingTx.category || "").trim().toLowerCase();
+    return (
+      recurringRules.find(
+        (r) =>
+          r.description.trim().toLowerCase() === txDesc &&
+          (r.category || "").trim().toLowerCase() === txCat,
+      ) ?? null
+    );
+  }, [editingTx, recurringRules]);
+
+  const initialIsRecurring = Boolean(editingTx && (editingTx.isRecurring || matchedRule));
+  const initialRecurringUntil = matchedRule?.repeatUntil || "";
+
   const [notes, setNotes] = useState(editingTx?.notes || "");
-  const [isRecurring, setIsRecurring] = useState(false);
-  const [recurringUntil, setRecurringUntil] = useState("");
+  const [isRecurring, setIsRecurring] = useState(initialIsRecurring);
+  const [recurringUntil, setRecurringUntil] = useState(initialRecurringUntil);
   const [moreOpen, setMoreOpen] = useState(
     Boolean(
-      editingTx?.storePlatform || editingTx?.timeIso || editingTx?.notes,
+      editingTx?.storePlatform ||
+        editingTx?.timeIso ||
+        editingTx?.notes ||
+        initialIsRecurring,
     ),
   );
   const [confirmingDelete, setConfirmingDelete] = useState(false);
@@ -224,9 +246,9 @@ export function ExpenseFormView({
     if (storePlatform.trim()) parts.push(storePlatform.trim());
     if (time.trim()) parts.push(formatTime12(time.trim()));
     if (notes.trim()) parts.push("Note");
-    if (!isEditing && isRecurring) parts.push("Monthly");
+    if (isRecurring) parts.push("Monthly");
     return parts.length > 0 ? parts.join(" · ") : "Optional";
-  }, [storePlatform, time, notes, isEditing, isRecurring]);
+  }, [storePlatform, time, notes, isRecurring]);
 
   const canSave =
     amount.trim() !== "" &&
@@ -248,7 +270,9 @@ export function ExpenseFormView({
       date !== (editingTx.dateIso || today) ||
       time !== (editingTx.timeIso || "") ||
       deadline !== (editingTx.deadlineIso || "") ||
-      notes.trim() !== (editingTx.notes || "").trim()
+      notes.trim() !== (editingTx.notes || "").trim() ||
+      isRecurring !== initialIsRecurring ||
+      (isRecurring && recurringUntil !== initialRecurringUntil)
     );
   }, [
     editingTx,
@@ -263,6 +287,10 @@ export function ExpenseFormView({
     time,
     deadline,
     notes,
+    isRecurring,
+    recurringUntil,
+    initialIsRecurring,
+    initialRecurringUntil,
     today,
   ]);
 
@@ -394,8 +422,8 @@ export function ExpenseFormView({
     amount: Number(amount) || 0,
     notes: notes.trim(),
     deadline: type === "Expense" && status === "Pending" ? deadline : "",
-    isRecurring: !isEditing && isRecurring,
-    recurringUntil: !isEditing && isRecurring ? recurringUntil : "",
+    isRecurring,
+    recurringUntil: isRecurring ? recurringUntil : "",
   });
 
   const handleFormSubmit = async (
@@ -918,42 +946,40 @@ export function ExpenseFormView({
                   />
                 </div>
 
-                {!isEditing && (
-                  <div className="-mx-4 flex flex-col gap-3 border-t border-border px-4 pt-3">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0">
-                        <label
-                          htmlFor="repeatMonthlySwitch"
-                          className="cursor-pointer text-sm font-medium text-foreground"
-                        >
-                          Repeat monthly
-                        </label>
-                        <div className="text-xs text-muted-foreground">
-                          {isRecurring
-                            ? `Duplicates every ${getOrdinalDay(date)} of the month`
-                            : "One-time entry"}
-                        </div>
+                <div className="-mx-4 flex flex-col gap-3 border-t border-border px-4 pt-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <label
+                        htmlFor="repeatMonthlySwitch"
+                        className="cursor-pointer text-sm font-medium text-foreground"
+                      >
+                        Repeat monthly
+                      </label>
+                      <div className="text-xs text-muted-foreground">
+                        {isRecurring
+                          ? `Duplicates every ${getOrdinalDay(date)} of the month`
+                          : "One-time entry"}
                       </div>
-                      <Switch
-                        id="repeatMonthlySwitch"
-                        checked={isRecurring}
-                        onCheckedChange={(checked) => setIsRecurring(Boolean(checked))}
-                      />
                     </div>
-
-                    {isRecurring && (
-                      <Field>
-                        <FieldLabel>Repeat until (optional)</FieldLabel>
-                        <Input
-                          type="date"
-                          value={recurringUntil}
-                          onChange={(e) => setRecurringUntil(e.target.value)}
-                          className="min-w-0 w-full appearance-none"
-                        />
-                      </Field>
-                    )}
+                    <Switch
+                      id="repeatMonthlySwitch"
+                      checked={isRecurring}
+                      onCheckedChange={(checked) => setIsRecurring(Boolean(checked))}
+                    />
                   </div>
-                )}
+
+                  {isRecurring && (
+                    <Field>
+                      <FieldLabel>Repeat until (optional)</FieldLabel>
+                      <Input
+                        type="date"
+                        value={recurringUntil}
+                        onChange={(e) => setRecurringUntil(e.target.value)}
+                        className="min-w-0 w-full appearance-none"
+                      />
+                    </Field>
+                  )}
+                </div>
               </div>
             </CollapsiblePanel>
           </Card>

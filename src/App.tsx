@@ -792,6 +792,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           bootstrap={bootstrap}
           bootstrapLoading={!bootstrap && bootstrapLoading}
           editingTx={route.editingTx}
+          recurringRules={homeData?.recurringRules}
           prefill={route.prefill}
           saving={saving}
           onBack={() =>
