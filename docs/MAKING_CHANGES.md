@@ -13,7 +13,9 @@ Run all steps from the repo root (where `.git` and `.clasp.json` live). A succes
 
    *(Note: `npm run verify` runs `check:css` + `eslint` + `tsc --noEmit` + Playwright `test:ui`. If you intentionally changed visual layout, refresh golden screenshots with `npm run test:ui:update` after inspecting the diff.)*
 
-2. **Bump `HTML_CACHE_VERSION` in `Code.gs` (REQUIRED whenever `App.html` changes).** Increment `const HTML_CACHE_VERSION = <n>;` by 1 so the Web App serves the new `App.html` instead of a stale cached copy. **Do not skip this step or leave changes local-only.**
+2. **Bump cache versions in `Code.gs`.**
+   - **`HTML_CACHE_VERSION`** (REQUIRED whenever `App.html` changes): increment `const HTML_CACHE_VERSION = <n>;` by 1 so the Web App serves the new `App.html` instead of a stale cached copy.
+   - **`CACHE_KEY_HOME`** (REQUIRED whenever `getHomeDashboardData()` adds/changes fields): increment `const CACHE_KEY_HOME = "home_data_v<n>";` by 1 so the Web App does not serve stale cached dashboard JSON. **Do not skip this step or leave changes local-only.**
 
 3. **Review the Git changes.** Check `git status --short` and `git diff --check`. Stage only intended project files; exclude unrelated changes or secrets.
 
