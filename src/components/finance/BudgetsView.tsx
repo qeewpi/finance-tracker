@@ -1767,7 +1767,6 @@ export function BudgetsViewContent({
                             paid={cat.paid}
                             pending={cat.pending}
                             entryCount={cat.entries.length}
-                            hasRepeating={cat.hasRepeating}
                             selected={selectedCat?.id === cat.id}
                             hideAmounts={hideAmounts}
                             bucketColorKey={group.color}
