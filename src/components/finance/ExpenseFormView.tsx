@@ -792,19 +792,6 @@ export function ExpenseFormView({
             </ToggleGroup>
           </div>
 
-          {isEditing && editingTx?.status === "Pending" && onMarkPaid && (
-            <Button
-              type="button"
-              variant="success"
-              className="w-full"
-              disabled={saving}
-              onClick={() => onMarkPaid(editingTx.row)}
-            >
-              <CheckCircle2 className="size-4" />
-              Mark as Completed
-            </Button>
-          )}
-
           <Field>
             <FieldLabel>Category</FieldLabel>
             {!isEditing && bootstrapLoading ? (
