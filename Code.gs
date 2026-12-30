@@ -11,9 +11,11 @@ const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
 const HTML_CACHE_VERSION = 150;
 const CACHE_TTL_BOOTSTRAP = 300;
-const CACHE_TTL_HOME = 60;
-const CACHE_KEY_HOME = "home_data_v12";
-const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v5";
+const CACHE_TTL_HOME = 300;
+const CACHE_TTL_CATALOG = 1800;
+const CACHE_KEY_HOME = "home_data_v13";
+const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v6";
+const CACHE_KEY_CATALOG = "catalog_data_v1";
 const PROP_HIDE_AMOUNTS = "HIDE_AMOUNTS";
 const PROP_DARK_MODE = "DARK_MODE";
 const PROP_CATEGORY_STYLES = "CATEGORY_STYLES";
@@ -116,15 +118,44 @@ function putChunkedCache_(cache, key, obj, ttl) {
   } catch (_) {}
 }
 
-function invalidateDataCaches_() {
+function invalidateDataCaches_(includeCatalog) {
   try {
     const keys = [CACHE_KEY_HOME, CACHE_KEY_BOOTSTRAP];
     for (let i = 0; i < 8; i++) {
       keys.push(CACHE_KEY_HOME + "_chunk_" + i);
       keys.push(CACHE_KEY_BOOTSTRAP + "_chunk_" + i);
     }
+    if (includeCatalog) {
+      keys.push(CACHE_KEY_CATALOG);
+      for (let i = 0; i < 4; i++) {
+        keys.push(CACHE_KEY_CATALOG + "_chunk_" + i);
+      }
+    }
     CacheService.getScriptCache().removeAll(keys);
   } catch (_) {}
+}
+
+function getUserPrefs_() {
+  const props = PropertiesService.getUserProperties().getProperties() || {};
+  return {
+    hideAmounts: props[PROP_HIDE_AMOUNTS] === "1",
+    darkMode: props[PROP_DARK_MODE] === "1",
+  };
+}
+
+function getScriptPrefs_() {
+  const props = PropertiesService.getScriptProperties().getProperties() || {};
+  let customCategories = [];
+  let categoryStyles = {};
+  try {
+    const parsed = props.CUSTOM_CATEGORIES ? JSON.parse(props.CUSTOM_CATEGORIES) : [];
+    customCategories = Array.isArray(parsed) ? parsed.filter(Boolean).map(String) : [];
+  } catch (_) {}
+  try {
+    const parsed = props[PROP_CATEGORY_STYLES] ? JSON.parse(props[PROP_CATEGORY_STYLES]) : {};
+    categoryStyles = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) {}
+  return { customCategories: customCategories, categoryStyles: categoryStyles };
 }
 
 function include(filename) {
@@ -146,8 +177,30 @@ function getEvaluatedHtml_(routeKey) {
       cache.put(cacheKey, html, CACHE_TTL_HTML);
     } catch (_) {}
   }
-  if (getDarkModePreference_()) {
+
+  const userPrefs = getUserPrefs_();
+  if (userPrefs.darkMode) {
     html = html.replace('<html lang="en">', '<html lang="en" class="dark">');
+  }
+
+  const cachedHome = getChunkedCache_(cache, CACHE_KEY_HOME);
+  if (cachedHome) {
+    cachedHome.hideAmounts = userPrefs.hideAmounts;
+    cachedHome.darkMode = userPrefs.darkMode;
+    const payload = { home: cachedHome };
+    const cachedBootstrap = getChunkedCache_(cache, CACHE_KEY_BOOTSTRAP);
+    if (cachedBootstrap) {
+      cachedBootstrap.today = Utilities.formatDate(new Date(), getTimeZone_(), "yyyy-MM-dd");
+      payload.bootstrap = cachedBootstrap;
+    }
+    const safeJson = JSON.stringify(payload)
+      .replace(/</g, "\\u003c")
+      .replace(/-->/g, "--\\u003e");
+    const injectTag =
+      '<script id="__ft_initial_data__" type="application/json">' +
+      safeJson +
+      "</script>";
+    html = html.replace("</body>", injectTag + "</body>");
   }
   return html;
 }
@@ -199,7 +252,12 @@ function onEdit(e) {
       const timestamps = Array.from({ length: lastEditedRow - row + 1 }, () => [new Date()]);
       sheet.getRange(row, 6, timestamps.length, 1).setValues(timestamps);
     }
-    invalidateDataCaches_();
+    invalidateDataCaches_(false);
+    return;
+  }
+
+  if (sheet.getName() === SHEET_CATALOG) {
+    invalidateDataCaches_(true);
   }
 }
 
@@ -230,11 +288,27 @@ function ensureDeadlineColumn_(sheet) {
 }
 
 function ensureSourceReconcileColumn_(sheet) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("source_reconcile_col_ok")) return;
   if (!sheet.getRange(4, 6).getValue()) {
     sheet.getRange(4, 6).setValue("balanceAsOf");
     sheet.getRange(SOURCES_FIRST_ROW, 6, sheet.getMaxRows() - SOURCES_FIRST_ROW + 1, 1)
       .setNumberFormat("yyyy-mm-dd hh:mm:ss");
   }
+  try {
+    cache.put("source_reconcile_col_ok", "1", 21600);
+  } catch (_) {}
+}
+
+function ensureSummaryFormulas_(sheet) {
+  const cache = CacheService.getScriptCache();
+  if (cache.get("summary_formulas_v2_ok")) return;
+  sheet.getRange("C5").setFormula(`=SUMIF(Sources!D5:D, "Savings", Sources!C5:C)`);
+  sheet.getRange("H5").setFormula(`=SUMIFS(H9:H, F9:F, "Income", G9:G, "Pending")`);
+  sheet.getRange("J5").setFormula(`=SUMIFS(H9:H, F9:F, "Expense", G9:G, "Pending")`);
+  try {
+    cache.put("summary_formulas_v2_ok", "1", 21600);
+  } catch (_) {}
 }
 
 function openHomeSidebar() {
@@ -315,97 +389,417 @@ function readExpenseSheet_() {
   return sheet;
 }
 
-function parseTransactionsFromRows_(rows, startRow, fmt) {
-  const transactions = [];
+function buildTransactionFromRow_(rowNum, row, fmt) {
+  const rawDate = row[0];
+  const description = String(row[1] || "").trim();
+  const amount = Math.abs(Number(row[7]) || 0);
+  if (!rawDate && !description && amount === 0) return null;
 
-  for (let idx = 0; idx < rows.length; idx++) {
-    const row = rows[idx];
-    const rawDate = row[0];
-    const description = String(row[1] || "").trim();
-    const amount = Math.abs(Number(row[7]) || 0);
-    if (!rawDate && !description && amount === 0) continue;
-
-    let sortDate = "";
-    let dateLabel = "";
-    let timeIso = "";
-    let timeLabel = "";
-    if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
-      const formatted = fmt.formatRowDate(rawDate);
-      sortDate = formatted.iso;
-      dateLabel = formatted.label;
-      timeIso = formatted.timeIso;
-      timeLabel = formatted.timeLabel;
-    } else if (rawDate !== "" && rawDate != null) {
-      sortDate = String(rawDate).trim();
-      dateLabel = sortDate;
-    }
-
-    const account = String(row[2] || "").trim() || "General";
-    const storePlatform = String(row[4] || "").trim();
-    const rawDeadline = row[12];
-    let deadlineIso = "";
-    if (rawDeadline instanceof Date && !isNaN(rawDeadline.getTime())) {
-      deadlineIso = fmt.formatRowDate(rawDeadline).iso;
-    } else if (rawDeadline !== "" && rawDeadline != null) {
-      deadlineIso = String(rawDeadline).trim();
-    }
-
-    transactions.push({
-      row: startRow + idx,
-      dateIso: sortDate,
-      dateLabel: dateLabel,
-      timeIso: timeIso,
-      timeLabel: timeLabel,
-      description: description || "(Untitled)",
-      account: account,
-      source: account,
-      category: normalizeCategory_(row[3]),
-      storePlatform: storePlatform,
-      seller: storePlatform,
-      type: String(row[5] || "").trim() || "Expense",
-      status: normalizeStatus_(row[6]),
-      amount: amount,
-      cashBalance: Number(row[8]) || 0,
-      notes: String(row[10] || "").trim(),
-      activityAt: parseSheetTimestamp_(row[11]),
-      deadlineIso: deadlineIso,
-    });
+  let sortDate = "";
+  let dateLabel = "";
+  let timeIso = "";
+  let timeLabel = "";
+  if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
+    const formatted = fmt.formatRowDate(rawDate);
+    sortDate = formatted.iso;
+    dateLabel = formatted.label;
+    timeIso = formatted.timeIso;
+    timeLabel = formatted.timeLabel;
+  } else if (rawDate !== "" && rawDate != null) {
+    sortDate = String(rawDate).trim();
+    dateLabel = sortDate;
   }
 
+  const account = String(row[2] || "").trim() || "General";
+  const storePlatform = String(row[4] || "").trim();
+  const rawDeadline = row[12];
+  let deadlineIso = "";
+  if (rawDeadline instanceof Date && !isNaN(rawDeadline.getTime())) {
+    deadlineIso = fmt.formatRowDate(rawDeadline).iso;
+  } else if (rawDeadline !== "" && rawDeadline != null) {
+    deadlineIso = String(rawDeadline).trim();
+  }
+
+  return {
+    row: rowNum,
+    dateIso: sortDate,
+    dateLabel: dateLabel,
+    timeIso: timeIso,
+    timeLabel: timeLabel,
+    description: description || "(Untitled)",
+    account: account,
+    source: account,
+    category: normalizeCategory_(row[3]),
+    storePlatform: storePlatform,
+    seller: storePlatform,
+    type: String(row[5] || "").trim() || "Expense",
+    status: normalizeStatus_(row[6]),
+    amount: amount,
+    cashBalance: Number(row[8]) || 0,
+    notes: String(row[10] || "").trim(),
+    activityAt: parseSheetTimestamp_(row[11]),
+    deadlineIso: deadlineIso,
+  };
+}
+
+function sortTransactionsList_(transactions) {
   transactions.sort((a, b) => {
     if (a.dateIso !== b.dateIso) return a.dateIso < b.dateIso ? 1 : -1;
-    if (a.timeIso !== b.timeIso) return (a.timeIso || "") < (b.timeIso || "") ? 1 : -1;
+    if ((a.timeIso || "") !== (b.timeIso || "")) return (a.timeIso || "") < (b.timeIso || "") ? 1 : -1;
     return b.row - a.row;
   });
   return transactions;
 }
 
+function parseTransactionsFromRows_(rows, startRow, fmt) {
+  const transactions = [];
+  for (let idx = 0; idx < rows.length; idx++) {
+    const tx = buildTransactionFromRow_(startRow + idx, rows[idx], fmt);
+    if (tx) transactions.push(tx);
+  }
+  return sortTransactionsList_(transactions);
+}
+
+function recomputeHomeMetrics_(home) {
+  const transactions = home.transactions || [];
+  const rawSources = (home.sources || []).map((src) => ({
+    rowNumber: src.rowNumber,
+    id: src.id,
+    name: src.name,
+    currentBalance: typeof src.baseBalance === "number" ? src.baseBalance : (Number(src.currentBalance) || 0),
+    baseBalance: typeof src.baseBalance === "number" ? src.baseBalance : (Number(src.currentBalance) || 0),
+    type: src.type,
+    updatedAt: src.updatedAt || "",
+    balanceAsOf: parseSheetTimestamp_(src.balanceAsOf),
+  }));
+  const sources = computeSourcesWithBalances_(rawSources, transactions);
+  const availableCash = sources
+    .filter((source) => source.type === "Spendable")
+    .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
+  const savings = sources
+    .filter((source) => source.type === "Savings")
+    .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
+
+  let expected = 0;
+  let unpaid = 0;
+  let projectedUnpaid = 0;
+  const currentMonthPrefix = String(home.todayIso || "").slice(0, 7);
+
+  for (let i = 0; i < transactions.length; i++) {
+    const tx = transactions[i];
+    if (normalizeStatus_(tx.status) !== "Pending") continue;
+    const amt = Math.abs(Number(tx.amount) || 0);
+    if (tx.type === "Income") {
+      expected += amt;
+    } else if (tx.type === "Expense") {
+      unpaid += amt;
+      if (!currentMonthPrefix || !tx.deadlineIso || tx.deadlineIso.slice(0, 7) === currentMonthPrefix) {
+        projectedUnpaid += amt;
+      }
+    }
+  }
+
+  const includeSavings = Boolean(home.kpis && home.kpis.includeSavings);
+  const projectedMonthEnd =
+    (includeSavings ? availableCash + savings : availableCash) + expected - projectedUnpaid;
+
+  home.sources = sources;
+  home.kpis = {
+    availableCash: availableCash,
+    savings: savings,
+    expected: expected,
+    unpaid: unpaid,
+    projectedMonthEnd: projectedMonthEnd,
+    includeSavings: includeSavings,
+  };
+  return home;
+}
+
+function patchHomeAndBootstrapCaches_(homeMutator, bootstrapMutator) {
+  const cache = CacheService.getScriptCache();
+  let fellBack = false;
+
+  if (typeof homeMutator === "function") {
+    try {
+      const cachedHome = getChunkedCache_(cache, CACHE_KEY_HOME);
+      if (cachedHome) {
+        const nextHome = homeMutator(cachedHome);
+        if (nextHome === null) {
+          fellBack = true;
+        } else {
+          recomputeHomeMetrics_(nextHome);
+          putChunkedCache_(cache, CACHE_KEY_HOME, nextHome, CACHE_TTL_HOME);
+        }
+      }
+    } catch (_) {
+      fellBack = true;
+    }
+  }
+
+  if (!fellBack && typeof bootstrapMutator === "function") {
+    try {
+      const cachedBoot = getChunkedCache_(cache, CACHE_KEY_BOOTSTRAP);
+      if (cachedBoot) {
+        const nextBoot = bootstrapMutator(cachedBoot);
+        if (nextBoot === null) {
+          fellBack = true;
+        } else {
+          putChunkedCache_(cache, CACHE_KEY_BOOTSTRAP, nextBoot, CACHE_TTL_BOOTSTRAP);
+        }
+      }
+    } catch (_) {
+      fellBack = true;
+    }
+  }
+
+  if (fellBack) {
+    invalidateDataCaches_(false);
+  }
+}
+
+function prependRecentExpense_(boot, tx) {
+  if (!tx) return boot;
+  if (tx.account) {
+    if (!boot.accounts.includes(tx.account)) boot.accounts.push(tx.account);
+    if (!boot.sources.includes(tx.account)) boot.sources.push(tx.account);
+  }
+  if (tx.category && !boot.categories.includes(tx.category)) {
+    boot.categories.push(tx.category);
+  }
+  if (tx.storePlatform) {
+    if (!boot.storePlatforms.includes(tx.storePlatform)) boot.storePlatforms.push(tx.storePlatform);
+    if (!boot.sellers.includes(tx.storePlatform)) boot.sellers.push(tx.storePlatform);
+  }
+  if (tx.type === "Expense" && tx.description) {
+    const dedupKey = [
+      tx.description.toLowerCase(),
+      (tx.category || "").toLowerCase(),
+      (tx.storePlatform || "").toLowerCase(),
+    ].join("|");
+    const filtered = (boot.recentExpenses || []).filter((item) => {
+      const k = [
+        String(item.name || "").toLowerCase(),
+        String(item.category || "").toLowerCase(),
+        String(item.storePlatform || "").toLowerCase(),
+      ].join("|");
+      return k !== dedupKey;
+    });
+    filtered.unshift({
+      name: tx.description,
+      account: tx.account,
+      category: tx.category,
+      storePlatform: tx.storePlatform,
+      type: tx.type,
+      status: tx.status,
+      amount: tx.amount,
+      notes: tx.notes,
+      dateLabel: tx.dateLabel,
+    });
+    boot.recentExpenses = filtered.slice(0, 80);
+  }
+  return boot;
+}
+
+function readCatalogCached_(ss, expenseSheet, forceRefresh) {
+  const cache = CacheService.getScriptCache();
+  if (!forceRefresh) {
+    const cached = getChunkedCache_(cache, CACHE_KEY_CATALOG);
+    if (cached) return cached;
+  }
+
+  const catalogSheet = ss.getSheetByName(SHEET_CATALOG);
+  const catalogItems = [];
+  const catalogCategories = [];
+  const catalogStorePlatforms = [
+    "Pinduoduo",
+    "Shopee",
+    "Lazada",
+    "Local Grocery / Supermarket",
+    "TikTok Shop",
+  ];
+
+  if (catalogSheet) {
+    const lastCatRow = catalogSheet.getLastRow();
+    if (lastCatRow >= 2) {
+      const catValues = catalogSheet.getRange(2, 1, lastCatRow - 1, 7).getValues();
+      for (let i = 0; i < catValues.length; i++) {
+        const row = catValues[i];
+        const name = String(row[0] || "").trim();
+        if (!name) continue;
+        const cat = normalizeCategory_(row[1]);
+        const platform = String(row[4] || "").trim();
+        if (cat) catalogCategories.push(cat);
+        if (platform) catalogStorePlatforms.push(platform.split(" - ")[0].trim());
+
+        catalogItems.push({
+          name: name,
+          category: cat,
+          unitPrice: Number(row[2]) || 0,
+          tabSource: String(row[3] || "").trim(),
+          storePlatform: platform,
+          chineseLabel: String(row[5] || "").trim(),
+          packSize: String(row[6] || "").trim(),
+        });
+      }
+    }
+  }
+
+  let types = ["Expense", "Income"];
+  let statuses = ["Completed", "Pending"];
+  const validations = expenseSheet.getRange("F9:G9").getDataValidations()[0];
+  const typeRule = validations[0];
+  if (
+    typeRule &&
+    typeRule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST
+  ) {
+    const vals = typeRule.getCriteriaValues()[0];
+    if (Array.isArray(vals) && vals.length) types = vals;
+  }
+  const statusRule = validations[1];
+  if (
+    statusRule &&
+    statusRule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST
+  ) {
+    const vals = statusRule.getCriteriaValues()[0];
+    if (Array.isArray(vals) && vals.length) statuses = vals;
+  }
+
+  const data = {
+    catalogItems: catalogItems,
+    catalogCategories: catalogCategories,
+    catalogStorePlatforms: catalogStorePlatforms,
+    types: types,
+    statuses: statuses,
+  };
+  putChunkedCache_(cache, CACHE_KEY_CATALOG, data, CACHE_TTL_CATALOG);
+  return data;
+}
+
+function buildBootstrapFromData_(existingRows, catalogData, customCategories, fmt, todayStr) {
+  const categorySet = new Set(customCategories || []);
+  for (let i = 0; i < (catalogData.catalogCategories || []).length; i++) {
+    categorySet.add(catalogData.catalogCategories[i]);
+  }
+  const storePlatformSet = new Set(catalogData.catalogStorePlatforms || []);
+  const accountSet = new Set([
+    "Maya",
+    "Maya Savings",
+    "MariBank",
+    "Cash on Hand",
+    "GCash",
+    "Payroll",
+    "Shopee / BNPL",
+    "Shopee / Loan",
+  ]);
+
+  for (let i = 0; i < existingRows.length; i++) {
+    const r = existingRows[i];
+    const acct = String(r[2] || "").trim();
+    const cat = normalizeCategory_(r[3]);
+    const store = String(r[4] || "").trim();
+    if (acct) accountSet.add(acct);
+    if (cat) categorySet.add(cat);
+    if (store) storePlatformSet.add(store);
+  }
+
+  const recentExpenses = [];
+  const seenRecentKeys = new Set();
+  for (let i = existingRows.length - 1; i >= 0; i--) {
+    const r = existingRows[i];
+    const desc = String(r[1] || "").trim();
+    if (!desc) continue;
+
+    const entryType = String(r[5] || "").trim() || "Expense";
+    if (entryType !== "Expense") continue;
+
+    const acct = String(r[2] || "").trim();
+    const cat = normalizeCategory_(r[3]);
+    const store = String(r[4] || "").trim();
+    const status = normalizeStatus_(r[6]);
+    const amount = Math.abs(Number(r[7]) || 0);
+    const notes = String(r[10] || "").trim();
+
+    const dedupKey = [
+      desc.toLowerCase(),
+      cat.toLowerCase(),
+      store.toLowerCase(),
+    ].join("|");
+    if (seenRecentKeys.has(dedupKey)) continue;
+    seenRecentKeys.add(dedupKey);
+
+    let dateLabel = "";
+    const rawDate = r[0];
+    if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
+      dateLabel = fmt.formatRowDate(rawDate).label;
+    } else if (rawDate !== "" && rawDate != null) {
+      dateLabel = String(rawDate).trim();
+    }
+
+    recentExpenses.push({
+      name: desc,
+      account: acct,
+      category: cat,
+      storePlatform: store,
+      type: entryType,
+      status: status,
+      amount: amount,
+      notes: notes,
+      dateLabel: dateLabel,
+    });
+    if (recentExpenses.length >= 80) break;
+  }
+
+  const accounts = Array.from(accountSet);
+  const storePlatforms = Array.from(storePlatformSet);
+  return {
+    today: todayStr,
+    catalog: catalogData.catalogItems || [],
+    recentExpenses: recentExpenses,
+    accounts: accounts,
+    sources: accounts,
+    categories: Array.from(categorySet),
+    storePlatforms: storePlatforms,
+    sellers: storePlatforms,
+    types: catalogData.types || ["Expense", "Income"],
+    statuses: catalogData.statuses || ["Completed", "Pending"],
+  };
+}
+
 function getHideAmountsPreference_() {
-  return PropertiesService.getUserProperties().getProperty(PROP_HIDE_AMOUNTS) === "1";
+  return getUserPrefs_().hideAmounts;
 }
 
 function getDarkModePreference_() {
-  return PropertiesService.getUserProperties().getProperty(PROP_DARK_MODE) === "1";
+  return getUserPrefs_().darkMode;
 }
 
-function getHomeDashboardData(forceRefresh) {
+function getInitialAppData(forceRefresh) {
   const cache = CacheService.getScriptCache();
+  const tz = getTimeZone_();
+  const fmt = createBatchDateFormatter_(tz);
+  const now = new Date();
+  const todayIso = fmt.formatRowDate(now).iso;
+  const userPrefs = getUserPrefs_();
+
+  processDueRecurringExpenses_();
+
   if (!forceRefresh) {
-    processDueRecurringExpenses_();
-    const cached = getChunkedCache_(cache, CACHE_KEY_HOME);
-    if (cached) {
-      cached.hideAmounts = getHideAmountsPreference_();
-      cached.darkMode = getDarkModePreference_();
-      return cached;
+    const cachedHome = getChunkedCache_(cache, CACHE_KEY_HOME);
+    const cachedBootstrap = getChunkedCache_(cache, CACHE_KEY_BOOTSTRAP);
+    if (cachedHome && cachedBootstrap) {
+      cachedHome.hideAmounts = userPrefs.hideAmounts;
+      cachedHome.darkMode = userPrefs.darkMode;
+      cachedBootstrap.today = todayIso;
+      return { home: cachedHome, bootstrap: cachedBootstrap };
     }
-  } else {
-    processDueRecurringExpenses_();
   }
 
+  const ss = getWorkbook_();
   const sheet = readExpenseSheet_();
   ensureActivityTimestampColumn_(sheet);
   ensureDeadlineColumn_(sheet);
-  const fmt = createBatchDateFormatter_(getTimeZone_());
+  ensureSummaryFormulas_(sheet);
+
   const lastRow = Math.max(sheet.getLastRow(), FIRST_DATA_ROW);
   const allValues = sheet.getRange(5, 1, lastRow - 4, 13).getValues();
   const summaryVals = allValues[0] || [];
@@ -413,59 +807,62 @@ function getHomeDashboardData(forceRefresh) {
   const dataRows = allValues.slice(FIRST_DATA_ROW - 5);
 
   const transactions = parseTransactionsFromRows_(dataRows, FIRST_DATA_ROW, fmt);
-  const sources = computeSourcesWithBalances_(readSources_(), transactions);
-  const availableCash = sources
-    .filter((source) => source.type === "Spendable")
-    .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
-  if (Math.abs((Number(summaryVals[0]) || 0) - availableCash) > 0.005) {
-    sheet.getRange("A5").setValue(availableCash);
-  }
-  const savings = sources
-    .filter((source) => source.type === "Savings")
-    .reduce((sum, source) => sum + (Number(source.currentBalance) || 0), 0);
-  const expected = Number(summaryVals[7]) || 0;
-  const unpaid = Math.abs(Number(summaryVals[9]) || 0);
   const includeSavings = Boolean(toggleRow[10]);
+  const scriptPrefs = getScriptPrefs_();
 
-  const now = new Date();
-  const todayIso = fmt.formatRowDate(now).iso;
-  const currentMonthPrefix = todayIso.slice(0, 7);
-  const projectedUnpaid = transactions
-    .filter(
-      (tx) =>
-        tx.type === "Expense" &&
-        tx.status === "Pending" &&
-        (!tx.deadlineIso || tx.deadlineIso.slice(0, 7) === currentMonthPrefix),
-    )
-    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
-
-  const projectedMonthEnd =
-    (includeSavings ? availableCash + savings : availableCash) + expected - projectedUnpaid;
-
-  const result = {
+  const home = {
     monthLabel: fmt.formatMonthYear(now),
     todayIso: todayIso,
-    hideAmounts: getHideAmountsPreference_(),
-    darkMode: getDarkModePreference_(),
+    hideAmounts: userPrefs.hideAmounts,
+    darkMode: userPrefs.darkMode,
     kpis: {
-      availableCash: availableCash,
-      savings: savings,
-      expected: expected,
-      unpaid: unpaid,
-      projectedMonthEnd: projectedMonthEnd,
+      availableCash: 0,
+      savings: 0,
+      expected: 0,
+      unpaid: 0,
+      projectedMonthEnd: 0,
       includeSavings: includeSavings,
     },
     balances: [],
-    sources: sources,
+    sources: readSources_(),
     transactions: transactions,
-    categoryStyles: getCategoryStyles_(),
+    categoryStyles: scriptPrefs.categoryStyles,
     budgets: readBudgets_(),
     recurringRules: readRecurringRules_(),
   };
+  recomputeHomeMetrics_(home);
+  if (Math.abs((Number(summaryVals[0]) || 0) - home.kpis.availableCash) > 0.005) {
+    sheet.getRange("A5").setValue(home.kpis.availableCash);
+  }
 
-  putChunkedCache_(cache, CACHE_KEY_HOME, result, CACHE_TTL_HOME);
+  const catalogData = readCatalogCached_(ss, sheet, Boolean(forceRefresh));
+  const bootstrap = buildBootstrapFromData_(
+    dataRows,
+    catalogData,
+    scriptPrefs.customCategories,
+    fmt,
+    todayIso,
+  );
 
-  return result;
+  putChunkedCache_(cache, CACHE_KEY_HOME, home, CACHE_TTL_HOME);
+  putChunkedCache_(cache, CACHE_KEY_BOOTSTRAP, bootstrap, CACHE_TTL_BOOTSTRAP);
+
+  return { home: home, bootstrap: bootstrap };
+}
+
+function getHomeDashboardData(forceRefresh) {
+  const cache = CacheService.getScriptCache();
+  processDueRecurringExpenses_();
+  if (!forceRefresh) {
+    const cached = getChunkedCache_(cache, CACHE_KEY_HOME);
+    if (cached) {
+      const userPrefs = getUserPrefs_();
+      cached.hideAmounts = userPrefs.hideAmounts;
+      cached.darkMode = userPrefs.darkMode;
+      return cached;
+    }
+  }
+  return getInitialAppData(Boolean(forceRefresh)).home;
 }
 
 function getAllTransactions() {
@@ -482,17 +879,26 @@ function setIncludeSavings(includeSavings) {
   lock.waitLock(10000);
   try {
     const sheet = readExpenseSheet_();
-
     const flag = Boolean(includeSavings);
     sheet.getRange("K6").setValue(flag);
-    SpreadsheetApp.flush();
-    invalidateDataCaches_();
-    const updated = getHomeDashboardData(true);
 
-    return {
-      includeSavings: flag,
-      projectedMonthEnd: updated.kpis.projectedMonthEnd,
-    };
+    let projectedMonthEnd = undefined;
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        home.kpis = home.kpis || {};
+        home.kpis.includeSavings = flag;
+        recomputeHomeMetrics_(home);
+        projectedMonthEnd = home.kpis.projectedMonthEnd;
+        return home;
+      },
+      null,
+    );
+
+    const out = { includeSavings: flag };
+    if (typeof projectedMonthEnd === "number") {
+      out.projectedMonthEnd = projectedMonthEnd;
+    }
+    return out;
   } finally {
     lock.releaseLock();
   }
@@ -501,7 +907,6 @@ function setIncludeSavings(includeSavings) {
 function setHideAmounts(hideAmounts) {
   const flag = Boolean(hideAmounts);
   PropertiesService.getUserProperties().setProperty(PROP_HIDE_AMOUNTS, flag ? "1" : "0");
-  invalidateDataCaches_();
   return {
     hideAmounts: flag,
   };
@@ -510,7 +915,6 @@ function setHideAmounts(hideAmounts) {
 function setDarkMode(darkMode) {
   const flag = Boolean(darkMode);
   PropertiesService.getUserProperties().setProperty(PROP_DARK_MODE, flag ? "1" : "0");
-  invalidateDataCaches_();
   return {
     darkMode: flag,
   };
@@ -753,11 +1157,25 @@ function markTransactionPaid(rowNumber) {
     const row = Number(rowNumber);
     if (row < FIRST_DATA_ROW) throw new Error("Invalid row");
 
+    const now = new Date();
+    const nowMs = now.getTime();
     sheet.getRange(row, 7).setValue("Completed");
-    sheet.getRange(row, 12).setValue(new Date());
-    sheet.getRange(row, 13).clearContent();
-    invalidateDataCaches_();
-    return { success: true, row: row };
+    sheet.getRange(row, 12, 1, 2).setValues([[now, ""]]);
+
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        const tx = (home.transactions || []).find((item) => item.row === row);
+        if (tx) {
+          tx.status = "Completed";
+          tx.activityAt = nowMs;
+          tx.deadlineIso = "";
+        }
+        return home;
+      },
+      null,
+    );
+
+    return { success: true, row: row, activityAt: nowMs };
   } finally {
     lock.releaseLock();
   }
@@ -776,160 +1194,7 @@ function getAppBootstrapData(forceRefresh) {
     }
   }
 
-  const ss = getWorkbook_();
-  const expenseSheet = readExpenseSheet_();
-  const catalogSheet = ss.getSheetByName(SHEET_CATALOG);
-
-  const catalogItems = [];
-  const categorySet = new Set(getCustomCategories_());
-  const storePlatformSet = new Set([
-    "Pinduoduo",
-    "Shopee",
-    "Lazada",
-    "Local Grocery / Supermarket",
-    "TikTok Shop",
-  ]);
-
-  if (catalogSheet) {
-    const lastCatRow = catalogSheet.getLastRow();
-    if (lastCatRow >= 2) {
-      const catValues = catalogSheet.getRange(2, 1, lastCatRow - 1, 7).getValues();
-      for (let i = 0; i < catValues.length; i++) {
-        const row = catValues[i];
-        const name = String(row[0] || "").trim();
-        if (!name) continue;
-        const cat = normalizeCategory_(row[1]);
-        const platform = String(row[4] || "").trim();
-        if (cat) categorySet.add(cat);
-        if (platform) storePlatformSet.add(platform.split(" - ")[0].trim());
-
-        catalogItems.push({
-          name: name,
-          category: cat,
-          unitPrice: Number(row[2]) || 0,
-          tabSource: String(row[3] || "").trim(),
-          storePlatform: platform,
-          chineseLabel: String(row[5] || "").trim(),
-          packSize: String(row[6] || "").trim(),
-        });
-      }
-    }
-  }
-
-  const lastRow = Math.max(expenseSheet.getLastRow(), 50);
-  const existingRows = expenseSheet
-    .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 11)
-    .getValues();
-
-  const accountSet = new Set([
-    "Maya",
-    "Maya Savings",
-    "MariBank",
-    "Cash on Hand",
-    "GCash",
-    "Payroll",
-    "Shopee / BNPL",
-    "Shopee / Loan",
-  ]);
-
-  for (let i = 0; i < existingRows.length; i++) {
-    const r = existingRows[i];
-    const acct = String(r[2] || "").trim();
-    const cat = normalizeCategory_(r[3]);
-    const store = String(r[4] || "").trim();
-    if (acct) accountSet.add(acct);
-    if (cat) categorySet.add(cat);
-    if (store) storePlatformSet.add(store);
-  }
-
-  const fmt = createBatchDateFormatter_(tz);
-  const recentExpenses = [];
-  const seenRecentKeys = new Set();
-
-  for (let i = existingRows.length - 1; i >= 0; i--) {
-    const r = existingRows[i];
-    const desc = String(r[1] || "").trim();
-    if (!desc) continue;
-
-    const entryType = String(r[5] || "").trim() || "Expense";
-    if (entryType !== "Expense") continue;
-
-    const acct = String(r[2] || "").trim();
-    const cat = normalizeCategory_(r[3]);
-    const store = String(r[4] || "").trim();
-    const status = normalizeStatus_(r[6]);
-    const amount = Math.abs(Number(r[7]) || 0);
-    const notes = String(r[10] || "").trim();
-
-    const dedupKey = [
-      desc.toLowerCase(),
-      cat.toLowerCase(),
-      store.toLowerCase(),
-    ].join("|");
-    if (seenRecentKeys.has(dedupKey)) continue;
-    seenRecentKeys.add(dedupKey);
-
-    let dateLabel = "";
-    const rawDate = r[0];
-    if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
-      dateLabel = fmt.formatRowDate(rawDate).label;
-    } else if (rawDate !== "" && rawDate != null) {
-      dateLabel = String(rawDate).trim();
-    }
-
-    recentExpenses.push({
-      name: desc,
-      account: acct,
-      category: cat,
-      storePlatform: store,
-      type: entryType,
-      status: status,
-      amount: amount,
-      notes: notes,
-      dateLabel: dateLabel,
-    });
-
-    if (recentExpenses.length >= 80) break;
-  }
-
-  let types = ["Expense", "Income"];
-  let statuses = ["Completed", "Pending"];
-
-  const validations = expenseSheet.getRange("F9:G9").getDataValidations()[0];
-  const typeRule = validations[0];
-  if (
-    typeRule &&
-    typeRule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST
-  ) {
-    const vals = typeRule.getCriteriaValues()[0];
-    if (Array.isArray(vals) && vals.length) types = vals;
-  }
-
-  const statusRule = validations[1];
-  if (
-    statusRule &&
-    statusRule.getCriteriaType() === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST
-  ) {
-    const vals = statusRule.getCriteriaValues()[0];
-    if (Array.isArray(vals) && vals.length) statuses = vals;
-  }
-
-  const result = {
-    today: todayStr,
-    catalog: catalogItems,
-    recentExpenses: recentExpenses,
-    accounts: Array.from(accountSet),
-    sources: Array.from(accountSet),
-    categories: Array.from(categorySet),
-    storePlatforms: Array.from(storePlatformSet),
-    sellers: Array.from(storePlatformSet),
-    types: types,
-    statuses: statuses,
-  };
-
-  putChunkedCache_(cache, CACHE_KEY_BOOTSTRAP, result, CACHE_TTL_BOOTSTRAP);
-
-  return result;
+  return getInitialAppData(Boolean(forceRefresh)).bootstrap;
 }
 
 function findLastPopulatedRowInfo_(sheet) {
@@ -1060,6 +1325,7 @@ function addExpenseEntry(payload) {
     const sheet = readExpenseSheet_();
     ensureActivityTimestampColumn_(sheet);
     ensureDeadlineColumn_(sheet);
+    ensureSummaryFormulas_(sheet);
     const lastInfo = findLastPopulatedRowInfo_(sheet);
     const lastPopulatedRow = lastInfo.row;
     const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
@@ -1075,12 +1341,14 @@ function addExpenseEntry(payload) {
     const targetRange = sheet.getRange(firstNewRow, 1, 1, 13);
     sourceRange.copyTo(targetRange, SpreadsheetApp.CopyPasteType.PASTE_NORMAL, false);
 
-    const built = buildEntryRowValues_(firstNewRow, payload);
+    const now = new Date();
+    const nowMs = now.getTime();
+    const built = buildEntryRowValues_(firstNewRow, payload, now);
     targetRange.setValues([built.rowValues]);
-    syncSummaryFormulas_(sheet, firstNewRow);
 
+    let recurringRule = null;
     if (payload.isRecurring || payload.recurring) {
-      saveRecurringRule_(payload, built);
+      recurringRule = saveRecurringRule_(payload, built) || null;
     }
 
     const needsSort =
@@ -1088,17 +1356,69 @@ function addExpenseEntry(payload) {
       built.rowValues[0] instanceof Date &&
       built.rowValues[0].getTime() < lastExistingDateVal.getTime();
 
+    const fmt = createBatchDateFormatter_(getTimeZone_());
     if (needsSort) {
-      sortExpensesByDate(sheet, firstNewRow);
-    } else {
-      invalidateDataCaches_();
+      sortExpensesByDate(sheet, firstNewRow, true);
+      const sortedRows = sheet
+        .getRange(FIRST_DATA_ROW, 1, firstNewRow - FIRST_DATA_ROW + 1, 13)
+        .getValues();
+      const reindexedTransactions = parseTransactionsFromRows_(sortedRows, FIRST_DATA_ROW, fmt);
+      const actualTx =
+        reindexedTransactions.find(
+          (tx) =>
+            tx.activityAt === nowMs &&
+            tx.description === (built.description || "(Untitled)") &&
+            Math.abs((Number(tx.amount) || 0) - built.amount) < 0.005,
+        ) || null;
+      const actualRow = actualTx ? actualTx.row : firstNewRow;
+
+      patchHomeAndBootstrapCaches_(
+        (home) => {
+          home.transactions = reindexedTransactions;
+          if (recurringRule) {
+            home.recurringRules = home.recurringRules || [];
+            home.recurringRules.push(recurringRule);
+          }
+          return home;
+        },
+        (boot) => prependRecentExpense_(boot, actualTx),
+      );
+
+      return {
+        success: true,
+        row: actualRow,
+        description: built.description,
+        amount: built.amount,
+        transaction: actualTx,
+        reindexedTransactions: reindexedTransactions,
+        recurringRule: recurringRule,
+      };
     }
+
+    const tx = buildTransactionFromRow_(firstNewRow, built.rowValues, fmt);
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        if (tx) {
+          home.transactions = home.transactions || [];
+          home.transactions.push(tx);
+          sortTransactionsList_(home.transactions);
+        }
+        if (recurringRule) {
+          home.recurringRules = home.recurringRules || [];
+          home.recurringRules.push(recurringRule);
+        }
+        return home;
+      },
+      (boot) => prependRecentExpense_(boot, tx),
+    );
 
     return {
       success: true,
       row: firstNewRow,
       description: built.description,
       amount: built.amount,
+      transaction: tx,
+      recurringRule: recurringRule,
     };
   } finally {
     lock.releaseLock();
@@ -1124,27 +1444,87 @@ function updateExpenseEntry(payload) {
     const previousStatus = String(previousRow[6] || "");
     const previousActivityAt = previousRow[11];
     const nextStatus = normalizeStatus_(payload.status);
-    const activityAt = previousStatus !== nextStatus ? new Date() : previousActivityAt;
+    const statusChanged = previousStatus !== nextStatus;
+    const activityAt = statusChanged ? new Date() : previousActivityAt;
+    const activityAtMs = parseSheetTimestamp_(activityAt);
     const built = buildEntryRowValues_(row, payload, activityAt);
     sheet.getRange(row, 1, 1, 13).setValues([built.rowValues]);
 
-    if (typeof payload.isRecurring === "boolean" || typeof payload.recurring === "boolean") {
+    let recurringRules = undefined;
+    const shouldSyncRecurring =
+      payload.recurringChanged === true ||
+      Boolean(payload.isRecurring || payload.recurring);
+    if (shouldSyncRecurring) {
       syncRecurringRuleOnUpdate_(payload, built, previousRow);
+      recurringRules = readRecurringRules_();
     }
 
     const prevDate = previousRow[0] instanceof Date ? previousRow[0].getTime() : null;
     const nextDate = built.rowValues[0] instanceof Date ? built.rowValues[0].getTime() : null;
+    const fmt = createBatchDateFormatter_(getTimeZone_());
+
     if (prevDate !== nextDate) {
-      sortExpensesByDate(sheet, findLastPopulatedRow_(sheet));
-    } else {
-      invalidateDataCaches_();
+      const lastPop = findLastPopulatedRow_(sheet);
+      sortExpensesByDate(sheet, lastPop, true);
+      const sortedRows = sheet
+        .getRange(FIRST_DATA_ROW, 1, Math.max(1, lastPop - FIRST_DATA_ROW + 1), 13)
+        .getValues();
+      const reindexedTransactions = parseTransactionsFromRows_(sortedRows, FIRST_DATA_ROW, fmt);
+      const actualTx =
+        reindexedTransactions.find(
+          (tx) =>
+            tx.activityAt === activityAtMs &&
+            tx.description === (built.description || "(Untitled)") &&
+            Math.abs((Number(tx.amount) || 0) - built.amount) < 0.005,
+        ) || null;
+      const actualRow = actualTx ? actualTx.row : row;
+
+      patchHomeAndBootstrapCaches_(
+        (home) => {
+          home.transactions = reindexedTransactions;
+          if (recurringRules !== undefined) home.recurringRules = recurringRules;
+          return home;
+        },
+        (boot) => prependRecentExpense_(boot, actualTx),
+      );
+
+      return {
+        success: true,
+        row: actualRow,
+        description: built.description,
+        amount: built.amount,
+        transaction: actualTx,
+        reindexedTransactions: reindexedTransactions,
+        recurringRules: recurringRules,
+      };
     }
+
+    const tx = buildTransactionFromRow_(row, built.rowValues, fmt);
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        if (tx) {
+          const list = home.transactions || [];
+          const idx = list.findIndex((item) => item.row === row);
+          if (idx >= 0) {
+            list[idx] = tx;
+          } else {
+            list.push(tx);
+          }
+          sortTransactionsList_(list);
+        }
+        if (recurringRules !== undefined) home.recurringRules = recurringRules;
+        return home;
+      },
+      (boot) => prependRecentExpense_(boot, tx),
+    );
 
     return {
       success: true,
       row: row,
       description: built.description,
       amount: built.amount,
+      transaction: tx,
+      recurringRules: recurringRules,
     };
   } finally {
     lock.releaseLock();
@@ -1171,7 +1551,7 @@ function deleteExpenseEntry(rowNumber) {
       sheet.getRange(row, 11, 1, 3).clearContent();
     } else {
       sheet.deleteRow(row);
-      const newLast = findLastPopulatedRow_(sheet);
+      const newLast = lastPopulatedRow - 1;
       if (newLast >= row) {
         const count = newLast - row + 1;
         const formulas = [];
@@ -1183,18 +1563,33 @@ function deleteExpenseEntry(rowNumber) {
         }
         sheet.getRange(row, 9, count, 2).setFormulas(formulas);
       }
-      syncSummaryFormulas_(sheet, newLast);
+      ensureSummaryFormulas_(sheet);
     }
 
-    SpreadsheetApp.flush();
-    invalidateDataCaches_();
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        const nextList = [];
+        const list = home.transactions || [];
+        for (let i = 0; i < list.length; i++) {
+          const item = list[i];
+          if (item.row === row) continue;
+          if (item.row > row) {
+            item.row = item.row - 1;
+          }
+          nextList.push(item);
+        }
+        home.transactions = nextList;
+        return home;
+      },
+      null,
+    );
     return { success: true, row: row };
   } finally {
     lock.releaseLock();
   }
 }
 
-function sortExpensesByDate(existingSheet, lastPopulatedRow) {
+function sortExpensesByDate(existingSheet, lastPopulatedRow, skipInvalidate) {
   const sheet = existingSheet || readExpenseSheet_();
   const lastRow = Math.max(
     Number(lastPopulatedRow) || findLastPopulatedRow_(sheet),
@@ -1205,7 +1600,9 @@ function sortExpensesByDate(existingSheet, lastPopulatedRow) {
       .getRange(FIRST_DATA_ROW, 1, lastRow - FIRST_DATA_ROW + 1, 13)
       .sort({ column: 1, ascending: true });
   }
-  invalidateDataCaches_();
+  if (!skipInvalidate) {
+    invalidateDataCaches_(false);
+  }
 }
 
 function readSources_() {
@@ -1267,19 +1664,37 @@ function transactionBalanceDelta_(tx) {
 
 function computeSourcesWithBalances_(sources, transactions) {
   const allTransactions = transactions || [];
+  const byAccount = new Map();
+  for (let i = 0; i < allTransactions.length; i++) {
+    const tx = allTransactions[i];
+    const key = tx.account || "";
+    const bucket = byAccount.get(key);
+    if (bucket) {
+      bucket.push(tx);
+    } else {
+      byAccount.set(key, [tx]);
+    }
+  }
   return sources.map((src) => {
-    const matching = allTransactions.filter((tx) => tx.account === src.name);
-    const isReconciled = src.balanceAsOf > 0;
-    const afterReconcile = isReconciled
-      ? matching.filter((tx) => tx.activityAt > src.balanceAsOf)
-      : matching;
-    const adjustment = afterReconcile.reduce((sum, tx) => sum + transactionBalanceDelta_(tx), 0);
+    const baseBalance =
+      typeof src.baseBalance === "number" ? src.baseBalance : (Number(src.currentBalance) || 0);
+    const matching = byAccount.get(src.name) || [];
+    const balanceAsOf = parseSheetTimestamp_(src.balanceAsOf);
+    const isReconciled = balanceAsOf > 0;
+    let adjustment = 0;
+    for (let i = 0; i < matching.length; i++) {
+      const tx = matching[i];
+      if (isReconciled && !(tx.activityAt > balanceAsOf)) continue;
+      adjustment += transactionBalanceDelta_(tx);
+    }
     return {
       id: src.id,
       name: src.name,
-      currentBalance: src.currentBalance + adjustment,
+      baseBalance: baseBalance,
+      currentBalance: baseBalance + adjustment,
       type: src.type,
       updatedAt: src.updatedAt,
+      balanceAsOf: balanceAsOf,
     };
   });
 }
@@ -1330,6 +1745,8 @@ function upsertSource(payload) {
   };
 
   let balanceAsOf = now;
+  let loggedTx = null;
+  let reindexedTransactions = null;
   const logDiff = payload && payload.logDiff;
   const logAmount = logDiff ? Math.abs(Number(logDiff.amount) || 0) : 0;
   if (logDiff && logAmount >= 0.005) {
@@ -1338,6 +1755,7 @@ function upsertSource(payload) {
     const expSheet = readExpenseSheet_();
     ensureActivityTimestampColumn_(expSheet);
     ensureDeadlineColumn_(expSheet);
+    ensureSummaryFormulas_(expSheet);
     const lastInfo = findLastPopulatedRowInfo_(expSheet);
     const lastPopulatedRow = lastInfo.row;
     const templateRow = Math.max(lastPopulatedRow, FIRST_DATA_ROW);
@@ -1368,8 +1786,8 @@ function upsertSource(payload) {
       entryTime,
     );
     targetRange.setValues([built.rowValues]);
-    syncSummaryFormulas_(expSheet, firstNewRow);
 
+    const fmt = createBatchDateFormatter_(tz);
     const lastExistingDateVal =
       lastPopulatedRow >= FIRST_DATA_ROW ? lastInfo.lastDate : null;
     if (
@@ -1377,7 +1795,17 @@ function upsertSource(payload) {
       built.rowValues[0] instanceof Date &&
       built.rowValues[0].getTime() < lastExistingDateVal.getTime()
     ) {
-      sortExpensesByDate(expSheet, firstNewRow);
+      sortExpensesByDate(expSheet, firstNewRow, true);
+      const sortedRows = expSheet
+        .getRange(FIRST_DATA_ROW, 1, firstNewRow - FIRST_DATA_ROW + 1, 13)
+        .getValues();
+      reindexedTransactions = parseTransactionsFromRows_(sortedRows, FIRST_DATA_ROW, fmt);
+      loggedTx =
+        reindexedTransactions.find(
+          (tx) => tx.activityAt === entryTime.getTime() && tx.description === built.description,
+        ) || null;
+    } else {
+      loggedTx = buildTransactionFromRow_(firstNewRow, built.rowValues, fmt);
     }
 
     // Stamp balanceAsOf after the logged adjustment so it is not double-counted
@@ -1392,43 +1820,93 @@ function upsertSource(payload) {
     sheet.getRange(nextRow, 1, 1, 6).setValues([[id, name, currentBalance, type, nowStr, balanceAsOf]]);
   }
 
-  invalidateDataCaches_();
-  const result = existingSources.map((source) => ({
-    id: source.id,
-    name: source.id === (match && match.id) ? name : source.name,
-    currentBalance: source.id === (match && match.id) ? currentBalance : source.currentBalance,
-    type: source.id === (match && match.id) ? type : source.type,
-    updatedAt: source.id === (match && match.id) ? nowStr : source.updatedAt,
-  }));
-  if (!match) result.push(savedSource);
-  return result;
+  const savedSourceOut = {
+    id: id,
+    name: name,
+    baseBalance: currentBalance,
+    currentBalance: currentBalance,
+    type: type,
+    updatedAt: nowStr,
+    balanceAsOf: balanceAsOf.getTime(),
+  };
+
+  patchHomeAndBootstrapCaches_(
+    (home) => {
+      const list = home.sources || [];
+      const idx = list.findIndex((s) => s.id === id);
+      if (idx >= 0) {
+        list[idx] = savedSourceOut;
+      } else {
+        list.push(savedSourceOut);
+      }
+      home.sources = list;
+      if (reindexedTransactions) {
+        home.transactions = reindexedTransactions;
+      } else if (loggedTx) {
+        home.transactions = home.transactions || [];
+        home.transactions.push(loggedTx);
+        sortTransactionsList_(home.transactions);
+      }
+      return home;
+    },
+    (boot) => {
+      if (name) {
+        if (!boot.accounts.includes(name)) boot.accounts.push(name);
+        if (!boot.sources.includes(name)) boot.sources.push(name);
+      }
+      if (loggedTx) prependRecentExpense_(boot, loggedTx);
+      return boot;
+    },
+  );
+
+  return {
+    ok: true,
+    source: savedSourceOut,
+    loggedTx: loggedTx,
+    reindexedTransactions: reindexedTransactions,
+  };
   } finally {
     lock.releaseLock();
   }
 }
 
 function deleteSource(idOrName) {
-  const sheet = getWorkbook_().getSheetByName(SHEET_SOURCES);
-  if (!sheet) {
-    throw new Error('Sheet "' + SHEET_SOURCES + '" not found.');
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
   }
 
-  const key = String(idOrName || "").trim().toLowerCase();
-  if (!key) {
-    throw new Error("Source identifier is required.");
-  }
+  try {
+    const sheet = getWorkbook_().getSheetByName(SHEET_SOURCES);
+    if (!sheet) {
+      throw new Error('Sheet "' + SHEET_SOURCES + '" not found.');
+    }
 
-  const existingSources = readSources_();
-  const match = existingSources.find(
-    (s) => s.id.toLowerCase() === key || s.name.toLowerCase() === key
-  );
-  if (!match) {
-    throw new Error("Source not found.");
-  }
+    const key = String(idOrName || "").trim().toLowerCase();
+    if (!key) {
+      throw new Error("Source identifier is required.");
+    }
 
-  sheet.deleteRow(match.rowNumber);
-  invalidateDataCaches_();
-  return getHomeDashboardData(true).sources;
+    const existingSources = readSources_();
+    const match = existingSources.find(
+      (s) => s.id.toLowerCase() === key || s.name.toLowerCase() === key
+    );
+    if (!match) {
+      throw new Error("Source not found.");
+    }
+
+    sheet.deleteRow(match.rowNumber);
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        home.sources = (home.sources || []).filter((s) => s.id !== match.id);
+        return home;
+      },
+      null,
+    );
+    return { ok: true, id: match.id, name: match.name };
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function getRecurringSheet_(createIfMissing) {
@@ -1462,7 +1940,7 @@ function saveRecurringRule_(payload, built) {
   const startDate = built && built.rowValues && built.rowValues[0] instanceof Date
     ? built.rowValues[0]
     : new Date(String(payload.date || "") + "T00:00:00");
-  if (isNaN(startDate.getTime())) return;
+  if (isNaN(startDate.getTime())) return null;
 
   const tz = getTimeZone_();
   const startMonthKey = Utilities.formatDate(startDate, tz, "yyyy-MM");
@@ -1470,19 +1948,27 @@ function saveRecurringRule_(payload, built) {
   const sheet = getRecurringSheet_(true);
   const targetRow = Math.max(sheet.getLastRow() + 1, RECURRING_FIRST_ROW);
   const id = "rec-" + Date.now().toString(36);
+  const description = built ? built.description : String(payload.description || "").trim();
+  const account = String(payload.account || payload.source || "").trim();
+  const category = normalizeCategory_(payload.category);
+  const storePlatform = String(payload.storePlatform || payload.seller || "").trim();
+  const type = String(payload.type || "Expense");
+  const amount = built ? built.amount : Number(payload.amount) || 0;
+  const notes = String(payload.notes || "").trim();
+  const repeatUntil = String(payload.recurringUntil || "").trim();
 
   sheet.getRange(targetRow, 1, 1, 13).setValues([[
     id,
-    built ? built.description : String(payload.description || "").trim(),
-    String(payload.account || payload.source || "").trim(),
-    normalizeCategory_(payload.category),
-    String(payload.storePlatform || payload.seller || "").trim(),
-    String(payload.type || "Expense"),
-    built ? built.amount : Number(payload.amount) || 0,
+    description,
+    account,
+    category,
+    storePlatform,
+    type,
+    amount,
     Number(payload.quantity) || 1,
-    String(payload.notes || "").trim(),
+    notes,
     billingDay,
-    String(payload.recurringUntil || "").trim(),
+    repeatUntil,
     startMonthKey,
     true,
   ]]);
@@ -1490,6 +1976,20 @@ function saveRecurringRule_(payload, built) {
   try {
     CacheService.getScriptCache().remove("recurring_checked_" + Utilities.formatDate(new Date(), tz, "yyyy-MM"));
   } catch (_) {}
+
+  return {
+    id: id,
+    description: description,
+    account: account,
+    category: category,
+    storePlatform: storePlatform,
+    type: type,
+    amount: amount,
+    billingDay: billingDay,
+    repeatUntil: repeatUntil,
+    lastGeneratedMonth: startMonthKey,
+    notes: notes,
+  };
 }
 
 function syncRecurringRuleOnUpdate_(payload, built, previousRow) {
@@ -1660,7 +2160,7 @@ function processDueRecurringExpenses_() {
 
       const rowsValues = toInsert.map((p, idx) => buildEntryRowValues_(firstNewRow + idx, p).rowValues);
       targetRange.setValues(rowsValues);
-      syncSummaryFormulas_(expSheet, lastTargetRow);
+      ensureSummaryFormulas_(expSheet);
       sortExpensesByDate(expSheet, lastTargetRow);
 
       for (let j = 0; j < updatedMonths.length; j++) {
@@ -1823,21 +2323,30 @@ function setCategoryStyle(name, icon, color, bucket) {
   }
   styles[key] = nextEntry;
   const saved = saveCategoryStyles_(styles);
-  invalidateDataCaches_();
+  patchHomeAndBootstrapCaches_(
+    (home) => {
+      home.categoryStyles = saved;
+      return home;
+    },
+    null,
+  );
   return { ok: true, name: trimmed, categoryStyles: saved };
 }
 
 function addCategory(name, icon, color, bucket) {
   const trimmed = String(name || "").trim();
   if (!trimmed) throw new Error("Category name is required.");
-  const list = getCustomCategories_();
+  const prefs = getScriptPrefs_();
+  const list = prefs.customCategories;
+  let savedCategories = list;
   if (!list.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
     list.push(trimmed);
-    saveCustomCategories_(list);
+    savedCategories = saveCustomCategories_(list);
   }
+  let savedStyles = prefs.categoryStyles;
   const rawBucket = String(bucket || "").trim().toLowerCase();
   if (icon || color || rawBucket === "needs" || rawBucket === "wants") {
-    const styles = getCategoryStyles_();
+    const styles = { ...savedStyles };
     const nextEntry = {
       icon: String(icon || "").trim(),
       color: String(color || "").trim(),
@@ -1846,28 +2355,151 @@ function addCategory(name, icon, color, bucket) {
       nextEntry.bucket = rawBucket;
     }
     styles[trimmed.toLowerCase()] = nextEntry;
-    saveCategoryStyles_(styles);
+    savedStyles = saveCategoryStyles_(styles);
   }
-  invalidateDataCaches_();
+  patchHomeAndBootstrapCaches_(
+    (home) => {
+      home.categoryStyles = savedStyles;
+      return home;
+    },
+    (boot) => {
+      if (!boot.categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+        boot.categories.push(trimmed);
+      }
+      return boot;
+    },
+  );
   return {
     ok: true,
     name: trimmed,
-    categories: getCustomCategories_(),
-    categoryStyles: getCategoryStyles_(),
+    categories: savedCategories,
+    categoryStyles: savedStyles,
   };
 }
 
 function renameCategory(oldName, newName, icon, color, bucket) {
-  const from = String(oldName || "").trim();
-  const to = String(newName || "").trim();
-  if (!from || !to) throw new Error("Both old and new category names are required.");
-  const fromKey = from.toLowerCase();
-  const toKey = to.toLowerCase();
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+  }
 
-  let updatedCount = 0;
-  if (fromKey !== toKey) {
+  try {
+    const from = String(oldName || "").trim();
+    const to = String(newName || "").trim();
+    if (!from || !to) throw new Error("Both old and new category names are required.");
+    const fromKey = from.toLowerCase();
+    const toKey = to.toLowerCase();
+
+    let updatedCount = 0;
+    const prefs = getScriptPrefs_();
+    if (fromKey !== toKey) {
+      const ss = getWorkbook_();
+      const sheet = ss.getSheetByName(SHEET_EXPENSES);
+      if (sheet && sheet.getLastRow() >= FIRST_DATA_ROW) {
+        const numRows = sheet.getLastRow() - FIRST_DATA_ROW + 1;
+        const range = sheet.getRange(FIRST_DATA_ROW, 4, numRows, 1);
+        const values = range.getValues();
+        let changed = false;
+        for (let i = 0; i < values.length; i++) {
+          const current = String(values[i][0] || "").trim();
+          if (current.toLowerCase() === fromKey) {
+            values[i][0] = to;
+            updatedCount++;
+            changed = true;
+          }
+        }
+        if (changed) range.setValues(values);
+      }
+
+      const list = prefs.customCategories.map((c) => (c.toLowerCase() === fromKey ? to : c));
+      saveCustomCategories_(list);
+    }
+
+    const styles = { ...prefs.categoryStyles };
+    const prevStyle = styles[fromKey];
+    if (fromKey !== toKey && prevStyle) {
+      delete styles[fromKey];
+    }
+    let savedStyles = styles;
+    const rawBucket = String(bucket || "").trim().toLowerCase();
+    if (icon || color || rawBucket === "needs" || rawBucket === "wants") {
+      const nextEntry = {
+        icon: String(icon || "").trim(),
+        color: String(color || "").trim(),
+      };
+      if (rawBucket === "needs" || rawBucket === "wants") {
+        nextEntry.bucket = rawBucket;
+      } else if (prevStyle && prevStyle.bucket) {
+        nextEntry.bucket = prevStyle.bucket;
+      }
+      styles[toKey] = nextEntry;
+      savedStyles = saveCategoryStyles_(styles);
+    } else if (fromKey !== toKey && prevStyle) {
+      styles[toKey] = prevStyle;
+      savedStyles = saveCategoryStyles_(styles);
+    }
+
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        if (fromKey !== toKey) {
+          (home.transactions || []).forEach((tx) => {
+            if (String(tx.category || "").trim().toLowerCase() === fromKey) {
+              tx.category = to;
+            }
+          });
+        }
+        home.categoryStyles = savedStyles;
+        return home;
+      },
+      (boot) => {
+        if (fromKey !== toKey) {
+          const nextCats = [];
+          const seen = new Set();
+          (boot.categories || []).forEach((c) => {
+            const mapped = c.toLowerCase() === fromKey ? to : c;
+            const k = mapped.toLowerCase();
+            if (!seen.has(k)) {
+              seen.add(k);
+              nextCats.push(mapped);
+            }
+          });
+          if (!seen.has(toKey)) nextCats.push(to);
+          boot.categories = nextCats;
+          (boot.recentExpenses || []).forEach((r) => {
+            if (String(r.category || "").trim().toLowerCase() === fromKey) {
+              r.category = to;
+            }
+          });
+        }
+        return boot;
+      },
+    );
+    return {
+      ok: true,
+      oldName: from,
+      newName: to,
+      updatedCount: updatedCount,
+      categoryStyles: savedStyles,
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function deleteCategory(name) {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+  }
+
+  try {
+    const target = String(name || "").trim();
+    if (!target) throw new Error("Category name is required.");
+    const targetKey = target.toLowerCase();
+
     const ss = getWorkbook_();
     const sheet = ss.getSheetByName(SHEET_EXPENSES);
+    let updatedCount = 0;
     if (sheet && sheet.getLastRow() >= FIRST_DATA_ROW) {
       const numRows = sheet.getLastRow() - FIRST_DATA_ROW + 1;
       const range = sheet.getRange(FIRST_DATA_ROW, 4, numRows, 1);
@@ -1875,8 +2507,8 @@ function renameCategory(oldName, newName, icon, color, bucket) {
       let changed = false;
       for (let i = 0; i < values.length; i++) {
         const current = String(values[i][0] || "").trim();
-        if (current.toLowerCase() === fromKey) {
-          values[i][0] = to;
+        if (current.toLowerCase() === targetKey) {
+          values[i][0] = "Uncategorized";
           updatedCount++;
           changed = true;
         }
@@ -1884,82 +2516,45 @@ function renameCategory(oldName, newName, icon, color, bucket) {
       if (changed) range.setValues(values);
     }
 
-    const list = getCustomCategories_().map((c) => (c.toLowerCase() === fromKey ? to : c));
+    const prefs = getScriptPrefs_();
+    const list = prefs.customCategories.filter((c) => c.toLowerCase() !== targetKey);
     saveCustomCategories_(list);
-  }
-
-  const styles = getCategoryStyles_();
-  const prevStyle = styles[fromKey];
-  if (fromKey !== toKey && prevStyle) {
-    delete styles[fromKey];
-  }
-  const rawBucket = String(bucket || "").trim().toLowerCase();
-  if (icon || color || rawBucket === "needs" || rawBucket === "wants") {
-    const nextEntry = {
-      icon: String(icon || "").trim(),
-      color: String(color || "").trim(),
+    const styles = { ...prefs.categoryStyles };
+    let savedStyles = styles;
+    if (styles[targetKey]) {
+      delete styles[targetKey];
+      savedStyles = saveCategoryStyles_(styles);
+    }
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        (home.transactions || []).forEach((tx) => {
+          if (String(tx.category || "").trim().toLowerCase() === targetKey) {
+            tx.category = "Uncategorized";
+          }
+        });
+        home.categoryStyles = savedStyles;
+        return home;
+      },
+      (boot) => {
+        boot.categories = (boot.categories || []).filter((c) => c.toLowerCase() !== targetKey);
+        (boot.recentExpenses || []).forEach((r) => {
+          if (String(r.category || "").trim().toLowerCase() === targetKey) {
+            r.category = "Uncategorized";
+          }
+        });
+        return boot;
+      },
+    );
+    return {
+      ok: true,
+      deleted: target,
+      reassignedTo: "Uncategorized",
+      updatedCount: updatedCount,
+      categoryStyles: savedStyles,
     };
-    if (rawBucket === "needs" || rawBucket === "wants") {
-      nextEntry.bucket = rawBucket;
-    } else if (prevStyle && prevStyle.bucket) {
-      nextEntry.bucket = prevStyle.bucket;
-    }
-    styles[toKey] = nextEntry;
-    saveCategoryStyles_(styles);
-  } else if (fromKey !== toKey && prevStyle) {
-    styles[toKey] = prevStyle;
-    saveCategoryStyles_(styles);
+  } finally {
+    lock.releaseLock();
   }
-
-  invalidateDataCaches_();
-  return {
-    ok: true,
-    oldName: from,
-    newName: to,
-    updatedCount: updatedCount,
-    categoryStyles: getCategoryStyles_(),
-  };
-}
-
-function deleteCategory(name) {
-  const target = String(name || "").trim();
-  if (!target) throw new Error("Category name is required.");
-  const targetKey = target.toLowerCase();
-
-  const ss = getWorkbook_();
-  const sheet = ss.getSheetByName(SHEET_EXPENSES);
-  let updatedCount = 0;
-  if (sheet && sheet.getLastRow() >= FIRST_DATA_ROW) {
-    const numRows = sheet.getLastRow() - FIRST_DATA_ROW + 1;
-    const range = sheet.getRange(FIRST_DATA_ROW, 4, numRows, 1);
-    const values = range.getValues();
-    let changed = false;
-    for (let i = 0; i < values.length; i++) {
-      const current = String(values[i][0] || "").trim();
-      if (current.toLowerCase() === targetKey) {
-        values[i][0] = "Uncategorized";
-        updatedCount++;
-        changed = true;
-      }
-    }
-    if (changed) range.setValues(values);
-  }
-
-  const list = getCustomCategories_().filter((c) => c.toLowerCase() !== targetKey);
-  saveCustomCategories_(list);
-  const styles = getCategoryStyles_();
-  if (styles[targetKey]) {
-    delete styles[targetKey];
-    saveCategoryStyles_(styles);
-  }
-  invalidateDataCaches_();
-  return {
-    ok: true,
-    deleted: target,
-    reassignedTo: "Uncategorized",
-    updatedCount: updatedCount,
-    categoryStyles: getCategoryStyles_(),
-  };
 }
 
 function readBudgets_() {
@@ -2012,45 +2607,100 @@ function ensureBudgetsSheet_() {
 }
 
 function saveBudgets(payload) {
-  const body = payload || {};
-  const monthScope = String(body.month || "").trim().slice(0, 7);
-  const totalLimit = Math.max(0, Number(body.totalLimit) || 0);
-  const needsLimit = Math.max(0, Number(body.needsLimit) || 0);
-  const wantsLimit = Math.max(0, Number(body.wantsLimit) || 0);
-  const categoryLimits =
-    body.categoryLimits && typeof body.categoryLimits === "object" ? body.categoryLimits : {};
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error("Another save is still finishing. Wait 2 seconds and try again.");
+  }
 
-  const existing = readBudgets_().filter((b) => String(b.month || "") !== monthScope);
-  const nextRows = existing.map((b) => [b.category, b.limit, b.month || "", b.notes || ""]);
+  try {
+    const body = payload || {};
+    const monthScope = String(body.month || "").trim().slice(0, 7);
+    const totalLimit = Math.max(0, Number(body.totalLimit) || 0);
+    const needsLimit = Math.max(0, Number(body.needsLimit) || 0);
+    const wantsLimit = Math.max(0, Number(body.wantsLimit) || 0);
+    const categoryLimits =
+      body.categoryLimits && typeof body.categoryLimits === "object" ? body.categoryLimits : {};
 
-  if (totalLimit > 0) {
-    nextRows.push(["__TOTAL__", totalLimit, monthScope, ""]);
-  }
-  if (needsLimit > 0) {
-    nextRows.push(["__NEEDS__", needsLimit, monthScope, ""]);
-  }
-  if (wantsLimit > 0) {
-    nextRows.push(["__WANTS__", wantsLimit, monthScope, ""]);
-  }
-  Object.keys(categoryLimits).forEach((cat) => {
-    const trimmed = String(cat || "").trim();
-    const val = Math.max(0, Number(categoryLimits[cat]) || 0);
-    if (trimmed && val > 0) {
-      nextRows.push([trimmed, val, monthScope, ""]);
+    const existing = readBudgets_().filter((b) => String(b.month || "") !== monthScope);
+    const nextRows = existing.map((b) => [b.category, b.limit, b.month || "", b.notes || ""]);
+
+    if (totalLimit > 0) {
+      nextRows.push(["__TOTAL__", totalLimit, monthScope, ""]);
     }
-  });
+    if (needsLimit > 0) {
+      nextRows.push(["__NEEDS__", needsLimit, monthScope, ""]);
+    }
+    if (wantsLimit > 0) {
+      nextRows.push(["__WANTS__", wantsLimit, monthScope, ""]);
+    }
+    Object.keys(categoryLimits).forEach((cat) => {
+      const trimmed = String(cat || "").trim();
+      const val = Math.max(0, Number(categoryLimits[cat]) || 0);
+      if (trimmed && val > 0) {
+        nextRows.push([trimmed, val, monthScope, ""]);
+      }
+    });
 
-  const sheet = ensureBudgetsSheet_();
-  const maxClear = Math.max(sheet.getLastRow(), 2);
-  if (maxClear >= 2) {
-    sheet.getRange(2, 1, maxClear - 1, 4).clearContent();
+    const sheet = ensureBudgetsSheet_();
+    const maxClear = Math.max(sheet.getLastRow(), 2);
+    if (maxClear >= 2) {
+      sheet.getRange(2, 1, maxClear - 1, 4).clearContent();
+    }
+    if (nextRows.length > 0) {
+      sheet.getRange(2, 1, nextRows.length, 4).setValues(nextRows);
+    }
+
+    let savedStyles = null;
+    if (body.styleUpdates && typeof body.styleUpdates === "object") {
+      const styles = getCategoryStyles_();
+      const updateKeys = Object.keys(body.styleUpdates);
+      if (updateKeys.length > 0) {
+        updateKeys.forEach((rawKey) => {
+          const key = String(rawKey || "").trim().toLowerCase();
+          const entry = body.styleUpdates[rawKey];
+          if (!key || !entry || typeof entry !== "object") return;
+          const prev = styles[key] || { icon: "", color: "" };
+          const nextEntry = {
+            icon: entry.icon !== undefined ? String(entry.icon || "").trim() : prev.icon,
+            color: entry.color !== undefined ? String(entry.color || "").trim() : prev.color,
+          };
+          const rawBucket = entry.bucket !== undefined
+            ? String(entry.bucket || "").trim().toLowerCase()
+            : String(prev.bucket || "").trim().toLowerCase();
+          if (rawBucket === "needs" || rawBucket === "wants") {
+            nextEntry.bucket = rawBucket;
+          }
+          styles[key] = nextEntry;
+        });
+        savedStyles = saveCategoryStyles_(styles);
+      }
+    }
+
+    const nextBudgets = nextRows.map((row) => ({
+      category: row[0],
+      limit: row[1],
+      month: row[2],
+      notes: row[3],
+    }));
+
+    patchHomeAndBootstrapCaches_(
+      (home) => {
+        home.budgets = nextBudgets;
+        if (savedStyles) home.categoryStyles = savedStyles;
+        return home;
+      },
+      null,
+    );
+
+    const out = {
+      ok: true,
+      budgets: nextBudgets,
+    };
+    if (savedStyles) {
+      out.categoryStyles = savedStyles;
+    }
+    return out;
+  } finally {
+    lock.releaseLock();
   }
-  if (nextRows.length > 0) {
-    sheet.getRange(2, 1, nextRows.length, 4).setValues(nextRows);
-  }
-  invalidateDataCaches_();
-  return {
-    ok: true,
-    budgets: readBudgets_(),
-  };
 }

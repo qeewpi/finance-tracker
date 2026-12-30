@@ -26,6 +26,7 @@ export interface SourceItem {
   id: string;
   name: string;
   currentBalance: number;
+  baseBalance?: number;
   type: "Spendable" | "Savings";
   updatedAt?: string;
   balanceAsOf?: string | number | null;
@@ -134,6 +135,27 @@ export interface ExpenseEntryPayload {
   deadline?: string;
   isRecurring?: boolean;
   recurringUntil?: string;
+  recurringChanged?: boolean;
+}
+
+export interface InitialAppData {
+  home: HomeDashboardData;
+  bootstrap: AppBootstrapData;
+}
+
+export interface CategoryStyleUpdate {
+  icon?: string;
+  color?: string;
+  bucket?: BudgetBucket;
+}
+
+export interface BudgetSavePayload {
+  month: string;
+  totalLimit: number;
+  needsLimit: number;
+  wantsLimit: number;
+  categoryLimits: Record<string, number>;
+  styleUpdates?: Record<string, CategoryStyleUpdate>;
 }
 
 export interface ParsedExpenseResult {

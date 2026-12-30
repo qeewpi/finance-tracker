@@ -424,6 +424,7 @@ export function ExpenseFormView({
     deadline: type === "Expense" && status === "Pending" ? deadline : "",
     isRecurring,
     recurringUntil: isRecurring ? recurringUntil : "",
+    recurringChanged: isRecurring !== initialIsRecurring || (isRecurring && isDirty),
   });
 
   const handleFormSubmit = async (

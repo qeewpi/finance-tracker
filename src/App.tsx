@@ -9,7 +9,6 @@ import {
 } from "@/components/finance/CategoryManagerView";
 import { ExpenseFormView } from "@/components/finance/ExpenseFormView";
 import { HomeView, type HomeSubView } from "@/components/finance/HomeView";
-import { resolveCategoryStyle } from "@/components/finance/Icons";
 import type { SpendingRange } from "@/components/finance/MetricsView";
 import { SourceDetailView } from "@/components/finance/SourceDetailView";
 import {
@@ -18,13 +17,26 @@ import {
   showLoadingToast,
   showToast,
 } from "@/components/ui/toast";
+import {
+  applyBudgetUpdate,
+  applyStyleUpdates,
+  buildOptimisticTransaction,
+  recomputeHomeData,
+  sortTransactions,
+  syncBootstrapFromHome,
+  transactionBalanceDelta,
+} from "@/lib/optimistic";
 import { runGas } from "@/lib/gas";
 import type {
   AppBootstrapData,
   BudgetBucket,
   BudgetRule,
+  BudgetSavePayload,
+  CategoryStylesMap,
   ExpenseEntryPayload,
   HomeDashboardData,
+  InitialAppData,
+  RecurringRule,
   SourceItem,
   Transaction,
 } from "@/types/finance";
@@ -46,8 +58,8 @@ type RouteState =
         | { view: "budget-limits"; returnTo: HomeSubView };
     };
 
-const CACHE_KEY_HOME = "home_dashboard_v2";
-const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v2";
+const CACHE_KEY_HOME = "ft_cache_home_v3";
+const CACHE_KEY_BOOTSTRAP = "ft_cache_bootstrap_v3";
 const STORAGE_KEY_HIDE_AMOUNTS = "ft_hide_amounts";
 const STORAGE_KEY_DARK_MODE = "ft_dark_mode";
 
@@ -63,13 +75,13 @@ function writeBoolStorage(key: string, next: boolean) {
   try {
     localStorage.setItem(key, next ? "1" : "0");
   } catch {
-    // Ignore storage errors
+    // Ignore storage errors (e.g. iOS standalone restrictions)
   }
 }
 
 function readCache<T>(key: string): T | null {
   try {
-    const raw = sessionStorage.getItem(key);
+    const raw = localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as T) : null;
   } catch {
     return null;
@@ -78,9 +90,33 @@ function readCache<T>(key: string): T | null {
 
 function writeCache(key: string, value: unknown) {
   try {
-    sessionStorage.setItem(key, JSON.stringify(value));
+    localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // ignore storage quota errors
+    // ignore storage quota / privacy errors
+  }
+}
+
+let cachedInjectedInitial_: Partial<InitialAppData> | null | undefined = undefined;
+function readServerInjectedInitial(): Partial<InitialAppData> | null {
+  if (cachedInjectedInitial_ !== undefined) return cachedInjectedInitial_;
+  try {
+    const el = document.getElementById("__ft_initial_data__");
+    if (!el || !el.textContent) {
+      cachedInjectedInitial_ = null;
+      return null;
+    }
+    const parsed = JSON.parse(el.textContent) as Partial<InitialAppData>;
+    if (parsed && parsed.home) {
+      writeCache(CACHE_KEY_HOME, parsed.home);
+    }
+    if (parsed && parsed.bootstrap) {
+      writeCache(CACHE_KEY_BOOTSTRAP, parsed.bootstrap);
+    }
+    cachedInjectedInitial_ = parsed;
+    return parsed;
+  } catch {
+    cachedInjectedInitial_ = null;
+    return null;
   }
 }
 
@@ -120,19 +156,60 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     return () => cancelAnimationFrame(frameId);
   }, [route]);
 
-  const [homeData, setHomeData] = useState<HomeDashboardData | null>(() =>
-    readCache<HomeDashboardData>(CACHE_KEY_HOME),
-  );
-  const [bootstrap, setBootstrap] = useState<AppBootstrapData | null>(() =>
-    readCache<AppBootstrapData>(CACHE_KEY_BOOTSTRAP),
-  );
-  const [loading, setLoading] = useState(
-    () => !readCache<HomeDashboardData>(CACHE_KEY_HOME),
-  );
-  const [bootstrapLoading, setBootstrapLoading] = useState(
-    () => !readCache<AppBootstrapData>(CACHE_KEY_BOOTSTRAP),
-  );
-  const [saving, setSaving] = useState(false);
+  const [homeData, setHomeData] = useState<HomeDashboardData | null>(() => {
+    const injected = readServerInjectedInitial();
+    return injected?.home ?? readCache<HomeDashboardData>(CACHE_KEY_HOME);
+  });
+  const [bootstrap, setBootstrap] = useState<AppBootstrapData | null>(() => {
+    const injected = readServerInjectedInitial();
+    return injected?.bootstrap ?? readCache<AppBootstrapData>(CACHE_KEY_BOOTSTRAP);
+  });
+  const homeDataRef = useRef<HomeDashboardData | null>(homeData);
+  const bootstrapRef = useRef<AppBootstrapData | null>(bootstrap);
+  homeDataRef.current = homeData;
+  bootstrapRef.current = bootstrap;
+
+  const [loading, setLoading] = useState(() => !homeData);
+  const [bootstrapLoading, setBootstrapLoading] = useState(() => !bootstrap);
+  const [saving] = useState(false);
+  const mutationVersionRef = useRef(0);
+  const pendingCountRef = useRef(0);
+  const tempIdCounterRef = useRef(0);
+  const tempRowMapRef = useRef<Map<number, number>>(new Map());
+  const queueRef = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (pendingCountRef.current > 0) {
+        e.preventDefault();
+        e.returnValue = "";
+      }
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
+
+  const commitHome = useCallback((next: HomeDashboardData | null) => {
+    homeDataRef.current = next;
+    setHomeData(next);
+    if (next) writeCache(CACHE_KEY_HOME, next);
+  }, []);
+
+  const commitBootstrap = useCallback((next: AppBootstrapData | null) => {
+    bootstrapRef.current = next;
+    setBootstrap(next);
+    if (next) writeCache(CACHE_KEY_BOOTSTRAP, next);
+  }, []);
+
+  const resolveSheetRow = useCallback((row: number): number => {
+    let resolved = row;
+    const seen = new Set<number>();
+    while (resolved < 0 && tempRowMapRef.current.has(resolved) && !seen.has(resolved)) {
+      seen.add(resolved);
+      resolved = tempRowMapRef.current.get(resolved)!;
+    }
+    return resolved;
+  }, []);
   const [hideAmounts, setHideAmounts] = useState<boolean>(
     () => homeData?.hideAmounts ?? readBoolStorage(STORAGE_KEY_HIDE_AMOUNTS),
   );
@@ -173,6 +250,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     setHomeData((curr) => {
       if (!curr) return curr;
       const updated = { ...curr, hideAmounts: value };
+      homeDataRef.current = updated;
       writeCache(CACHE_KEY_HOME, updated);
       return updated;
     });
@@ -187,114 +265,199 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     setHomeData((curr) => {
       if (!curr) return curr;
       const updated = { ...curr, darkMode: value };
+      homeDataRef.current = updated;
       writeCache(CACHE_KEY_HOME, updated);
       return updated;
     });
   }, []);
 
-  const loadHome = useCallback(
-    async (forceRefresh = false) => {
-      setLoading(true);
-      const hideVerAtStart = hideAmountsVersionRef.current;
-      const darkVerAtStart = darkModeVersionRef.current;
-      try {
-        const fresh = await runGas<HomeDashboardData>(
-          "getHomeDashboardData",
-          forceRefresh,
-        );
-        let resolvedFresh = fresh;
-        if (hideVerAtStart === hideAmountsVersionRef.current) {
-          if (typeof fresh.hideAmounts === "boolean") {
-            applyHideAmountsState(fresh.hideAmounts, false);
-          }
-        } else {
-          resolvedFresh = {
-            ...resolvedFresh,
-            hideAmounts: hideAmountsRef.current,
-          };
+  const applyFetchedInitialData = useCallback(
+    (
+      freshHome: HomeDashboardData,
+      freshBootstrap: AppBootstrapData,
+      hideVerAtStart: number,
+      darkVerAtStart: number,
+      mutVerAtStart: number,
+    ) => {
+      if (mutVerAtStart !== mutationVersionRef.current) return;
+      let resolvedFresh = freshHome;
+      if (hideVerAtStart === hideAmountsVersionRef.current) {
+        if (typeof freshHome.hideAmounts === "boolean") {
+          applyHideAmountsState(freshHome.hideAmounts, false);
         }
-        if (darkVerAtStart === darkModeVersionRef.current) {
-          if (typeof fresh.darkMode === "boolean") {
-            applyDarkModeState(fresh.darkMode, false);
-          }
-        } else {
-          resolvedFresh = {
-            ...resolvedFresh,
-            darkMode: darkModeRef.current,
-          };
-        }
-        setHomeData(resolvedFresh);
-        writeCache(CACHE_KEY_HOME, resolvedFresh);
-      } catch (err) {
-        showToast(
-          err instanceof Error ? err.message : "Failed to load expenses",
-          true,
-        );
-      } finally {
-        setLoading(false);
+      } else {
+        resolvedFresh = {
+          ...resolvedFresh,
+          hideAmounts: hideAmountsRef.current,
+        };
       }
+      if (darkVerAtStart === darkModeVersionRef.current) {
+        if (typeof freshHome.darkMode === "boolean") {
+          applyDarkModeState(freshHome.darkMode, false);
+        }
+      } else {
+        resolvedFresh = {
+          ...resolvedFresh,
+          darkMode: darkModeRef.current,
+        };
+      }
+      commitHome(resolvedFresh);
+      commitBootstrap(freshBootstrap);
     },
-    [applyHideAmountsState, applyDarkModeState],
+    [applyHideAmountsState, applyDarkModeState, commitHome, commitBootstrap],
   );
 
-  const loadBootstrap = useCallback(
-    async (forceRefresh = false) => {
-      setBootstrapLoading(true);
+  const loadInitialData = useCallback(
+    async (forceRefresh = false, silent = false) => {
+      if (!silent) {
+        setLoading(true);
+        setBootstrapLoading(true);
+      }
+      const hideVerAtStart = hideAmountsVersionRef.current;
+      const darkVerAtStart = darkModeVersionRef.current;
+      const mutVerAtStart = mutationVersionRef.current;
       try {
-        const fresh = await runGas<AppBootstrapData>(
-          "getAppBootstrapData",
-          forceRefresh,
+        let initial: InitialAppData;
+        try {
+          initial = await runGas<InitialAppData>("getInitialAppData", forceRefresh);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          if (msg.includes("not found")) {
+            const [freshHome, freshBootstrap] = await Promise.all([
+              runGas<HomeDashboardData>("getHomeDashboardData", forceRefresh),
+              runGas<AppBootstrapData>("getAppBootstrapData", forceRefresh),
+            ]);
+            initial = { home: freshHome, bootstrap: freshBootstrap };
+          } else {
+            throw err;
+          }
+        }
+        applyFetchedInitialData(
+          initial.home,
+          initial.bootstrap,
+          hideVerAtStart,
+          darkVerAtStart,
+          mutVerAtStart,
         );
-        setBootstrap(fresh);
-        writeCache(CACHE_KEY_BOOTSTRAP, fresh);
       } catch (err) {
-        showToast(
-          err instanceof Error ? err.message : "Failed to load form options",
-          true,
-        );
+        if (!silent) {
+          showToast(
+            err instanceof Error ? err.message : "Failed to load expenses",
+            true,
+          );
+        }
       } finally {
+        setLoading(false);
         setBootstrapLoading(false);
       }
     },
-    [],
+    [applyFetchedInitialData],
   );
 
+  const initialLoadStartedRef = useRef(false);
   useEffect(() => {
-    loadHome(false);
-    loadBootstrap(false);
-  }, [loadHome, loadBootstrap]);
+    if (initialLoadStartedRef.current) return;
+    initialLoadStartedRef.current = true;
+    const injected = readServerInjectedInitial();
+    const hasWarmData = Boolean(
+      (injected?.home || homeDataRef.current) &&
+        (injected?.bootstrap || bootstrapRef.current),
+    );
+    void loadInitialData(false, hasWarmData);
+  }, [loadInitialData]);
+
+  const enqueueMutation = useCallback(
+    <T,>({
+      loadingMessage,
+      successMessage,
+      errorMessage,
+      applyOptimistic,
+      runServer,
+      reconcileServer,
+    }: {
+      loadingMessage: string;
+      successMessage: string;
+      errorMessage: string;
+      applyOptimistic: () => {
+        prevHome: HomeDashboardData | null;
+        prevBootstrap: AppBootstrapData | null;
+      };
+      runServer: () => Promise<T>;
+      reconcileServer?: (result: T) => void;
+    }) => {
+      const mutVer = ++mutationVersionRef.current;
+      pendingCountRef.current += 1;
+      const { prevHome, prevBootstrap } = applyOptimistic();
+      const loadingToastId = showLoadingToast(loadingMessage);
+
+      queueRef.current = queueRef.current.then(async () => {
+        try {
+          const result = await runServer();
+          if (reconcileServer) reconcileServer(result);
+          dismissToast(loadingToastId);
+          showToast(successMessage);
+        } catch (err) {
+          dismissToast(loadingToastId);
+          if (mutationVersionRef.current === mutVer) {
+            commitHome(prevHome);
+            commitBootstrap(prevBootstrap);
+          } else {
+            void loadInitialData(true, true);
+          }
+          showToast(
+            err instanceof Error ? err.message : errorMessage,
+            true,
+          );
+        } finally {
+          dismissToast(loadingToastId);
+          pendingCountRef.current = Math.max(0, pendingCountRef.current - 1);
+        }
+      });
+    },
+    [commitHome, commitBootstrap, loadInitialData],
+  );
 
   const handleToggleIncludeSavings = async (next: boolean) => {
-    if (!homeData) return;
-    const prev = homeData;
-    setHomeData({
-      ...homeData,
-      kpis: { ...homeData.kpis, includeSavings: next },
+    const currHome = homeDataRef.current;
+    if (!currHome) return;
+    const prev = currHome;
+    const mutVer = ++mutationVersionRef.current;
+    const optimistic = recomputeHomeData({
+      ...currHome,
+      kpis: { ...currHome.kpis, includeSavings: next },
     });
+    commitHome(optimistic);
     try {
       const res = await runGas<{
         includeSavings: boolean;
-        projectedMonthEnd: number;
+        projectedMonthEnd?: number;
       }>("setIncludeSavings", next);
-      setHomeData((curr) =>
-        curr
-          ? {
-              ...curr,
-              kpis: {
-                ...curr.kpis,
-                includeSavings: res.includeSavings,
-                projectedMonthEnd: res.projectedMonthEnd,
-              },
-            }
-          : curr,
-      );
+      if (mutationVersionRef.current === mutVer) {
+        const current = homeDataRef.current;
+        if (current) {
+          const updated = {
+            ...current,
+            kpis: {
+              ...current.kpis,
+              includeSavings: res.includeSavings,
+              projectedMonthEnd:
+                typeof res.projectedMonthEnd === "number"
+                  ? res.projectedMonthEnd
+                  : current.kpis.projectedMonthEnd,
+            },
+          };
+          commitHome(updated);
+        }
+      }
       showToast(
         res.includeSavings
           ? "Savings included in projection"
           : "Savings excluded from projection",
       );
     } catch (err) {
-      setHomeData(prev);
+      if (mutationVersionRef.current === mutVer) {
+        commitHome(prev);
+      }
       showToast(
         err instanceof Error ? err.message : "Failed to update setting",
         true,
@@ -346,37 +509,64 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     }
   };
 
-  const handleMarkPaid = async (row: number) => {
-    const loadingToastId = showLoadingToast("Marking as completed...");
-    setSaving(true);
-    try {
-      await runGas("markTransactionPaid", row);
-      await loadHome(true);
-      const curr = routeRef.current;
-      navigateTo(
-        {
-          view: "home",
-          subView:
-            curr.view === "form"
-              ? curr.returnTo
-              : curr.view === "home"
-                ? curr.subView
-                : "home",
-        },
-        { restoreScroll: curr.view === "form" },
-      );
-      dismissToast(loadingToastId);
-      showToast("Marked as Completed");
-    } catch (err) {
-      dismissToast(loadingToastId);
-      showToast(
-        err instanceof Error ? err.message : "Failed to mark as completed",
-        true,
-      );
-    } finally {
-      dismissToast(loadingToastId);
-      setSaving(false);
-    }
+  const handleMarkPaid = (row: number) => {
+    const curr = routeRef.current;
+    navigateTo(
+      {
+        view: "home",
+        subView:
+          curr.view === "form"
+            ? curr.returnTo
+            : curr.view === "home"
+              ? curr.subView
+              : "home",
+      },
+      { restoreScroll: curr.view === "form" },
+    );
+
+    enqueueMutation<{ success: boolean; row: number; activityAt?: number }>({
+      loadingMessage: "Marking as completed...",
+      successMessage: "Marked as Completed",
+      errorMessage: "Failed to mark as completed",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const targetTx = prevHome.transactions.find((t) => t.row === row);
+          const nowMs = Date.now();
+          const nextTransactions = prevHome.transactions.map((t) =>
+            t.row === row
+              ? { ...t, status: "Completed", activityAt: nowMs, deadlineIso: "" }
+              : t,
+          );
+          const delta = targetTx
+            ? transactionBalanceDelta({ ...targetTx, status: "Completed" }) -
+              transactionBalanceDelta(targetTx)
+            : 0;
+          const nextHome = recomputeHomeData(
+            { ...prevHome, transactions: nextTransactions },
+            targetTx && delta !== 0
+              ? [{ account: targetTx.account, delta }]
+              : undefined,
+          );
+          commitHome(nextHome);
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => runGas("markTransactionPaid", resolveSheetRow(row)),
+      reconcileServer: (res) => {
+        const currHome = homeDataRef.current;
+        if (currHome && typeof res?.activityAt === "number") {
+          const realRow = res.row ?? resolveSheetRow(row);
+          const nextTransactions = currHome.transactions.map((t) =>
+            t.row === row || t.row === realRow
+              ? { ...t, status: "Completed", activityAt: res.activityAt!, deadlineIso: "" }
+              : t,
+          );
+          commitHome(recomputeHomeData({ ...currHome, transactions: nextTransactions }));
+        }
+      },
+    });
   };
 
   const handleSaveEntry = async (
@@ -388,53 +578,10 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     const shortLabel =
       label && label.length > 36 ? `${label.slice(0, 35)}…` : label;
     const subject = shortLabel ? `"${shortLabel}"` : "Entry";
-    const loadingToastId = showLoadingToast(
-      isUpdate ? `Updating ${subject}...` : `Adding ${subject}...`,
-    );
-    setSaving(true);
-    let saved = false;
-    try {
-      if (isUpdate) {
-        await runGas("updateExpenseEntry", payload);
-      } else {
-        await runGas("addExpenseEntry", payload);
-      }
-      saved = true;
-      if (!addAnother) {
-        const curr = routeRef.current;
-        navigateTo(
-          {
-            view: "home",
-            subView: curr.view === "form" ? curr.returnTo : "home",
-          },
-          { restoreScroll: true },
-        );
-      }
-      setSaving(false);
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
-      dismissToast(loadingToastId);
-      showToast(isUpdate ? `${subject} updated` : `${subject} saved`);
-      return true;
-    } catch (err) {
-      dismissToast(loadingToastId);
-      showToast(
-        err instanceof Error ? err.message : "Failed to save entry",
-        true,
-      );
-      return false;
-    } finally {
-      dismissToast(loadingToastId);
-      if (!saved) {
-        setSaving(false);
-      }
-    }
-  };
+    const originalRow = payload.row;
+    const tempRow = isUpdate ? originalRow! : -(++tempIdCounterRef.current);
 
-  const handleDeleteEntry = async (row: number) => {
-    const loadingToastId = showLoadingToast("Deleting entry...");
-    setSaving(true);
-    try {
-      await runGas("deleteExpenseEntry", row);
+    if (!addAnother) {
       const curr = routeRef.current;
       navigateTo(
         {
@@ -443,22 +590,152 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         },
         { restoreScroll: true },
       );
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
-      dismissToast(loadingToastId);
-      showToast("Entry deleted");
-    } catch (err) {
-      dismissToast(loadingToastId);
-      showToast(
-        err instanceof Error ? err.message : "Failed to delete entry",
-        true,
-      );
-    } finally {
-      dismissToast(loadingToastId);
-      setSaving(false);
     }
+
+    type SaveEntryResult = {
+      success: boolean;
+      row: number;
+      transaction?: Transaction | null;
+      reindexedTransactions?: Transaction[];
+      recurringRule?: RecurringRule | null;
+      recurringRules?: RecurringRule[];
+    };
+
+    enqueueMutation<SaveEntryResult>({
+      loadingMessage: isUpdate ? `Updating ${subject}...` : `Adding ${subject}...`,
+      successMessage: isUpdate ? `${subject} updated` : `${subject} saved`,
+      errorMessage: "Failed to save entry",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const nowMs = Date.now();
+          let nextTransactions: Transaction[];
+          const fallbackDeltas: Array<{ account: string; delta: number }> = [];
+          if (isUpdate) {
+            const oldTx = prevHome.transactions.find((t) => t.row === originalRow);
+            const activityAt =
+              oldTx && oldTx.status === payload.status
+                ? Number(oldTx.activityAt) || nowMs
+                : nowMs;
+            const optimisticTx = buildOptimisticTransaction(originalRow!, payload, activityAt);
+            if (oldTx) {
+              const oldDelta = transactionBalanceDelta(oldTx);
+              const newDelta = transactionBalanceDelta(optimisticTx);
+              if (oldTx.account === optimisticTx.account) {
+                if (newDelta - oldDelta !== 0) {
+                  fallbackDeltas.push({ account: oldTx.account, delta: newDelta - oldDelta });
+                }
+              } else {
+                if (oldDelta !== 0) fallbackDeltas.push({ account: oldTx.account, delta: -oldDelta });
+                if (newDelta !== 0) fallbackDeltas.push({ account: optimisticTx.account, delta: newDelta });
+              }
+            }
+            nextTransactions = sortTransactions(
+              prevHome.transactions.map((t) => (t.row === originalRow ? optimisticTx : t)),
+            );
+          } else {
+            const optimisticTx = buildOptimisticTransaction(tempRow, payload, nowMs);
+            const newDelta = transactionBalanceDelta(optimisticTx);
+            if (newDelta !== 0) {
+              fallbackDeltas.push({ account: optimisticTx.account, delta: newDelta });
+            }
+            nextTransactions = sortTransactions([...prevHome.transactions, optimisticTx]);
+          }
+          const nextHome = recomputeHomeData(
+            { ...prevHome, transactions: nextTransactions },
+            fallbackDeltas,
+          );
+          commitHome(nextHome);
+          commitBootstrap(syncBootstrapFromHome(prevBootstrap, nextHome));
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => {
+        if (isUpdate) {
+          return runGas<SaveEntryResult>("updateExpenseEntry", {
+            ...payload,
+            row: resolveSheetRow(originalRow!),
+          });
+        }
+        return runGas<SaveEntryResult>("addExpenseEntry", payload);
+      },
+      reconcileServer: (res) => {
+        if (!isUpdate && typeof res?.row === "number") {
+          tempRowMapRef.current.set(tempRow, res.row);
+        }
+        const currHome = homeDataRef.current;
+        if (!currHome) return;
+        let nextTransactions = currHome.transactions;
+        if (Array.isArray(res?.reindexedTransactions)) {
+          nextTransactions = res.reindexedTransactions;
+        } else if (res?.transaction) {
+          const targetMatchRow = isUpdate ? resolveSheetRow(originalRow!) : tempRow;
+          const replaced = currHome.transactions.map((t) =>
+            t.row === targetMatchRow || t.row === res.transaction!.row
+              ? res.transaction!
+              : t,
+          );
+          const found = replaced.some((t) => t.row === res.transaction!.row);
+          nextTransactions = sortTransactions(
+            found ? replaced : [...replaced, res.transaction],
+          );
+        }
+        let nextRules = currHome.recurringRules;
+        if (Array.isArray(res?.recurringRules)) {
+          nextRules = res.recurringRules;
+        } else if (res?.recurringRule) {
+          nextRules = [...(currHome.recurringRules ?? []), res.recurringRule];
+        }
+        const updatedHome = recomputeHomeData({
+          ...currHome,
+          transactions: nextTransactions,
+          recurringRules: nextRules,
+        });
+        commitHome(updatedHome);
+        commitBootstrap(syncBootstrapFromHome(bootstrapRef.current, updatedHome));
+      },
+    });
+    return true;
   };
 
-  const handleSaveSource = async (payload: {
+  const handleDeleteEntry = (row: number) => {
+    const curr = routeRef.current;
+    navigateTo(
+      {
+        view: "home",
+        subView: curr.view === "form" ? curr.returnTo : "home",
+      },
+      { restoreScroll: true },
+    );
+
+    enqueueMutation<{ success: boolean; row: number }>({
+      loadingMessage: "Deleting entry...",
+      successMessage: "Entry deleted",
+      errorMessage: "Failed to delete entry",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const targetTx = prevHome.transactions.find((t) => t.row === row);
+          const delta = targetTx ? -transactionBalanceDelta(targetTx) : 0;
+          const nextTransactions = prevHome.transactions
+            .filter((t) => t.row !== row)
+            .map((t) => (row > 0 && t.row > row ? { ...t, row: t.row - 1 } : t));
+          const nextHome = recomputeHomeData(
+            { ...prevHome, transactions: nextTransactions },
+            targetTx && delta !== 0 ? [{ account: targetTx.account, delta }] : undefined,
+          );
+          commitHome(nextHome);
+          commitBootstrap(syncBootstrapFromHome(prevBootstrap, nextHome));
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => runGas("deleteExpenseEntry", resolveSheetRow(row)),
+    });
+  };
+
+  const handleSaveSource = (payload: {
     id?: string;
     name: string;
     currentBalance: number;
@@ -471,118 +748,174 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
   }) => {
     const returnTo =
       route.view === "source-detail" ? route.returnTo : "all-sources";
-    const loadingToastId = showLoadingToast(
-      payload.id ? "Saving source..." : "Adding source...",
-    );
-    setSaving(true);
-    try {
-      await runGas("upsertSource", payload);
-      navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
-      dismissToast(loadingToastId);
-      showToast(
-        payload.logDiff
-          ? `Source saved & ${payload.logDiff.reason.toLowerCase()} recorded`
-          : "Source saved",
-      );
-    } catch (err) {
-      dismissToast(loadingToastId);
-      showToast(
-        err instanceof Error ? err.message : "Failed to save source",
-        true,
-      );
-    } finally {
-      dismissToast(loadingToastId);
-      setSaving(false);
-    }
+    navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
+
+    const targetId =
+      payload.id || `src_${payload.name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`;
+
+    type UpsertSourceResult = {
+      ok?: boolean;
+      source?: SourceItem;
+      loggedTx?: Transaction | null;
+      reindexedTransactions?: Transaction[] | null;
+    };
+
+    enqueueMutation<UpsertSourceResult>({
+      loadingMessage: payload.id ? "Saving source..." : "Adding source...",
+      successMessage: payload.logDiff
+        ? `Source saved & ${payload.logDiff.reason.toLowerCase()} recorded`
+        : "Source saved",
+      errorMessage: "Failed to save source",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const nowMs = Date.now();
+          const optimisticSource: SourceItem = {
+            id: targetId,
+            name: payload.name,
+            baseBalance: payload.currentBalance,
+            currentBalance: payload.currentBalance,
+            type: payload.type,
+            balanceAsOf: nowMs,
+          };
+          const exists = prevHome.sources.some((s) => s.id === targetId);
+          const nextSources = exists
+            ? prevHome.sources.map((s) => (s.id === targetId ? optimisticSource : s))
+            : [...prevHome.sources, optimisticSource];
+
+          let nextTransactions = prevHome.transactions;
+          if (payload.logDiff && payload.logDiff.amount >= 0.005) {
+            const tempRow = -(++tempIdCounterRef.current);
+            const todayIso = prevHome.todayIso || new Date().toISOString().slice(0, 10);
+            const entryType = payload.logDiff.type;
+            const optimisticTx = buildOptimisticTransaction(
+              tempRow,
+              {
+                date: todayIso,
+                time: "",
+                description: `${payload.name} ${payload.logDiff.reason}`,
+                account: payload.name,
+                category:
+                  entryType === "Income"
+                    ? payload.logDiff.reason === "Interest"
+                      ? "Salary / Income"
+                      : "Other Income"
+                    : "Adjustment",
+                storePlatform: payload.name,
+                type: entryType,
+                status: "Completed",
+                amount: payload.logDiff.amount,
+                notes: `Logged while reconciling ${payload.name} balance`,
+              },
+              nowMs - 1000,
+            );
+            nextTransactions = sortTransactions([...prevHome.transactions, optimisticTx]);
+          }
+
+          const nextHome = recomputeHomeData({
+            ...prevHome,
+            sources: nextSources,
+            transactions: nextTransactions,
+          });
+          commitHome(nextHome);
+          commitBootstrap(syncBootstrapFromHome(prevBootstrap, nextHome));
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => runGas<UpsertSourceResult>("upsertSource", payload),
+      reconcileServer: (res) => {
+        const currHome = homeDataRef.current;
+        if (!currHome || !res?.source) return;
+        const exists = currHome.sources.some((s) => s.id === res.source!.id);
+        const nextSources = exists
+          ? currHome.sources.map((s) => (s.id === res.source!.id ? res.source! : s))
+          : [...currHome.sources, res.source!];
+        let nextTransactions = currHome.transactions;
+        if (Array.isArray(res.reindexedTransactions)) {
+          nextTransactions = res.reindexedTransactions;
+        } else if (res.loggedTx) {
+          const withoutTemp = currHome.transactions.filter(
+            (t) => !(t.row < 0 && t.description === res.loggedTx!.description),
+          );
+          nextTransactions = sortTransactions([...withoutTemp, res.loggedTx]);
+        }
+        const updatedHome = recomputeHomeData({
+          ...currHome,
+          sources: nextSources,
+          transactions: nextTransactions,
+        });
+        commitHome(updatedHome);
+        commitBootstrap(syncBootstrapFromHome(bootstrapRef.current, updatedHome));
+      },
+    });
   };
 
-  const handleDeleteSource = async (idOrName: string) => {
+  const handleDeleteSource = (idOrName: string) => {
     const returnTo =
       route.view === "source-detail" ? route.returnTo : "all-sources";
-    const loadingToastId = showLoadingToast("Deleting source...");
-    setSaving(true);
-    try {
-      await runGas("deleteSource", idOrName);
-      navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
-      await Promise.all([loadHome(true), loadBootstrap(true)]);
-      dismissToast(loadingToastId);
-      showToast("Source deleted");
-    } catch (err) {
-      dismissToast(loadingToastId);
-      showToast(
-        err instanceof Error ? err.message : "Failed to delete source",
-        true,
-      );
-    } finally {
-      dismissToast(loadingToastId);
-      setSaving(false);
-    }
-  };
+    navigateTo({ view: "home", subView: returnTo }, { restoreScroll: true });
 
-  const handleSaveBudgets = async (payload: {
-    month: string;
-    totalLimit: number;
-    needsLimit: number;
-    wantsLimit: number;
-    categoryLimits: Record<string, number>;
-  }) => {
-    const res = await runGas<{ ok: boolean; budgets: BudgetRule[] }>(
-      "saveBudgets",
-      payload,
-    );
-    setHomeData((curr) => {
-      if (!curr) return curr;
-      const updated = { ...curr, budgets: res.budgets };
-      writeCache(CACHE_KEY_HOME, updated);
-      return updated;
+    const key = idOrName.trim().toLowerCase();
+    enqueueMutation<{ ok?: boolean; id?: string; name?: string }>({
+      loadingMessage: "Deleting source...",
+      successMessage: "Source deleted",
+      errorMessage: "Failed to delete source",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const nextSources = prevHome.sources.filter(
+            (s) => s.id.toLowerCase() !== key && s.name.toLowerCase() !== key,
+          );
+          const nextHome = recomputeHomeData({ ...prevHome, sources: nextSources });
+          commitHome(nextHome);
+          commitBootstrap(syncBootstrapFromHome(prevBootstrap, nextHome));
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => runGas("deleteSource", idOrName),
     });
   };
 
-  const handleSaveBucketColors = async (
-    needsColor: string,
-    wantsColor: string,
+  const handleSaveBudgets = async (
+    payload: BudgetSavePayload,
+    messages?: { loading: string; success: string },
   ) => {
-    await runGas("setCategoryStyle", "__bucket_needs__", "", needsColor);
-    const res = await runGas<{
+    enqueueMutation<{
       ok: boolean;
-      categoryStyles?: Record<string, { icon: string; color: string; bucket?: "needs" | "wants" }>;
-    }>("setCategoryStyle", "__bucket_wants__", "", wantsColor);
-    setHomeData((curr) => {
-      if (!curr) return curr;
-      const nextStyles = res.categoryStyles ?? {
-        ...(curr.categoryStyles ?? {}),
-        __bucket_needs__: { icon: "", color: needsColor },
-        __bucket_wants__: { icon: "", color: wantsColor },
-      };
-      const updated = { ...curr, categoryStyles: nextStyles };
-      writeCache(CACHE_KEY_HOME, updated);
-      return updated;
-    });
-  };
-
-  const handleUpdateCategoryBucket = async (
-    category: string,
-    bucket: BudgetBucket,
-  ) => {
-    const existingStyle = resolveCategoryStyle(category, homeData?.categoryStyles);
-    const res = await runGas<{
-      ok: boolean;
-      categoryStyles?: HomeDashboardData["categoryStyles"];
-    }>("setCategoryStyle", category, existingStyle.icon, existingStyle.color, bucket);
-    setHomeData((curr) => {
-      if (!curr) return curr;
-      const nextStyles = res.categoryStyles ?? {
-        ...(curr.categoryStyles ?? {}),
-        [category.trim().toLowerCase()]: {
-          icon: existingStyle.icon,
-          color: existingStyle.color,
-          bucket,
-        },
-      };
-      const updated = { ...curr, categoryStyles: nextStyles };
-      writeCache(CACHE_KEY_HOME, updated);
-      return updated;
+      budgets: BudgetRule[];
+      categoryStyles?: CategoryStylesMap;
+    }>({
+      loadingMessage: messages?.loading ?? "Saving limit...",
+      successMessage: messages?.success ?? "Limit saved",
+      errorMessage: "Failed to save limit",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const nextBudgets = applyBudgetUpdate(prevHome.budgets, payload);
+          const nextStyles = payload.styleUpdates
+            ? applyStyleUpdates(prevHome.categoryStyles, payload.styleUpdates)
+            : prevHome.categoryStyles;
+          commitHome({
+            ...prevHome,
+            budgets: nextBudgets,
+            categoryStyles: nextStyles,
+          });
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => runGas("saveBudgets", payload),
+      reconcileServer: (res) => {
+        const currHome = homeDataRef.current;
+        if (!currHome) return;
+        commitHome({
+          ...currHome,
+          budgets: res.budgets ?? currHome.budgets,
+          categoryStyles: res.categoryStyles ?? currHome.categoryStyles,
+        });
+      },
     });
   };
 
@@ -592,8 +925,34 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     color: string,
     bucket: BudgetBucket,
   ) => {
-    await runGas("addCategory", name, icon, color, bucket);
-    await loadHome(true);
+    enqueueMutation<{
+      ok: boolean;
+      categories?: string[];
+      categoryStyles?: CategoryStylesMap;
+    }>({
+      loadingMessage: "Adding category...",
+      successMessage: "Category added",
+      errorMessage: "Failed to add category",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const nextStyles = applyStyleUpdates(prevHome.categoryStyles, {
+            [name]: { icon, color, bucket },
+          });
+          commitHome({ ...prevHome, categoryStyles: nextStyles });
+          commitBootstrap(syncBootstrapFromHome(prevBootstrap, prevHome, [name]));
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => runGas("addCategory", name, icon, color, bucket),
+      reconcileServer: (res) => {
+        const currHome = homeDataRef.current;
+        if (currHome && res?.categoryStyles) {
+          commitHome({ ...currHome, categoryStyles: res.categoryStyles });
+        }
+      },
+    });
   };
 
   const handleUpdateCategory = async (
@@ -603,20 +962,114 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
     color: string,
     bucket: BudgetBucket,
   ) => {
-    if (oldName.toLowerCase() === newName.toLowerCase() && oldName === newName) {
-      await runGas("setCategoryStyle", oldName, icon, color, bucket);
-    } else {
-      await runGas("renameCategory", oldName, newName, icon, color, bucket);
-    }
-    await loadHome(true);
+    const isRename = oldName !== newName;
+    const fromKey = oldName.trim().toLowerCase();
+    const toKey = newName.trim().toLowerCase();
+
+    enqueueMutation<{
+      ok: boolean;
+      categoryStyles?: CategoryStylesMap;
+    }>({
+      loadingMessage: "Saving category...",
+      successMessage: "Category saved",
+      errorMessage: "Failed to save category",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const nextTransactions =
+            isRename && fromKey !== toKey
+              ? prevHome.transactions.map((t) =>
+                  (t.category || "").trim().toLowerCase() === fromKey
+                    ? { ...t, category: newName }
+                    : t,
+                )
+              : prevHome.transactions;
+          const nextStylesBase: CategoryStylesMap = { ...(prevHome.categoryStyles ?? {}) };
+          if (fromKey !== toKey) delete nextStylesBase[fromKey];
+          const nextStyles = applyStyleUpdates(nextStylesBase, {
+            [newName]: { icon, color, bucket },
+          });
+          const nextHome = {
+            ...prevHome,
+            transactions: nextTransactions,
+            categoryStyles: nextStyles,
+          };
+          commitHome(nextHome);
+          if (prevBootstrap && fromKey !== toKey) {
+            const nextCats = Array.from(
+              new Set(
+                prevBootstrap.categories.map((c) =>
+                  c.toLowerCase() === fromKey ? newName : c,
+                ),
+              ),
+            );
+            commitBootstrap({ ...prevBootstrap, categories: nextCats });
+          }
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () =>
+        isRename
+          ? runGas("renameCategory", oldName, newName, icon, color, bucket)
+          : runGas("setCategoryStyle", oldName, icon, color, bucket),
+      reconcileServer: (res) => {
+        const currHome = homeDataRef.current;
+        if (currHome && res?.categoryStyles) {
+          commitHome({ ...currHome, categoryStyles: res.categoryStyles });
+        }
+      },
+    });
   };
 
   const handleDeleteCategory = async (name: string) => {
-    await runGas("deleteCategory", name);
-    if (selectedMetricCatId === name.toLowerCase()) {
+    const targetKey = name.trim().toLowerCase();
+    if (selectedMetricCatId === targetKey) {
       setSelectedMetricCatId(null);
     }
-    await loadHome(true);
+
+    enqueueMutation<{
+      ok: boolean;
+      categoryStyles?: CategoryStylesMap;
+    }>({
+      loadingMessage: "Deleting category...",
+      successMessage: "Category deleted",
+      errorMessage: "Failed to delete category",
+      applyOptimistic: () => {
+        const prevHome = homeDataRef.current;
+        const prevBootstrap = bootstrapRef.current;
+        if (prevHome) {
+          const nextTransactions = prevHome.transactions.map((t) =>
+            (t.category || "").trim().toLowerCase() === targetKey
+              ? { ...t, category: "Uncategorized" }
+              : t,
+          );
+          const nextStyles = { ...(prevHome.categoryStyles ?? {}) };
+          delete nextStyles[targetKey];
+          commitHome({
+            ...prevHome,
+            transactions: nextTransactions,
+            categoryStyles: nextStyles,
+          });
+          if (prevBootstrap) {
+            commitBootstrap({
+              ...prevBootstrap,
+              categories: prevBootstrap.categories.filter(
+                (c) => c.toLowerCase() !== targetKey,
+              ),
+            });
+          }
+        }
+        return { prevHome, prevBootstrap };
+      },
+      runServer: () => runGas("deleteCategory", name),
+      reconcileServer: (res) => {
+        const currHome = homeDataRef.current;
+        if (currHome && res?.categoryStyles) {
+          commitHome({ ...currHome, categoryStyles: res.categoryStyles });
+        }
+      },
+    });
   };
 
   const managedCategories = useMemo<ManagedCategoryItem[]>(() => {
@@ -711,7 +1164,7 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
           onSpendingRangeChange={setSpendingRange}
           selectedSpendingBucketId={selectedSpendingBucketId}
           onSelectedSpendingBucketIdChange={setSelectedSpendingBucketId}
-          onRefresh={() => loadHome(true)}
+          onRefresh={() => loadInitialData(true)}
           hideAmounts={hideAmounts}
           onToggleHideAmounts={handleToggleHideAmounts}
           darkMode={darkMode}
@@ -765,8 +1218,6 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
             )
           }
           onSave={handleSaveBudgets}
-          onSaveBucketColors={handleSaveBucketColors}
-          onUpdateCategoryBucket={handleUpdateCategoryBucket}
           onManageCategories={() =>
             navigateTo({
               view: "categories",

@@ -23,7 +23,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { dismissToast, showLoadingToast, showToast } from "@/components/ui/toast";
+import { showToast } from "@/components/ui/toast";
 import { BudgetCategoryRow } from "@/components/finance/BudgetCategoryRow";
 import {
   CapStatusBadge,
@@ -36,6 +36,7 @@ import {
   CategoryAvatar,
   resolveBucketColors,
   resolveCategoryBucket,
+  resolveCategoryStyle,
 } from "@/components/finance/Icons";
 import { MetricAmount } from "@/components/finance/MetricAmount";
 import { MonthSwitcher, type MonthOption } from "@/components/finance/MonthSwitcher";
@@ -57,6 +58,8 @@ import { formatWholePeso } from "@/lib/gas";
 import type {
   BudgetBucket,
   BudgetRule,
+  BudgetSavePayload,
+  CategoryStyleUpdate,
   CategoryStylesMap,
   RecurringRule,
   Transaction,
@@ -625,8 +628,6 @@ export function BudgetLimitsView({
   budgets,
   onBack,
   onSave,
-  onSaveBucketColors,
-  onUpdateCategoryBucket,
   onManageCategories,
 }: {
   monthKey: string;
@@ -635,15 +636,10 @@ export function BudgetLimitsView({
   categoryStyles?: CategoryStylesMap;
   budgets?: BudgetRule[];
   onBack: () => void;
-  onSave: (payload: {
-    month: string;
-    totalLimit: number;
-    needsLimit: number;
-    wantsLimit: number;
-    categoryLimits: Record<string, number>;
-  }) => Promise<void>;
-  onSaveBucketColors?: (needsColor: string, wantsColor: string) => Promise<void>;
-  onUpdateCategoryBucket?: (category: string, bucket: BudgetBucket) => Promise<void>;
+  onSave: (
+    payload: BudgetSavePayload,
+    messages?: { loading: string; success: string },
+  ) => Promise<void>;
   onManageCategories?: () => void;
 }) {
   const [scope, setScope] = useState<"default" | "month">("default");
@@ -748,13 +744,21 @@ export function BudgetLimitsView({
         : nextVal > 0
           ? "Saving limit..."
           : "Clearing cap...";
-    const loadingToastId = showLoadingToast(loadingMessage);
+    const successMessage =
+      target === "__SPLIT__"
+        ? overrideVal === 0
+          ? "Split cleared"
+          : "Needs & Wants saved"
+        : nextVal > 0
+          ? "Limit saved"
+          : "Cap cleared";
     setSaving(true);
     try {
       let nextTotal = totalLimit;
       let nextNeeds = needsLimit;
       let nextWants = wantsLimit;
       const nextCategoryLimits: Record<string, number> = {};
+      let styleUpdates: Record<string, CategoryStyleUpdate> | undefined;
       for (const cat of categories) {
         const currentVal = resolved.categoryLimits[cat.toLowerCase()] ?? 0;
         if (currentVal > 0) nextCategoryLimits[cat] = currentVal;
@@ -779,11 +783,13 @@ export function BudgetLimitsView({
           nextWants = Math.max(0, totalLimit - nextNeeds);
         }
         if (
-          onSaveBucketColors &&
-          (draftNeedsColor !== bucketColors.needs ||
-            draftWantsColor !== bucketColors.wants)
+          draftNeedsColor !== bucketColors.needs ||
+          draftWantsColor !== bucketColors.wants
         ) {
-          await onSaveBucketColors(draftNeedsColor, draftWantsColor);
+          styleUpdates = {
+            __bucket_needs__: { icon: "", color: draftNeedsColor },
+            __bucket_wants__: { icon: "", color: draftWantsColor },
+          };
         }
       } else {
         if (nextVal > 0) {
@@ -792,38 +798,37 @@ export function BudgetLimitsView({
           delete nextCategoryLimits[target];
         }
         const prevBucket = resolveCategoryBucket(target, categoryStyles);
-        if (onUpdateCategoryBucket && draftCatBucket !== prevBucket) {
-          await onUpdateCategoryBucket(target, draftCatBucket);
+        if (draftCatBucket !== prevBucket) {
+          const existingStyle = resolveCategoryStyle(target, categoryStyles);
+          styleUpdates = {
+            [target]: {
+              icon: existingStyle.icon,
+              color: existingStyle.color,
+              bucket: draftCatBucket,
+            },
+          };
         }
       }
 
-      await onSave({
-        month: targetMonth,
-        totalLimit: nextTotal,
-        needsLimit: nextNeeds,
-        wantsLimit: nextWants,
-        categoryLimits: nextCategoryLimits,
-      });
-      dismissToast(loadingToastId);
-      showToast(
-        target === "__SPLIT__"
-          ? overrideVal === 0
-            ? "Split cleared"
-            : "Needs & Wants saved"
-          : nextVal > 0
-            ? "Limit saved"
-            : "Cap cleared",
-      );
       setConfirmingClear(false);
       setTarget(null);
+      await onSave(
+        {
+          month: targetMonth,
+          totalLimit: nextTotal,
+          needsLimit: nextNeeds,
+          wantsLimit: nextWants,
+          categoryLimits: nextCategoryLimits,
+          ...(styleUpdates ? { styleUpdates } : {}),
+        },
+        { loading: loadingMessage, success: successMessage },
+      );
     } catch (err) {
-      dismissToast(loadingToastId);
       showToast(
         err instanceof Error ? err.message : "Failed to save limit",
         true,
       );
     } finally {
-      dismissToast(loadingToastId);
       setSaving(false);
     }
   };

@@ -361,6 +361,7 @@ export async function mountApp(
       (window as unknown as { __gasCalls: typeof calls }).__gasCalls = calls;
 
       const handlers: Record<string, (...args: unknown[]) => unknown> = {
+        getInitialAppData: () => ({ home: initialHome, bootstrap: initialBootstrap }),
         getHomeDashboardData: () => initialHome,
         getAppBootstrapData: () => initialBootstrap,
         setIncludeSavings: (next: unknown) => ({
@@ -371,16 +372,74 @@ export async function mountApp(
         }),
         setHideAmounts: (next: unknown) => ({ hideAmounts: Boolean(next) }),
         setDarkMode: (next: unknown) => ({ darkMode: Boolean(next) }),
-        addExpenseEntry: () => ({ ok: true }),
-        updateExpenseEntry: () => ({ ok: true }),
-        deleteExpenseEntry: () => ({ ok: true }),
-        markTransactionPaid: () => ({ ok: true }),
-        upsertSource: () => ({ ok: true }),
-        deleteSource: () => ({ ok: true }),
-        addCategory: () => ({ ok: true }),
-        setCategoryStyle: () => ({ ok: true }),
-        renameCategory: () => ({ ok: true }),
-        deleteCategory: () => ({ ok: true }),
+        addExpenseEntry: (payload: unknown) => {
+          const p = (payload || {}) as Record<string, unknown>;
+          return {
+            success: true,
+            row: 99,
+            transaction: {
+              row: 99,
+              dateIso: String(p.date || initialHome.todayIso),
+              dateLabel: "Dec 26",
+              timeIso: String(p.time || ""),
+              timeLabel: "",
+              description: String(p.description || ""),
+              account: String(p.account || "GCash"),
+              source: String(p.account || "GCash"),
+              category: String(p.category || ""),
+              storePlatform: String(p.storePlatform || ""),
+              seller: String(p.storePlatform || ""),
+              type: String(p.type || "Expense"),
+              status: String(p.status || "Completed"),
+              amount: Number(p.amount) || 0,
+              cashBalance: 0,
+              notes: String(p.notes || ""),
+              activityAt: Date.now(),
+              deadlineIso: String(p.deadline || ""),
+            },
+          };
+        },
+        updateExpenseEntry: (payload: unknown) => {
+          const p = (payload || {}) as Record<string, unknown>;
+          return {
+            success: true,
+            row: Number(p.row) || 9,
+          };
+        },
+        deleteExpenseEntry: (row: unknown) => ({ success: true, row: Number(row) || 9 }),
+        markTransactionPaid: (row: unknown) => ({
+          success: true,
+          row: Number(row) || 9,
+          activityAt: Date.now(),
+        }),
+        upsertSource: (payload: unknown) => {
+          const p = (payload || {}) as {
+            id?: string;
+            name?: string;
+            currentBalance?: number;
+            type?: "Spendable" | "Savings";
+          };
+          return {
+            ok: true,
+            source: {
+              id: p.id || "src-new",
+              name: String(p.name || ""),
+              baseBalance: Number(p.currentBalance) || 0,
+              currentBalance: Number(p.currentBalance) || 0,
+              type: p.type || "Spendable",
+              balanceAsOf: Date.now(),
+            },
+          };
+        },
+        deleteSource: (idOrName: unknown) => ({ ok: true, id: String(idOrName || "") }),
+        addCategory: (name: unknown) => ({ ok: true, name: String(name || "") }),
+        setCategoryStyle: (name: unknown) => ({ ok: true, name: String(name || "") }),
+        renameCategory: (oldName: unknown, newName: unknown) => ({
+          ok: true,
+          oldName: String(oldName || ""),
+          newName: String(newName || ""),
+        }),
+        deleteCategory: (name: unknown) => ({ ok: true, deleted: String(name || "") }),
         saveBudgets: (payload: unknown) => {
           const p = (payload || {}) as {
             month?: string;
@@ -388,6 +447,7 @@ export async function mountApp(
             needsLimit?: number;
             wantsLimit?: number;
             categoryLimits?: Record<string, number>;
+            styleUpdates?: Record<string, { icon?: string; color?: string; bucket?: "needs" | "wants" }>;
           };
           const next = [
             ...(p.totalLimit && p.totalLimit > 0
@@ -407,7 +467,25 @@ export async function mountApp(
                 month: p.month || "",
               })),
           ];
-          return { ok: true, budgets: next };
+          const nextStyles = p.styleUpdates
+            ? { ...(initialHome.categoryStyles || {}) }
+            : undefined;
+          if (nextStyles && p.styleUpdates) {
+            for (const [k, v] of Object.entries(p.styleUpdates)) {
+              const key = k.trim().toLowerCase();
+              const prev = nextStyles[key] || { icon: "", color: "" };
+              nextStyles[key] = {
+                icon: v.icon !== undefined ? v.icon : prev.icon,
+                color: v.color !== undefined ? v.color : prev.color,
+                ...(v.bucket ?? prev.bucket ? { bucket: v.bucket ?? prev.bucket } : {}),
+              };
+            }
+          }
+          return {
+            ok: true,
+            budgets: next,
+            ...(nextStyles ? { categoryStyles: nextStyles } : {}),
+          };
         },
       };
 
