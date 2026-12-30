@@ -13,7 +13,7 @@ const HTML_CACHE_VERSION = 150;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 300;
 const CACHE_TTL_CATALOG = 1800;
-const CACHE_KEY_HOME = "home_data_v13";
+const CACHE_KEY_HOME = "home_data_v14";
 const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v6";
 const CACHE_KEY_CATALOG = "catalog_data_v1";
 const PROP_HIDE_AMOUNTS = "HIDE_AMOUNTS";
@@ -1646,6 +1646,9 @@ function readSources_() {
 function parseSheetTimestamp_(value) {
   if (value instanceof Date && !isNaN(value.getTime())) return value.getTime();
   if (typeof value === "number" && Number.isFinite(value)) {
+    if (value <= 0) return 0;
+    if (value > 1e11) return Math.round(value);
+    if (value > 1e9) return Math.round(value * 1000);
     return Math.round((value - 25569) * 86400000);
   }
   if (value == null || value === "") return 0;
