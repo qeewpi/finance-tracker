@@ -9,13 +9,13 @@ const FIRST_DATA_ROW = 9;
 const SOURCES_FIRST_ROW = 5;
 const RECURRING_FIRST_ROW = 2;
 const CACHE_TTL_HTML = 300;
-const HTML_CACHE_VERSION = 150;
+const HTML_CACHE_VERSION = 151;
 const CACHE_TTL_BOOTSTRAP = 300;
 const CACHE_TTL_HOME = 300;
 const CACHE_TTL_CATALOG = 1800;
-const CACHE_KEY_HOME = "home_data_v14";
-const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v6";
-const CACHE_KEY_CATALOG = "catalog_data_v1";
+const CACHE_KEY_HOME = "home_data_v15";
+const CACHE_KEY_BOOTSTRAP = "bootstrap_data_v7";
+const CACHE_KEY_CATALOG = "catalog_data_v2";
 const PROP_HIDE_AMOUNTS = "HIDE_AMOUNTS";
 const PROP_DARK_MODE = "DARK_MODE";
 const PROP_CATEGORY_STYLES = "CATEGORY_STYLES";
@@ -54,6 +54,126 @@ function normalizeStatus_(value) {
   if (!s || s === "Paid" || s === "On Hand" || s === "Completed") return "Completed";
   if (s === "Unpaid" || s === "Expected" || s === "Pending") return "Pending";
   return s;
+}
+
+const STORE_PLATFORM_ACRONYMS_ = new Set([
+  "PLDT", "DALI", "BPI", "BDO", "SM", "G2G", "M2", "KFC",
+  "ATM", "BIR", "SSS", "NBI", "DFA", "LTO", "MRT", "LRT",
+  "DOH", "PSA", "HQ",
+]);
+
+const STORE_PLATFORM_ALIASES_ = {
+  "pinduoduo": "Pinduoduo",
+  "pdd": "Pinduoduo",
+  "meralco": "Meralco",
+  "maynilad": "Maynilad",
+  "pldt": "PLDT",
+  "dali": "DALI",
+  "move it": "Move It",
+  "moveit": "Move It",
+  "grab moveit": "Move It",
+  "grab move it": "Move It",
+  "llaollao": "llaollao",
+  "llao llao": "llaollao",
+  "llao ilao": "llaollao",
+  "ilaoilao": "llaollao",
+  "ilao ilao": "llaollao",
+  "jco": "J.CO Donuts",
+  "jco donuts": "J.CO Donuts",
+  "j co": "J.CO Donuts",
+  "j co donuts": "J.CO Donuts",
+  "high mart": "High Mart",
+  "highmart": "High Mart",
+  "mala malatang": "Mala Malatang",
+  "bench": "Bench",
+  "mikalayaan": "Mikalayaan",
+  "shopee spaylater": "Shopee SPayLater",
+  "spaylater": "Shopee SPayLater",
+  "shopee sloan": "Shopee SLoan",
+  "sloan": "Shopee SLoan",
+  "shopee food": "Shopee Food",
+  "shopeefood": "Shopee Food",
+  "tiktok shop": "TikTok Shop",
+  "tiktok": "TikTok Shop",
+  "local grocery": "Local Grocery",
+  "local grocery store": "Local Grocery",
+  "local grocery store user purchased": "Local Grocery",
+  "local supermarket philippines": "Local Grocery",
+  "local grocery supermarket": "Local Grocery",
+  "7 eleven": "7-Eleven",
+  "7eleven": "7-Eleven",
+  "7 11": "7-Eleven",
+  "g2g": "G2G",
+  "m2": "M2",
+  "gcash": "GCash",
+  "maribank": "MariBank",
+  "seabank": "MariBank",
+  "maya": "Maya",
+};
+
+function normalizeStorePlatform_(value, existingOptions) {
+  let cleaned = String(value || "").trim().replace(/\s+/g, " ");
+  if (!cleaned) return "";
+
+  const dashIdx = cleaned.indexOf(" - ");
+  if (dashIdx > 0) {
+    const prefix = cleaned.slice(0, dashIdx).trim();
+    const prefixKey = prefix.toLowerCase();
+    if (
+      prefixKey === "pinduoduo" ||
+      prefixKey === "shopee" ||
+      prefixKey === "lazada" ||
+      prefixKey === "tiktok shop"
+    ) {
+      cleaned = prefix;
+    }
+  }
+
+  const key = cleaned.toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim();
+  if (STORE_PLATFORM_ALIASES_[key]) {
+    return STORE_PLATFORM_ALIASES_[key];
+  }
+
+  if (Array.isArray(existingOptions)) {
+    const lower = cleaned.toLowerCase();
+    const matched = existingOptions.find((opt) => String(opt || "").trim().toLowerCase() === lower);
+    if (matched) return String(matched).trim();
+  }
+
+  if (
+    cleaned.length >= 4 &&
+    cleaned === cleaned.toUpperCase() &&
+    /[A-Z]/.test(cleaned) &&
+    !STORE_PLATFORM_ACRONYMS_.has(cleaned)
+  ) {
+    return cleaned
+      .split(" ")
+      .map((word) => {
+        if (!word) return "";
+        if (STORE_PLATFORM_ACRONYMS_.has(word)) return word;
+        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+      })
+      .join(" ");
+  }
+
+  return cleaned;
+}
+
+function buildSortedStorePlatforms_(countMap) {
+  const entries = Object.keys(countMap || {}).map((k) => countMap[k]);
+  entries.sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.name.localeCompare(b.name);
+  });
+  const list = [];
+  const counts = {};
+  for (let i = 0; i < entries.length; i++) {
+    list.push(entries[i].name);
+    if (entries[i].count > 0) {
+      counts[entries[i].name] = entries[i].count;
+    }
+  }
+  return { list: list, counts: counts };
 }
 
 function getWorkbook_() {
@@ -411,7 +531,7 @@ function buildTransactionFromRow_(rowNum, row, fmt) {
   }
 
   const account = String(row[2] || "").trim() || "General";
-  const storePlatform = String(row[4] || "").trim();
+  const storePlatform = normalizeStorePlatform_(row[4]);
   const rawDeadline = row[12];
   let deadlineIso = "";
   if (rawDeadline instanceof Date && !isNaN(rawDeadline.getTime())) {
@@ -559,22 +679,40 @@ function patchHomeAndBootstrapCaches_(homeMutator, bootstrapMutator) {
 
 function prependRecentExpense_(boot, tx) {
   if (!tx) return boot;
-  if (tx.account) {
-    if (!boot.accounts.includes(tx.account)) boot.accounts.push(tx.account);
-    if (!boot.sources.includes(tx.account)) boot.sources.push(tx.account);
-  }
   if (tx.category && !boot.categories.includes(tx.category)) {
     boot.categories.push(tx.category);
   }
-  if (tx.storePlatform) {
-    if (!boot.storePlatforms.includes(tx.storePlatform)) boot.storePlatforms.push(tx.storePlatform);
-    if (!boot.sellers.includes(tx.storePlatform)) boot.sellers.push(tx.storePlatform);
+  const normStore = normalizeStorePlatform_(tx.storePlatform, boot.storePlatforms);
+  if (normStore) {
+    boot.storePlatformCounts = boot.storePlatformCounts || {};
+    const existingIdx = (boot.storePlatforms || []).findIndex(
+      (s) => String(s || "").trim().toLowerCase() === normStore.toLowerCase(),
+    );
+    const canonicalName = existingIdx >= 0 ? boot.storePlatforms[existingIdx] : normStore;
+    boot.storePlatformCounts[canonicalName] = (boot.storePlatformCounts[canonicalName] || 0) + 1;
+    const countMap = {};
+    (boot.storePlatforms || []).forEach((s) => {
+      const k = String(s || "").trim().toLowerCase();
+      if (k && !countMap[k]) {
+        countMap[k] = { name: s, count: boot.storePlatformCounts[s] || 0 };
+      }
+    });
+    if (!countMap[canonicalName.toLowerCase()]) {
+      countMap[canonicalName.toLowerCase()] = {
+        name: canonicalName,
+        count: boot.storePlatformCounts[canonicalName] || 1,
+      };
+    }
+    const sorted = buildSortedStorePlatforms_(countMap);
+    boot.storePlatforms = sorted.list;
+    boot.storePlatformCounts = sorted.counts;
+    boot.sellers = sorted.list;
   }
   if (tx.type === "Expense" && tx.description) {
     const dedupKey = [
       tx.description.toLowerCase(),
       (tx.category || "").toLowerCase(),
-      (tx.storePlatform || "").toLowerCase(),
+      (normStore || "").toLowerCase(),
     ].join("|");
     const filtered = (boot.recentExpenses || []).filter((item) => {
       const k = [
@@ -588,7 +726,7 @@ function prependRecentExpense_(boot, tx) {
       name: tx.description,
       account: tx.account,
       category: tx.category,
-      storePlatform: tx.storePlatform,
+      storePlatform: normStore,
       type: tx.type,
       status: tx.status,
       amount: tx.amount,
@@ -614,7 +752,7 @@ function readCatalogCached_(ss, expenseSheet, forceRefresh) {
     "Pinduoduo",
     "Shopee",
     "Lazada",
-    "Local Grocery / Supermarket",
+    "Local Grocery",
     "TikTok Shop",
   ];
 
@@ -627,9 +765,9 @@ function readCatalogCached_(ss, expenseSheet, forceRefresh) {
         const name = String(row[0] || "").trim();
         if (!name) continue;
         const cat = normalizeCategory_(row[1]);
-        const platform = String(row[4] || "").trim();
+        const platform = normalizeStorePlatform_(row[4]);
         if (cat) catalogCategories.push(cat);
-        if (platform) catalogStorePlatforms.push(platform.split(" - ")[0].trim());
+        if (platform) catalogStorePlatforms.push(platform);
 
         catalogItems.push({
           name: name,
@@ -675,31 +813,38 @@ function readCatalogCached_(ss, expenseSheet, forceRefresh) {
   return data;
 }
 
-function buildBootstrapFromData_(existingRows, catalogData, customCategories, fmt, todayStr) {
+function buildBootstrapFromData_(existingRows, catalogData, customCategories, fmt, todayStr, configuredSources) {
   const categorySet = new Set(customCategories || []);
   for (let i = 0; i < (catalogData.catalogCategories || []).length; i++) {
     categorySet.add(catalogData.catalogCategories[i]);
   }
-  const storePlatformSet = new Set(catalogData.catalogStorePlatforms || []);
-  const accountSet = new Set([
-    "Maya",
-    "Maya Savings",
-    "MariBank",
-    "Cash on Hand",
-    "GCash",
-    "Payroll",
-    "Shopee / BNPL",
-    "Shopee / Loan",
-  ]);
+  const storeCountMap = {};
+  const touchStore = (raw, increment) => {
+    const normalized = normalizeStorePlatform_(raw);
+    if (!normalized) return;
+    const key = normalized.toLowerCase();
+    if (storeCountMap[key]) {
+      storeCountMap[key].count += increment;
+    } else {
+      storeCountMap[key] = { name: normalized, count: increment };
+    }
+  };
+  for (let i = 0; i < (catalogData.catalogStorePlatforms || []).length; i++) {
+    touchStore(catalogData.catalogStorePlatforms[i], 0);
+  }
+
+  const accountSet = new Set();
+  const sourcesList = Array.isArray(configuredSources) ? configuredSources : [];
+  for (let i = 0; i < sourcesList.length; i++) {
+    const srcName = String((sourcesList[i] && sourcesList[i].name) || "").trim();
+    if (srcName) accountSet.add(srcName);
+  }
 
   for (let i = 0; i < existingRows.length; i++) {
     const r = existingRows[i];
-    const acct = String(r[2] || "").trim();
     const cat = normalizeCategory_(r[3]);
-    const store = String(r[4] || "").trim();
-    if (acct) accountSet.add(acct);
     if (cat) categorySet.add(cat);
-    if (store) storePlatformSet.add(store);
+    touchStore(r[4], 1);
   }
 
   const recentExpenses = [];
@@ -714,7 +859,7 @@ function buildBootstrapFromData_(existingRows, catalogData, customCategories, fm
 
     const acct = String(r[2] || "").trim();
     const cat = normalizeCategory_(r[3]);
-    const store = String(r[4] || "").trim();
+    const store = normalizeStorePlatform_(r[4]);
     const status = normalizeStatus_(r[6]);
     const amount = Math.abs(Number(r[7]) || 0);
     const notes = String(r[10] || "").trim();
@@ -750,7 +895,7 @@ function buildBootstrapFromData_(existingRows, catalogData, customCategories, fm
   }
 
   const accounts = Array.from(accountSet);
-  const storePlatforms = Array.from(storePlatformSet);
+  const sortedStores = buildSortedStorePlatforms_(storeCountMap);
   return {
     today: todayStr,
     catalog: catalogData.catalogItems || [],
@@ -758,8 +903,9 @@ function buildBootstrapFromData_(existingRows, catalogData, customCategories, fm
     accounts: accounts,
     sources: accounts,
     categories: Array.from(categorySet),
-    storePlatforms: storePlatforms,
-    sellers: storePlatforms,
+    storePlatforms: sortedStores.list,
+    storePlatformCounts: sortedStores.counts,
+    sellers: sortedStores.list,
     types: catalogData.types || ["Expense", "Income"],
     statuses: catalogData.statuses || ["Completed", "Pending"],
   };
@@ -842,6 +988,7 @@ function getInitialAppData(forceRefresh) {
     scriptPrefs.customCategories,
     fmt,
     todayIso,
+    home.sources,
   );
 
   putChunkedCache_(cache, CACHE_KEY_HOME, home, CACHE_TTL_HOME);
@@ -1015,12 +1162,24 @@ function parseExpenseImage(base64Data, mimeType, context) {
     throw new Error("No image data provided.");
   }
 
-  const accounts = (context && Array.isArray(context.accounts)) ? context.accounts : [];
+  const accounts = (context && Array.isArray(context.accounts))
+    ? context.accounts.map((a) => String(a || "").trim()).filter(Boolean)
+    : [];
   const rawCategories = (context && Array.isArray(context.categories)) ? context.categories : [];
   const categoriesByType = (context && context.categoriesByType && typeof context.categoriesByType === "object")
     ? context.categoriesByType
     : null;
-  const storePlatforms = (context && Array.isArray(context.storePlatforms)) ? context.storePlatforms : [];
+  const rawStorePlatforms = (context && Array.isArray(context.storePlatforms)) ? context.storePlatforms : [];
+  const storePlatforms = [];
+  const seenStores = new Set();
+  for (let i = 0; i < rawStorePlatforms.length && storePlatforms.length < 30; i++) {
+    const norm = normalizeStorePlatform_(rawStorePlatforms[i]);
+    const key = norm.toLowerCase();
+    if (norm && !seenStores.has(key)) {
+      seenStores.add(key);
+      storePlatforms.push(norm);
+    }
+  }
   const allowedTypes = (context && Array.isArray(context.types) && context.types.length)
     ? context.types
     : ["Expense", "Income"];
@@ -1036,25 +1195,21 @@ function parseExpenseImage(base64Data, mimeType, context) {
     : JSON.stringify(rawCategories);
 
   const promptText = [
-    "You are an OCR extraction engine for a personal finance tracker (Philippine Peso, PHP).",
-    "Analyze ANY screenshot the user uploads — bank/e-wallet transfers (GCash, Maya, MariBank, BPI, BDO, UnionBank, etc.), e-commerce checkouts/orders (Shopee, Lazada, TikTok Shop, Pinduoduo, Taobao, Grab, Foodpanda), physical receipts/POS slips, utility/subscription bills & invoices, credit card alerts/statements, payslips/incoming transfers/refunds, savings deposits, SMS/email alerts, or partial/cropped screenshots.",
-    "Do your best to extract every visible detail. Never invent data: if a field is not visible or genuinely uncertain, use 0 for amount and \"\" for strings.",
-    "",
-    "Rules:",
-    '- "amount": positive final total / grand total / amount paid or due (ignore unit prices, subtotals, discounts, or balances unless it is a balance snapshot). If foreign currency (e.g. CNY/USD), use the PHP total if shown; otherwise use the numeric amount and note the original currency in "notes".',
-    '- "date": transaction/order/bill date in YYYY-MM-DD (fallback to "' + today + '" if not visible).',
-    '- "time": transaction time in 24-hour HH:mm format, or "" if not visible.',
-    '- "deadline": payment due date / deadline in YYYY-MM-DD ONLY if this is an unpaid bill, invoice, loan/BNPL (SPayLater/SLoan), or credit card statement with a due date; otherwise "".',
-    '- "description": concise, human-readable English title (e.g. merchant/store name, item summary, bill name, "Transfer to <Name>", "Salary / Payout"). If the screenshot is in Chinese or another language, translate/summarize concisely into English.',
-    '- "account": source bank/wallet/account used to pay (or destination account for Income). Prefer matching one of: ' + JSON.stringify(accounts) + '. Leave "" if unclear.',
-    '- "type": pick one from ' + JSON.stringify(allowedTypes) + '. Use "Income" for received money, salary, payroll, refunds, cashback, or interest; default "Expense".',
-    '- "category": best match for the chosen type from ' + categoryGuidance + ', or "" if unsure.',
-    '- "storePlatform": merchant, store, app, or destination bank/e-wallet. Prefer matching one of: ' + JSON.stringify(storePlatforms) + ' when applicable, otherwise use the clean visible name or "".',
-    '- "status": pick one from ' + JSON.stringify(allowedStatuses) + '. Use "Pending" for credit card transactions, "Posting in Progress", "Pending", "Processing", unpaid bills/orders/checkouts with a balance due, or upcoming/scheduled income; otherwise default "Completed".',
-    '- "notes": compact useful details separated by " | " (reference/order number, transfer method like InstaPay/PESONet, recipient/account number, transfer fee, original foreign currency amount, or key purchased items translated to English).',
+    "Extract fields from this PHP finance screenshot (receipt, transfer, bill, e-commerce order, loan/BNPL, or income). Never invent data: use 0 for missing amount and \"\" for missing strings.",
+    '- "amount": positive grand total / amount paid or due (ignore balances/subtotals). If foreign currency, use PHP total if shown, else numeric amount and note currency in "notes".',
+    '- "date": YYYY-MM-DD (fallback "' + today + '").',
+    '- "time": 24h HH:mm or "".',
+    '- "deadline": YYYY-MM-DD due date only for unpaid bills/BNPL/loans, else "".',
+    '- "description": short English title (translate non-English).',
+    '- "account": MUST match one configured wallet in ' + JSON.stringify(accounts) + ' or "". Never put SPayLater/SLoan here.',
+    '- "type": one of ' + JSON.stringify(allowedTypes) + '. "Income" for received money/salary/refund/cashback/interest, else "Expense".',
+    '- "category": best match from ' + categoryGuidance + ' ("Loan / BNPL" for SPayLater/SLoan/PayLater bills), else "".',
+    '- "storePlatform": merchant/store/platform (e.g. Shopee SPayLater, Shopee SLoan, Meralco, Move It, DALI). Prefer ' + JSON.stringify(storePlatforms) + '; otherwise clean Title Case (not ALL-CAPS unless acronym).',
+    '- "status": one of ' + JSON.stringify(allowedStatuses) + '. "Pending" for unpaid bills/statements/BNPL due/processing, else "Completed".',
+    '- "notes": compact " | " details (ref #, fee, foreign currency, key items in English).',
   ].join("\n");
 
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + encodeURIComponent(apiKey);
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
   const payload = {
     contents: [
       {
@@ -1101,10 +1256,15 @@ function parseExpenseImage(base64Data, mimeType, context) {
         ],
       },
       temperature: 0.1,
+      maxOutputTokens: 320,
+      mediaResolution: "MEDIA_RESOLUTION_MEDIUM",
+      thinkingConfig: {
+        thinkingLevel: "MINIMAL",
+      },
     },
   };
 
-  const { code, body } = fetchGeminiWithRetry_(url, payload);
+  const { code, body } = fetchGeminiWithRetry_(url, payload, apiKey);
   if (code < 200 || code >= 300) {
     if (code === 503 || code === 429) {
       throw new Error("Receipt scanner is temporarily busy. Please try again in a few seconds.");
@@ -1138,9 +1298,12 @@ function parseExpenseImage(base64Data, mimeType, context) {
     time: sanitizeOcrTime_(parsed.time),
     deadline: sanitizeOcrDate_(parsed.deadline, ""),
     description: String(parsed.description || "").trim(),
-    account: matchAllowedOption_(parsed.account, accounts, true),
+    account: matchAllowedOption_(parsed.account, accounts, false),
     category: category,
-    storePlatform: matchAllowedOption_(parsed.storePlatform, storePlatforms, true),
+    storePlatform: normalizeStorePlatform_(
+      matchAllowedOption_(parsed.storePlatform, storePlatforms, true),
+      storePlatforms,
+    ),
     type: type,
     status: status,
     notes: String(parsed.notes || "").trim(),
@@ -1245,7 +1408,7 @@ function buildEntryRowValues_(targetRow, payload, activityAt) {
   const description = String(payload.description || "").trim();
   const account = String(payload.account ?? payload.source ?? "").trim();
   const category = normalizeCategory_(payload.category);
-  const storePlatform = String(payload.storePlatform ?? payload.seller ?? "").trim();
+  const storePlatform = normalizeStorePlatform_(payload.storePlatform ?? payload.seller ?? "");
   const entryType = String(payload.type || "Expense").trim();
   const entryStatus = normalizeStatus_(payload.status);
   const notes = String(payload.notes || "").trim();
@@ -1853,10 +2016,16 @@ function upsertSource(payload) {
       return home;
     },
     (boot) => {
-      if (name) {
-        if (!boot.accounts.includes(name)) boot.accounts.push(name);
-        if (!boot.sources.includes(name)) boot.sources.push(name);
+      if (name && !boot.accounts.some((a) => String(a || "").toLowerCase() === name.toLowerCase())) {
+        boot.accounts.push(name);
       }
+      if (match && match.name && match.name !== name) {
+        boot.accounts = boot.accounts.filter((a) => a !== match.name);
+        if (!boot.accounts.some((a) => String(a || "").toLowerCase() === name.toLowerCase())) {
+          boot.accounts.push(name);
+        }
+      }
+      boot.sources = boot.accounts.slice();
       if (loggedTx) prependRecentExpense_(boot, loggedTx);
       return boot;
     },
@@ -1904,7 +2073,13 @@ function deleteSource(idOrName) {
         home.sources = (home.sources || []).filter((s) => s.id !== match.id);
         return home;
       },
-      null,
+      (boot) => {
+        boot.accounts = (boot.accounts || []).filter(
+          (a) => String(a || "").trim().toLowerCase() !== match.name.toLowerCase(),
+        );
+        boot.sources = boot.accounts.slice();
+        return boot;
+      },
     );
     return { ok: true, id: match.id, name: match.name };
   } finally {
@@ -1954,7 +2129,7 @@ function saveRecurringRule_(payload, built) {
   const description = built ? built.description : String(payload.description || "").trim();
   const account = String(payload.account || payload.source || "").trim();
   const category = normalizeCategory_(payload.category);
-  const storePlatform = String(payload.storePlatform || payload.seller || "").trim();
+  const storePlatform = normalizeStorePlatform_(payload.storePlatform || payload.seller || "");
   const type = String(payload.type || "Expense");
   const amount = built ? built.amount : Number(payload.amount) || 0;
   const notes = String(payload.notes || "").trim();
@@ -2036,7 +2211,7 @@ function syncRecurringRuleOnUpdate_(payload, built, previousRow) {
         built ? built.description : String(payload.description || "").trim(),
         String(payload.account || payload.source || "").trim(),
         normalizeCategory_(payload.category),
-        String(payload.storePlatform || payload.seller || "").trim(),
+        normalizeStorePlatform_(payload.storePlatform || payload.seller || ""),
         String(payload.type || "Expense"),
         built ? built.amount : Number(payload.amount) || 0,
         Number(payload.quantity) || 1,
@@ -2128,7 +2303,7 @@ function processDueRecurringExpenses_() {
           description: String(r[1] || "").trim(),
           account: String(r[2] || "").trim(),
           category: String(r[3] || "").trim(),
-          storePlatform: String(r[4] || "").trim(),
+          storePlatform: normalizeStorePlatform_(r[4]),
           type: String(r[5] || "Expense"),
           status: "Pending",
           amount: Number(r[6]) || 0,
@@ -2210,7 +2385,7 @@ function readRecurringRules_() {
       description: description,
       account: String(r[2] || "").trim(),
       category: normalizeCategory_(r[3]),
-      storePlatform: String(r[4] || "").trim(),
+      storePlatform: normalizeStorePlatform_(r[4]),
       type: String(r[5] || "Expense").trim(),
       amount: amount,
       billingDay: Math.min(31, Math.max(1, Number(r[9]) || 1)),
@@ -2222,16 +2397,18 @@ function readRecurringRules_() {
   return rules;
 }
 
-function fetchGeminiWithRetry_(url, payload) {
+function fetchGeminiWithRetry_(url, payload, apiKey) {
   const retryable = { 429: true, 500: true, 502: true, 503: true, 504: true };
   const maxAttempts = 3;
   let lastCode = 0;
   let lastBody = "";
+  const headers = apiKey ? { "x-goog-api-key": apiKey } : {};
 
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const res = UrlFetchApp.fetch(url, {
       method: "post",
       contentType: "application/json",
+      headers: headers,
       payload: JSON.stringify(payload),
       muteHttpExceptions: true,
     });
@@ -2244,7 +2421,7 @@ function fetchGeminiWithRetry_(url, payload) {
     if (!retryable[lastCode] || attempt === maxAttempts) {
       break;
     }
-    Utilities.sleep(1000 * attempt);
+    Utilities.sleep(400 * attempt);
   }
 
   return { code: lastCode, body: lastBody };

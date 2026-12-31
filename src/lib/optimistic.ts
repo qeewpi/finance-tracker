@@ -132,6 +132,165 @@ export function normalizeStatus(value: string | undefined | null): string {
   return s;
 }
 
+const STORE_PLATFORM_ACRONYMS = new Set([
+  "PLDT",
+  "DALI",
+  "BPI",
+  "BDO",
+  "SM",
+  "G2G",
+  "M2",
+  "KFC",
+  "ATM",
+  "BIR",
+  "SSS",
+  "NBI",
+  "DFA",
+  "LTO",
+  "MRT",
+  "LRT",
+  "DOH",
+  "PSA",
+  "HQ",
+]);
+
+const STORE_PLATFORM_ALIASES: Record<string, string> = {
+  pinduoduo: "Pinduoduo",
+  pdd: "Pinduoduo",
+  meralco: "Meralco",
+  maynilad: "Maynilad",
+  pldt: "PLDT",
+  dali: "DALI",
+  "move it": "Move It",
+  moveit: "Move It",
+  "grab moveit": "Move It",
+  "grab move it": "Move It",
+  llaollao: "llaollao",
+  "llao llao": "llaollao",
+  "llao ilao": "llaollao",
+  ilaoilao: "llaollao",
+  "ilao ilao": "llaollao",
+  jco: "J.CO Donuts",
+  "jco donuts": "J.CO Donuts",
+  "j co": "J.CO Donuts",
+  "j co donuts": "J.CO Donuts",
+  "high mart": "High Mart",
+  highmart: "High Mart",
+  "mala malatang": "Mala Malatang",
+  bench: "Bench",
+  mikalayaan: "Mikalayaan",
+  "shopee spaylater": "Shopee SPayLater",
+  spaylater: "Shopee SPayLater",
+  "shopee sloan": "Shopee SLoan",
+  sloan: "Shopee SLoan",
+  "shopee food": "Shopee Food",
+  shopeefood: "Shopee Food",
+  "tiktok shop": "TikTok Shop",
+  tiktok: "TikTok Shop",
+  "local grocery": "Local Grocery",
+  "local grocery store": "Local Grocery",
+  "local grocery store user purchased": "Local Grocery",
+  "local supermarket philippines": "Local Grocery",
+  "local grocery supermarket": "Local Grocery",
+  "7 eleven": "7-Eleven",
+  "7eleven": "7-Eleven",
+  "7 11": "7-Eleven",
+  g2g: "G2G",
+  m2: "M2",
+  gcash: "GCash",
+  maribank: "MariBank",
+  seabank: "MariBank",
+  maya: "Maya",
+};
+
+function stripMarketplaceSubstore(cleaned: string): string {
+  const dashIdx = cleaned.indexOf(" - ");
+  if (dashIdx > 0) {
+    const prefix = cleaned.slice(0, dashIdx).trim();
+    const prefixKey = prefix.toLowerCase();
+    if (
+      prefixKey === "pinduoduo" ||
+      prefixKey === "shopee" ||
+      prefixKey === "lazada" ||
+      prefixKey === "tiktok shop"
+    ) {
+      return prefix;
+    }
+  }
+  return cleaned;
+}
+
+function storePlatformKey(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+export function normalizeStorePlatform(
+  value: string | undefined | null,
+  existingOptions?: string[],
+): string {
+  const raw = String(value || "").trim().replace(/\s+/g, " ");
+  if (!raw) return "";
+
+  const cleaned = stripMarketplaceSubstore(raw);
+  const key = storePlatformKey(cleaned);
+  if (STORE_PLATFORM_ALIASES[key]) {
+    return STORE_PLATFORM_ALIASES[key];
+  }
+
+  if (Array.isArray(existingOptions)) {
+    const lower = cleaned.toLowerCase();
+    const matched = existingOptions.find(
+      (opt) => String(opt || "").trim().toLowerCase() === lower,
+    );
+    if (matched) return matched.trim();
+  }
+
+  if (
+    cleaned.length >= 4 &&
+    cleaned === cleaned.toUpperCase() &&
+    /[A-Z]/.test(cleaned) &&
+    !STORE_PLATFORM_ACRONYMS.has(cleaned)
+  ) {
+    return cleaned
+      .split(" ")
+      .map((word) => {
+        if (!word) return "";
+        if (STORE_PLATFORM_ACRONYMS.has(word)) return word;
+        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+      })
+      .join(" ");
+  }
+
+  return cleaned;
+}
+
+export function findCanonicalStorePlatform(
+  query: string,
+  options: string[],
+): string | null {
+  const trimmed = String(query || "").trim().replace(/\s+/g, " ");
+  if (!trimmed) return null;
+
+  const cleaned = stripMarketplaceSubstore(trimmed);
+  const lower = cleaned.toLowerCase();
+  const direct = options.find((opt) => opt.trim().toLowerCase() === lower);
+  if (direct) return direct.trim();
+
+  const alias = STORE_PLATFORM_ALIASES[storePlatformKey(cleaned)];
+  if (alias) {
+    const optionMatch = options.find(
+      (opt) => opt.trim().toLowerCase() === alias.toLowerCase(),
+    );
+    return optionMatch ? optionMatch.trim() : alias;
+  }
+
+  return null;
+}
+
 export function formatDateLabel(iso: string): string {
   const parts = String(iso || "").split("-");
   if (parts.length !== 3) return iso;
@@ -296,7 +455,7 @@ export function buildOptimisticTransaction(
   const description = String(payload.description || "").trim() || "(Untitled)";
   const account = String(payload.account || "").trim() || "General";
   const category = normalizeCategory(payload.category);
-  const storePlatform = String(payload.storePlatform || "").trim();
+  const storePlatform = normalizeStorePlatform(payload.storePlatform);
   const type = String(payload.type || "Expense").trim() || "Expense";
   const status = normalizeStatus(payload.status);
   const amount = Math.abs(Number(payload.amount) || 0);
@@ -335,9 +494,25 @@ export function syncBootstrapFromHome(
 ): AppBootstrapData | null {
   if (!prev) return prev;
 
-  const accountSet = new Set<string>(prev.accounts || []);
+  const accountSet = new Set<string>();
   const categorySet = new Set<string>(prev.categories || []);
-  const storePlatformSet = new Set<string>(prev.storePlatforms || []);
+  const storeMap = new Map<string, { name: string; count: number }>();
+
+  const touchStore = (raw: string | undefined, increment: number) => {
+    const normalized = normalizeStorePlatform(raw);
+    if (!normalized) return;
+    const key = normalized.toLowerCase();
+    const existing = storeMap.get(key);
+    if (existing) {
+      existing.count += increment;
+    } else {
+      storeMap.set(key, { name: normalized, count: increment });
+    }
+  };
+
+  for (const existingStore of prev.storePlatforms || []) {
+    touchStore(existingStore, 0);
+  }
 
   for (const s of home.sources || []) {
     if (s.name?.trim()) accountSet.add(s.name.trim());
@@ -350,15 +525,15 @@ export function syncBootstrapFromHome(
   const seenRecentKeys = new Set<string>();
 
   for (const tx of home.transactions || []) {
-    if (tx.account?.trim()) accountSet.add(tx.account.trim());
     if (tx.category?.trim()) categorySet.add(tx.category.trim());
-    if (tx.storePlatform?.trim()) storePlatformSet.add(tx.storePlatform.trim());
+    touchStore(tx.storePlatform, 1);
 
     if (tx.type !== "Expense" || !tx.description?.trim()) continue;
+    const normStore = normalizeStorePlatform(tx.storePlatform);
     const dedupKey = [
       tx.description.toLowerCase(),
       (tx.category || "").toLowerCase(),
-      (tx.storePlatform || "").toLowerCase(),
+      normStore.toLowerCase(),
     ].join("|");
     if (seenRecentKeys.has(dedupKey)) continue;
     seenRecentKeys.add(dedupKey);
@@ -368,7 +543,7 @@ export function syncBootstrapFromHome(
         name: tx.description,
         account: tx.account,
         category: tx.category,
-        storePlatform: tx.storePlatform,
+        storePlatform: normStore,
         type: tx.type,
         status: tx.status,
         amount: tx.amount,
@@ -378,8 +553,19 @@ export function syncBootstrapFromHome(
     }
   }
 
+  const sortedStores = Array.from(storeMap.values()).sort((a, b) => {
+    if (b.count !== a.count) return b.count - a.count;
+    return a.name.localeCompare(b.name);
+  });
+  const storePlatforms = sortedStores.map((entry) => entry.name);
+  const storePlatformCounts: Record<string, number> = {};
+  for (const entry of sortedStores) {
+    if (entry.count > 0) {
+      storePlatformCounts[entry.name] = entry.count;
+    }
+  }
+
   const accounts = Array.from(accountSet);
-  const storePlatforms = Array.from(storePlatformSet);
 
   return {
     ...prev,
@@ -387,6 +573,7 @@ export function syncBootstrapFromHome(
     sources: accounts,
     categories: Array.from(categorySet),
     storePlatforms,
+    storePlatformCounts,
     sellers: storePlatforms,
     recentExpenses,
   };

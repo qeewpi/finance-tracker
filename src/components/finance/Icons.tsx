@@ -248,7 +248,7 @@ export function getSourceCardClass(name: string): string {
   return matched ? matched.cardBg : "bg-secondary hover:bg-accent";
 }
 
-export function SourceAvatar({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
+export function SourceAvatar({ name, size = "md" }: { name: string; size?: "xs" | "sm" | "md" }) {
   const matched = SOURCE_COLOR_MAP.find((item) => item.match.test(name));
   const abbr =
     matched?.abbr ||
@@ -258,7 +258,12 @@ export function SourceAvatar({ name, size = "md" }: { name: string; size?: "sm" 
       .toUpperCase() ||
     "?";
 
-  const sizeCls = size === "sm" ? "size-7 text-xs" : "size-9 text-sm";
+  const sizeCls =
+    size === "xs"
+      ? "size-6 text-xs"
+      : size === "sm"
+        ? "size-7 text-xs"
+        : "size-9 text-sm";
 
   return (
     <span

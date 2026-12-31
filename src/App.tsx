@@ -1242,6 +1242,8 @@ export function App({ initialRoute = "home" }: { initialRoute?: string }) {
         <ExpenseFormView
           bootstrap={bootstrap}
           bootstrapLoading={!bootstrap && bootstrapLoading}
+          sources={homeData?.sources ?? []}
+          hideAmounts={hideAmounts}
           editingTx={route.editingTx}
           recurringRules={homeData?.recurringRules}
           prefill={route.prefill}

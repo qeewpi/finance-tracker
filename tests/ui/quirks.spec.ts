@@ -188,4 +188,34 @@ test.describe("Niche UX Quirks Regression Suite (docs/UI_QUIRKS.md)", () => {
     );
     expect(isDark).toBe(true);
   });
+
+  test("Source uses branded Select backed by Sources and Store / Platform snaps aliases canonically", async ({
+    page,
+  }) => {
+    await mountApp(page);
+    await openExpenseForm(page);
+
+    const sourceTrigger = page.getByRole("combobox", { name: "Source" });
+    await expect(sourceTrigger).toBeVisible();
+    await sourceTrigger.click();
+    await expect(page.getByRole("option", { name: /MariBank.*Spendable/i })).toBeVisible();
+    await expect(page.getByRole("option", { name: /Maya Savings.*Savings/i })).toBeVisible();
+    await page.getByRole("option", { name: /GCash/i }).click();
+    await expect(sourceTrigger).toContainText("GCash");
+
+    await page.getByRole("button", { name: /More details/i }).click();
+    const storeInput = page.getByPlaceholder("Search or add store...");
+    await storeInput.fill("GRAB MOVEIT");
+    await storeInput.blur();
+    await expect(storeInput).toHaveValue("Move It");
+
+    await storeInput.fill("meralco");
+    await expect(page.getByText(/Matches existing "Meralco"/i)).toBeVisible();
+    await storeInput.blur();
+    await expect(storeInput).toHaveValue("Meralco");
+
+    await storeInput.fill("DALI");
+    await storeInput.blur();
+    await expect(storeInput).toHaveValue("DALI");
+  });
 });

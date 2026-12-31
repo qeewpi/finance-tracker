@@ -43,7 +43,10 @@ import { ConfirmDialog } from "@/components/finance/ConfirmDialog";
 import { CurrencyInput } from "@/components/finance/CurrencyInput";
 import { OcrUploadCard } from "@/components/finance/OcrUploadCard";
 import { PageHeader } from "@/components/finance/PageHeader";
+import { SourceSelect } from "@/components/finance/SourceSelect";
+import { StorePlatformPicker } from "@/components/finance/StorePlatformPicker";
 import { formatPesoCompact } from "@/lib/gas";
+import { normalizeStorePlatform } from "@/lib/optimistic";
 import type {
   AppBootstrapData,
   CatalogItem,
@@ -51,6 +54,7 @@ import type {
   ParsedExpenseResult,
   RecentExpenseItem,
   RecurringRule,
+  SourceItem,
   Transaction,
 } from "@/types/finance";
 
@@ -125,6 +129,8 @@ function getOrdinalDay(dateIso: string): string {
 interface ExpenseFormViewProps {
   bootstrap: AppBootstrapData | null;
   bootstrapLoading?: boolean;
+  sources?: SourceItem[];
+  hideAmounts?: boolean;
   editingTx: Transaction | null;
   recurringRules?: RecurringRule[];
   prefill?: { category?: string; status?: string; type?: string } | null;
@@ -135,38 +141,11 @@ interface ExpenseFormViewProps {
   onMarkPaid?: (row: number) => void;
 }
 
-function StringAutocomplete({
-  options,
-  value,
-  onValueChange,
-  placeholder,
-  required,
-}: {
-  options: string[];
-  value: string;
-  onValueChange: (value: string) => void;
-  placeholder: string;
-  required?: boolean;
-}) {
-  return (
-    <Autocomplete items={options} value={value} onValueChange={onValueChange}>
-      <AutocompleteInput placeholder={placeholder} required={required} />
-      <AutocompleteContent>
-        <AutocompleteList>
-          {(opt: string) => (
-            <AutocompleteItem key={opt} value={opt}>
-              <span className="truncate font-medium text-foreground">{opt}</span>
-            </AutocompleteItem>
-          )}
-        </AutocompleteList>
-      </AutocompleteContent>
-    </Autocomplete>
-  );
-}
-
 export function ExpenseFormView({
   bootstrap,
   bootstrapLoading = false,
+  sources,
+  hideAmounts = false,
   editingTx,
   recurringRules,
   prefill,
@@ -177,6 +156,15 @@ export function ExpenseFormView({
   onMarkPaid,
 }: ExpenseFormViewProps) {
   const isEditing = Boolean(editingTx);
+  const configuredSources = useMemo<SourceItem[]>(() => {
+    if (sources && sources.length > 0) return sources;
+    return (bootstrap?.accounts ?? []).map((name) => ({
+      id: `src_${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
+      name,
+      currentBalance: 0,
+      type: "Spendable",
+    }));
+  }, [sources, bootstrap?.accounts]);
   const today = bootstrap?.today || new Date().toISOString().slice(0, 10);
   const types = useMemo(() => {
     const allowed = (bootstrap?.types ?? []).filter(
@@ -383,7 +371,11 @@ export function ExpenseFormView({
     setAmount(item.unitPrice > 0 ? String(item.unitPrice) : "");
     setDescription(item.name);
     if (item.category) setCategory(item.category);
-    if (item.storePlatform) setStorePlatform(item.storePlatform);
+    if (item.storePlatform) {
+      setStorePlatform(
+        normalizeStorePlatform(item.storePlatform, bootstrap?.storePlatforms),
+      );
+    }
     if (item.notes) setNotes(item.notes);
     setQuickQuery("");
   };
@@ -394,7 +386,11 @@ export function ExpenseFormView({
     setDescription(item.name);
     if (item.account) setAccount(item.account);
     if (item.category) setCategory(item.category);
-    if (item.storePlatform) setStorePlatform(item.storePlatform);
+    if (item.storePlatform) {
+      setStorePlatform(
+        normalizeStorePlatform(item.storePlatform, bootstrap?.storePlatforms),
+      );
+    }
     if (item.type) setType(item.type);
     if (item.status) setStatus(item.status);
     if (item.notes) setNotes(item.notes);
@@ -416,7 +412,10 @@ export function ExpenseFormView({
     description: description.trim(),
     account: account.trim(),
     category: category.trim(),
-    storePlatform: storePlatform.trim(),
+    storePlatform: normalizeStorePlatform(
+      storePlatform,
+      bootstrap?.storePlatforms,
+    ),
     type,
     status,
     amount: Number(amount) || 0,
@@ -629,7 +628,7 @@ export function ExpenseFormView({
               </div>
 
               <OcrUploadCard
-                accounts={bootstrap?.accounts ?? []}
+                accounts={configuredSources.map((s) => s.name)}
                 categories={bootstrap?.categories ?? []}
                 categoriesByType={CATEGORY_BY_TYPE}
                 storePlatforms={bootstrap?.storePlatforms ?? []}
@@ -759,12 +758,11 @@ export function ExpenseFormView({
             {!isEditing && bootstrapLoading ? (
               <Skeleton className="h-10 w-full rounded-md" />
             ) : (
-              <StringAutocomplete
-                options={bootstrap?.accounts ?? []}
+              <SourceSelect
+                sources={configuredSources}
                 value={account}
                 onValueChange={setAccount}
-                placeholder="Maya, MariBank..."
-                required
+                hideAmounts={hideAmounts}
               />
             )}
           </Field>
@@ -874,11 +872,11 @@ export function ExpenseFormView({
               <div className="flex flex-col gap-3 border-t border-border px-4 pt-3 pb-4">
                 <Field>
                   <FieldLabel>Store / Platform</FieldLabel>
-                  <StringAutocomplete
+                  <StorePlatformPicker
                     options={bootstrap?.storePlatforms ?? []}
+                    counts={bootstrap?.storePlatformCounts}
                     value={storePlatform}
                     onValueChange={setStorePlatform}
-                    placeholder="Shopee, Lazada, Grab..."
                   />
                 </Field>
 

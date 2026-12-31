@@ -115,6 +115,7 @@ export interface AppBootstrapData {
   sources: string[];
   categories: string[];
   storePlatforms: string[];
+  storePlatformCounts?: Record<string, number>;
   sellers: string[];
   types: string[];
   statuses: string[];

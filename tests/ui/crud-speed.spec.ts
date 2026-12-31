@@ -98,8 +98,8 @@ test.describe("CRUD Speed, Single-RPC & Optimistic UI", () => {
     await openExpenseForm(page);
     await page.getByLabel("Amount").fill("250");
     await page.getByPlaceholder("e.g. Coffee, PLDT Bill, Salary").fill("Fast Espresso");
-    await page.getByPlaceholder("Maya, MariBank...").fill("GCash");
-    await page.getByRole("option", { name: "GCash" }).click();
+    await page.getByRole("combobox", { name: "Source" }).click();
+    await page.getByRole("option", { name: /GCash/i }).click();
     await page.getByRole("button", { name: "Add entry" }).click();
 
     // Immediately visible on Home before the 450ms server delay resolves

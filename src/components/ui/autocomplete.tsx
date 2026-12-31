@@ -96,9 +96,40 @@ function AutocompleteEmpty({
   );
 }
 
+function AutocompleteInputGroup({
+  className,
+  ...props
+}: React.ComponentProps<typeof BaseAutocomplete.InputGroup>) {
+  return (
+    <BaseAutocomplete.InputGroup
+      data-slot="autocomplete-input-group"
+      className={cn("relative flex w-full items-center", className)}
+      {...props}
+    />
+  );
+}
+
+function AutocompleteTrigger({
+  className,
+  ...props
+}: React.ComponentProps<typeof BaseAutocomplete.Trigger>) {
+  return (
+    <BaseAutocomplete.Trigger
+      data-slot="autocomplete-trigger"
+      className={cn(
+        "absolute top-0 right-0 flex size-10 cursor-pointer items-center justify-center rounded-md text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export {
   Autocomplete,
+  AutocompleteInputGroup,
   AutocompleteInput,
+  AutocompleteTrigger,
   AutocompleteContent,
   AutocompleteList,
   AutocompleteItem,

@@ -21,40 +21,60 @@ interface OcrUploadCardProps {
  * on tall phone screenshots and painting a white backdrop for transparent PNGs.
  */
 async function compressImageToBase64(file: File): Promise<string> {
+  const maxWidth = 1024;
+  const maxLongEdge = 1280;
+
+  const drawToBase64 = (source: CanvasImageSource, width: number, height: number): string => {
+    const longEdge = Math.max(width, height);
+    const scale = Math.min(
+      1,
+      width > maxWidth ? maxWidth / width : 1,
+      longEdge > maxLongEdge ? maxLongEdge / longEdge : 1,
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+      throw new Error("Canvas not supported.");
+    }
+    // eslint-disable-next-line design-system/no-hardcoded-colors -- JPEG receipt photo canvas backdrop before OCR upload
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
+    return dataUrl.split(",")[1] || "";
+  };
+
+  if (typeof createImageBitmap === "function") {
+    let bitmap: ImageBitmap | null = null;
+    try {
+      bitmap = await createImageBitmap(file);
+      return drawToBase64(bitmap, bitmap.width, bitmap.height);
+    } catch {
+      // Fall back to ObjectURL + HTMLImageElement below
+    } finally {
+      bitmap?.close();
+    }
+  }
+
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Failed to read image file."));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Invalid or unsupported image file."));
-      img.onload = () => {
-        const maxWidth = 1600;
-        const maxLongEdge = 2200;
-        const longEdge = Math.max(img.width, img.height);
-        const scale = Math.min(
-          1,
-          img.width > maxWidth ? maxWidth / img.width : 1,
-          longEdge > maxLongEdge ? maxLongEdge / longEdge : 1,
-        );
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.max(1, Math.round(img.width * scale));
-        canvas.height = Math.max(1, Math.round(img.height * scale));
-        const ctx = canvas.getContext("2d");
-        if (!ctx) {
-          reject(new Error("Canvas not supported."));
-          return;
-        }
-        // eslint-disable-next-line design-system/no-hardcoded-colors -- JPEG receipt photo canvas backdrop before OCR upload
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.88);
-        const base64 = dataUrl.split(",")[1] || "";
-        resolve(base64);
-      };
-      img.src = String(reader.result);
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Invalid or unsupported image file."));
     };
-    reader.readAsDataURL(file);
+    img.onload = () => {
+      try {
+        resolve(drawToBase64(img, img.naturalWidth || img.width, img.naturalHeight || img.height));
+      } catch (err) {
+        reject(err);
+      } finally {
+        URL.revokeObjectURL(objectUrl);
+      }
+    };
+    img.src = objectUrl;
   });
 }
 
@@ -93,6 +113,7 @@ export function OcrUploadCard({
       showToast("Please upload an image file.", true);
       return;
     }
+    const startedAt = performance.now();
     setScanning(true);
     const scanningToastId = showLoadingToast("Scanning receipt...");
 
@@ -114,10 +135,11 @@ export function OcrUploadCard({
       );
       onParsed(result);
       const count = countFilledFields(result);
+      const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
       if (result.amount > 0) {
-        showToast(`Auto-filled ${count} field${count === 1 ? "" : "s"} from receipt`);
+        showToast(`Scanned in ${secs}s · ${count} field${count === 1 ? "" : "s"} filled`);
       } else {
-        showToast(`Partial scan (${count} field${count === 1 ? "" : "s"} filled)`);
+        showToast(`Partial scan in ${secs}s (${count} field${count === 1 ? "" : "s"} filled)`);
       }
     } catch (err) {
       showToast(
